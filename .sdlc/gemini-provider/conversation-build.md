@@ -8,3 +8,12 @@
 - P-2: `api_key = "sk-test-SECRET"` added to the `command_line` helpers in `tests/test_eval_cli.py` and `tests/test_eval_scorecard.py`; no assertion changed.
 - Result: 103 passed. `tasks.md` status and ticks were left to the orchestrator (sandbox may only append here).
 - Note: test-plan TC-012 says scorecard `complete`; the real field is `status == "complete"`, which the test asserts.
+
+## 2026-12-06 · T-002 (headless sandbox run)
+
+- Seams: `safe_error_text` (pure function), `main()` in-process over the real OpenAI-compatible adapter with `Completions.create` patched to raise `openai.APIStatusError` (scorecard, trace, console), `AnthropicSession.step()` with `Messages.create` patched (message text).
+- Built test-first: `tests/test_error_text.py` (TC-009, TC-010, TC-011). Red: 8 failing before the function existed (the unit cases on the missing `safe_error_text`; TC-010 on the key in `failure_reason`; TC-011 on a 2,000-character Anthropic message kept whole). The short-message and "No Anthropic credentials" cases were green from the start as guards.
+- Code: `safe_error_text` in `harness/models/__init__.py` (replace, then cut to 300); used once in `openai_compatible_model.py` and twice in `anthropic_model.py` (empty key).
+- No existing test line changed. `tasks.md` status and ticks left to the orchestrator.
+- Result: 113 passed.
+- Note: test-plan TC-010 says the trace's `run_failed` line holds the reason; in the code the reason is on the `run_end` line (`run_failed` passes it only as the console summary), so the test checks `run_end` and the whole trace file for the key. The second key in TC-010's message lies across character 300, so its marker is cut short; the test asserts the exact text instead of "two markers".

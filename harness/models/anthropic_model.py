@@ -7,7 +7,7 @@ every step: budgets, the submit gate and the trace sit between model turns.
 import anthropic
 
 from harness.config import ModelProfile
-from harness.models import ModelTurn, ModelUnavailable, ToolCall
+from harness.models import ModelTurn, ModelUnavailable, ToolCall, safe_error_text
 
 STOPS = {"tool_use": "tool_use", "end_turn": "end", "max_tokens": "max_tokens", "refusal": "refusal"}
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -40,11 +40,13 @@ class AnthropicSession:
         try:
             response = self._create()
         except anthropic.APIConnectionError as error:
-            raise ModelUnavailable(f"Can't reach the Anthropic API: {error}") from error
+            # No key to remove: the SDK holds its own credentials, so only the cut applies (D4).
+            raise ModelUnavailable(f"Can't reach the Anthropic API: {safe_error_text(str(error), '')}") from error
         except anthropic.AuthenticationError as error:
             raise ModelUnavailable("No Anthropic credentials. Run `ant auth login` or set ANTHROPIC_API_KEY.") from error
         except anthropic.APIStatusError as error:
-            raise ModelUnavailable(f"Anthropic API error {error.status_code}: {error.message}") from error
+            detail = safe_error_text(error.message, "")
+            raise ModelUnavailable(f"Anthropic API error {error.status_code}: {detail}") from error
         # Append the full content, thinking blocks included, so they go back unchanged.
         self.messages.append({"role": "assistant", "content": response.content})
         text = "".join(block.text for block in response.content if block.type == "text")
