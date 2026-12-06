@@ -29,3 +29,9 @@ Seams (headless): `Trace(...).path` (catches name clashes and a changed unlabell
 Seams (headless): `scorecard_path`, `claim`, `finish` called directly (catch unsafe names, overwrites, half-written files; miss the eval wiring); `run_evals` and `main()` with `harness.app.open_session` replaced by `ScriptedSession` (catch wrong rows, setup, order of claim, leaked secrets; miss real providers). New `tests/test_scorecard.py` (TC-SEC-003, TC-015, link-outside refusal) and `tests/test_eval_scorecard.py` (TC-004, TC-007, TC-008, TC-009, TC-010, TC-011, TC-SEC-001, row reasons, exit code) went red then green; new `harness/scorecard.py`, changed `harness/evals.py`, `harness/__main__.py`. Full suite: 56 passed. `tasks.md` status left for the orchestrator to update.
 
 ---
+
+## 2026-12-06 · Build sandbox · T-004
+
+Seams (headless): `summarise` and `finish` called directly (catch wrong counts, averages and null-token handling; miss the eval wiring); `run_evals` and `main()` with `harness.app.open_session` replaced by `ScriptedSession` (catch wrong repeat numbering, trace labels, printed lines, exit code and a summary that disagrees with its rows; miss real providers). New `tests/test_eval_cli.py` (TC-001, TC-002, TC-003, TC-005, TC-006, default repeat) and three tests added to `tests/test_scorecard.py` (TC-016, token averages, summary in `finish`) went red then green, except the default-repeat test, which is a regression guard and passed from the start. Changed `harness/scorecard.py`, `harness/evals.py`, `harness/__main__.py`. No existing test changed. Averages and pass rates are rounded to 3 decimals. Full suite: 68 passed. `tasks.md` status left for the orchestrator to update.
+
+---

@@ -63,26 +63,36 @@ def _failure_reason(result: RunResult, passed: bool) -> str:
     return result.reason or "wrong number"
 
 
-def _print_row(row: RunRow) -> None:
+def _print_row(row: RunRow, repeats: int) -> None:
     note = row.trace if row.passed else f"{row.failure_reason} ({row.trace})"
-    print(f"{'PASS' if row.passed else 'FAIL'}  {row.question_id:<22} expected {row.expected:,.2f}  "
-          f"got {row.headline_value}  steps {row.steps}  calls {row.tool_calls}  "
+    print(f"{'PASS' if row.passed else 'FAIL'}  {row.question_id:<22} repeat {row.repeat}/{repeats}  "
+          f"expected {row.expected:,.2f}  got {row.headline_value}  steps {row.steps}  calls {row.tool_calls}  "
           f"warnings {row.warnings}  {note}")
 
 
-def run_evals(config: Config, path: Path, only: str = "") -> list:
-    """Run the selected questions and write their scorecard. Returns the rows."""
+def _run_all(config: Config, questions: list, expected: list, repeat: int) -> list:
+    rows = []
+    for question, value in zip(questions, expected):
+        for number in range(1, repeat + 1):
+            # A failed run comes back as a failed row; only a bug raises, and that leaves the scorecard incomplete.
+            row = grade_one(config, question, value, number)
+            _print_row(row, repeat)
+            rows.append(row)
+    return rows
+
+
+def run_evals(config: Config, path: Path, only: str = "", repeat: int = 1) -> list:
+    """Run each selected question `repeat` times and write the scorecard. Returns the rows."""
     questions = select_questions(path, only)
     # Everything that can fail without a model happens before the claim, so a bad setup leaves no file (A4, A5).
     expected = [expected_value(config, question) for question in questions]
-    setup = setup_record(config, [question["id"] for question in questions], repeat=1)
+    setup = setup_record(config, [question["id"] for question in questions], repeat)
     scorecard = scorecard_path(config.root / "evals" / "results", config.model, datetime.now())
     claim(scorecard, setup)
-    rows = []
-    for question, value in zip(questions, expected):
-        row = grade_one(config, question, value, repeat=1)
-        _print_row(row)
-        rows.append(row)
+    # --repeat has no upper bound, so the size and target of the run are stated before it starts costing (A3).
+    print(f"{len(questions) * repeat} runs ({len(questions)} questions x {repeat}) "
+          f"with {config.model.name} ({config.model.model})")
+    rows = _run_all(config, questions, expected, repeat)
     finish(scorecard, setup, rows)
     print(f"\nScorecard: {scorecard}")
     passed = sum(row.passed for row in rows)

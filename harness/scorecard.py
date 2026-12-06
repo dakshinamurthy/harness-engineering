@@ -1,4 +1,4 @@
-"""The scorecard: one JSON file per eval run, holding the setup that produced it and one row per run.
+"""The scorecard: one JSON file per eval run, holding the setup that produced it, one row per run and their summary.
 
 The file is claimed before the first model call and completed after the last
 (docs/adr/0001-scorecards-are-claimed-before-the-run.md).
@@ -7,6 +7,7 @@ The file is claimed before the first model call and completed after the last
 import json
 import os
 import re
+from collections import Counter
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
@@ -63,6 +64,39 @@ def setup_record(config: Config, question_ids: list, repeat: int) -> dict:
     }
 
 
+def summarise(rows: list) -> dict:
+    """Pass counts and averages over all rows and per question, and how often each failure reason occurred."""
+    by_question = {}
+    for row in rows:
+        by_question.setdefault(row.question_id, []).append(row)
+    return {
+        "overall": _tally(rows),
+        "per_question": {question_id: _tally(group) for question_id, group in by_question.items()},
+        "failure_reasons": dict(Counter(row.failure_reason for row in rows if not row.passed)),
+    }
+
+
+def _tally(rows: list) -> dict:
+    return {
+        # The counts sit beside the rate so a small baseline is read as k of N, not as a percentage (SC-004).
+        "passed": sum(row.passed for row in rows),
+        "total": len(rows),
+        "pass_rate": _average([row.passed for row in rows]),
+        "avg_steps": _average([row.steps for row in rows]),
+        "avg_input_tokens": _average([row.input_tokens for row in rows]),
+        "avg_output_tokens": _average([row.output_tokens for row in rows]),
+        "avg_seconds": _average([row.seconds for row in rows]),
+    }
+
+
+def _average(values: list):
+    # A run that reported no usage has null tokens; counting it as 0 would understate the cost (R-007).
+    known = [value for value in values if value is not None]
+    if not known:
+        return None
+    return round(sum(known) / len(known), 3)
+
+
 def claim(path: Path, setup: dict) -> None:
     """Reserve the scorecard's name before any model call, so a clash never costs paid runs (D9)."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -79,7 +113,8 @@ def claim(path: Path, setup: dict) -> None:
 def finish(path: Path, setup: dict, rows: list) -> None:
     """Complete a claimed scorecard."""
     claimed = json.loads(path.read_text())
-    record = {**claimed, "status": "complete", "setup": setup, "runs": [asdict(row) for row in rows]}
+    record = {**claimed, "status": "complete", "setup": setup, "runs": [asdict(row) for row in rows],
+              "summary": summarise(rows)}
     # Written beside the scorecard and swapped in, so a reader never sees a half-written file.
     temporary = path.with_name(path.name + ".tmp")
     temporary.write_text(_as_text(record))
