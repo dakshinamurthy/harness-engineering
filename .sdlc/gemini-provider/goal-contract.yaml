@@ -1,0 +1,42 @@
+# In force from 2026-12-06. Approved by the user: "Approve".
+feature: gemini-provider
+
+goals:
+  - id: G-1
+    goal: A profile can take its API key from an environment variable; a missing key stops the command before any trace or scorecard file.
+    checks: ["pytest green", "R-001, R-005 tests pass"]
+    modules: [harness/config.py, harness/__main__.py, harness.toml]
+  - id: G-2
+    goal: "`harness --model gemini eval` runs the golden questions against Google's OpenAI-compatible endpoint."
+    checks: ["pytest green", "R-002 tests pass", "one-question smoke run answered (user runs it)"]
+    modules: [harness.toml, harness/models/openai_compatible_model.py, harness/tools.py, README.md]
+  - id: G-3
+    goal: The key never reaches a trace, a scorecard or the console, on passing and failed runs.
+    checks: ["pytest green", "R-003, R-004 tests pass"]
+    modules: [harness/models/openai_compatible_model.py, harness/models/anthropic_model.py, harness/config.py]
+
+invariants:
+  - { id: I-1, rule: No existing test is deleted or has an assertion weakened. }
+  - { id: I-2, rule: "Tests stay offline (no model, server or network)." }
+  - { id: I-3, rule: "Code limits hold: functions <= 40 lines, files <= 300, nesting <= 3, complexity <= 10, <= 4 parameters." }
+  - { id: I-4, rule: "The `claude` and `local` profiles behave as today." }
+  - { id: I-5, rule: No new dependency. }
+  - { id: I-6, rule: "No real key value appears in any file in the repository, including tests and .sdlc artifacts." }
+
+non_goals:
+  - A native Gemini adapter.
+  - Retry or backoff on rate limits.
+  - A compare command.
+  - Changes to the prompt, the golden questions, the loop or the checks.
+
+hard_stops:
+  - Any git commit, branch change or history rewrite (the user OKs each commit).
+  - Any call to a paid model API, including Gemini (the user runs paid commands).
+  - Reading, printing or storing the user's real API key.
+  - Any change to an approved requirement or design decision.
+  - Deleting files outside the task.
+  - Skipping the checkpoint after a task.
+
+budgets:
+  attempts_per_task: 2
+  sandbox_tokens_per_task: 200000

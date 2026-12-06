@@ -15,6 +15,23 @@ class ModelUnavailable(Exception):
     """The model server could not be reached or rejected the request."""
 
 
+KEY_REMOVED = "[key removed]"
+ERROR_TEXT_LIMIT = 300
+
+
+def safe_error_text(text: str, key: str) -> str:
+    """Server or SDK error text, made safe to store as a failure reason.
+
+    The text ends up in scorecards, traces and the console, and a server may
+    echo the API key it was sent, so the key is taken out (R-004). The cut
+    comes after the replace: cutting first could leave part of a key that lay
+    across the limit, which the replace would then no longer match.
+    """
+    if key:
+        text = text.replace(key, KEY_REMOVED)
+    return text[:ERROR_TEXT_LIMIT]
+
+
 @dataclass
 class ToolCall:
     id: str

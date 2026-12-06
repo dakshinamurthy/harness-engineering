@@ -38,3 +38,12 @@ max_tokens = 4096
 # Small models often write tool calls as JSON text instead of real tool calls.
 # true: the harness parses them (marked "recovered" in the trace). false: measure the raw model.
 recover_text_tool_calls = true
+
+# Google Gemini through its OpenAI-compatible endpoint.
+[models.gemini]
+provider = "openai_compatible"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+model = "gemini-4-hydrogen"
+api_key_env = "GEMINI_API_KEY"   # the key is read from this environment variable; never write the key in this file
+max_tokens = 16000
+recover_text_tool_calls = false

@@ -1,0 +1,104 @@
+feature: gemini-provider
+created: 2026-12-06
+lane: full
+autonomy_mode: moderate
+request_verbatim:
+  - "Any other free Apis i can use to run evals against?"
+  - "Use google ai studio. I have an api key"
+  - "U can use the hydrogen models. I am not on free tier. Use Bob to make the changes to the spec and design"
+approved_design_note: >
+  Shared in chat before BoB started (not yet approved as a design): a profile can name an environment
+  variable (api_key_env) and the harness reads the key from it at start-up, stopping with a clear message
+  before any run or scorecard if it is unset; a `gemini` profile (provider openai_compatible, Google's
+  OpenAI-compatible endpoint); no key in harness.toml, scorecards or traces; tests offline; README lines.
+  User: paid tier, model family "hydrogen" (Gemini 4 Hydrogen, announced 2026-11-12; official API model id
+  not confirmed from Google's own docs, resellers and Pydantic's docs show `gemini-4-hydrogen`).
+stacks:
+  backends:
+    - { name: backend, language: python, framework: none, test_framework: pytest, source_dirs: [harness], test_dir: tests }
+  frontends: []
+stacks_in_scope: []
+source_control: { branch: feature/gemini-provider, base_branch: main, determined_at: 2026-12-06, created_at: 2026-12-06 }
+phases:
+  spec: { status: completed, completed_at: 2026-12-06, approval: { by: user, decision: approve, verbatim: "Approve", answers: { Q-A: "gemini-4-hydrogen default, --model-id overrides", Q-B: "refuse openai_compatible profiles with no key source" } }, tokens: 129186, artifact: feature-spec.md, conversation_artifact: conversation-spec.md, definition_of_done: { waived: true, by: user, verbatim: "Waive for all phases" } }
+  design: { status: completed, completed_at: 2026-12-06, approval: { by: user, decision: approve, verbatim: "Approve design" }, artifact_versions: { technical-design.md: 681d5f14c6670ee8 }, grill: { status: completed, rounds: 1, decisions: 7, answered_by: arbiter }, artifact: technical-design.md, conversation_artifact: conversation-design.md, definition_of_done: { waived: true, by: user, verbatim: "Waive for all phases" } }
+  security: { status: skipped, skipped_by: user, verbatim: "Skip it (Recommended)", note: "exposure personal: offered before plan; this feature handles a real API key" }
+  plan: { status: completed, completed_at: 2026-12-06, approval: { by: user, decision: approve, verbatim: "Yes, start T-001" }, user_decisions: [".env and .env.* added to .gitignore (in T-001)"], tokens: 128801, drift_notes: ["D2: init-data with gemini also needs the key; spec named ask and eval", "D3: exit 2 via ConfigError(ValueError)"], definition_of_done: { waived: true, by: user, verbatim: "Waive for all phases" } }
+  eval-plan: { status: completed, completed_at: 2026-12-06, approval: { by: user, decision: approve, verbatim: "Yes, start T-001" }, user_decisions: [".env and .env.* added to .gitignore (in T-001)"], tokens: 128801, drift_notes: ["D2: init-data with gemini also needs the key; spec named ask and eval", "D3: exit 2 via ConfigError(ValueError)"], definition_of_done: { waived: true, by: user, verbatim: "Waive for all phases" } }
+  build: { status: completed, completed_at: 2026-12-06, current_task: null, definition_of_done: { waived: true, by: user, verbatim: "Waive for all phases" }, tasks: { T-001: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "103 passed (orchestrator and arbiter reruns)", tokens: 103871, committed: true }, T-002: { status: done, approval: { by: agent, mode: moderate, arbiter: inside }, tests: "113 passed (orchestrator and arbiter reruns)", tokens: 92781, committed: true }, T-003: { status: done, approval: { by: agent, mode: moderate, arbiter: inside }, tests: "114 passed (orchestrator and arbiter reruns)", tokens: 77099, committed: true } } }
+  verify: { status: completed, completed_at: 2026-12-06, accepted_red: { by: user, verbatim: "Accept gaps, review", gaps: [no CI, "real-model run only from uncommitted code", "no real server error observed"] }, latest_run: verify/run-1, ci: none, app_up: not_applicable, smoke_offline: passed, smoke_real: "passed 1/1 by the user at fba7756 dirty", verified: false, definition_of_done: { waived: true, by: user, verbatim: "Waive for all phases" } }
+  review: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes" }, fix_round: { attempts: 1, tokens: 87032, tests: "125 passed", arbiter: edge, open_items: ["whitespace inside a key not checked", "literal api_key not checked for stray characters", "ollama nit left by user decision", "no re-review of the fixes", "no real run since the fixes"] }, verdict: "Approve with comments (0 Critical, 0 Major, 3 Minor, 2 Nit)", model: opus, tokens: 152609, definition_of_done: { waived: true, by: user, verbatim: "Waive for all phases" } }
+autonomy_log:
+  - at: 2026-12-06
+    proposal: "Settle design decisions D1-D7 without asking the user"
+    source: design grill
+    verdict: edge
+    goal: G-1
+    reasons: ["D5-D7 inside", "D1/D2 edge: R-002 test calls load_config; resolved by resolving there", "D3 edge: narrowed to key errors", "D4 edge: 300-char cut changes Anthropic failure text (I-4), disclosed"]
+    model: sonnet
+    answered: 2026-12-06
+  - at: 2026-12-06
+    proposal: "Plan decisions: P-0 approve plan and start T-001, P-1 whitespace counts as unset, P-2 fake key in two test helpers, P-4 drift notes without spec edit"
+    source: plan gate
+    verdict: edge
+    goal: G-1
+    reasons: ["P-1 inside (spec R-001)", "P-2 edge: test files outside goal modules, no assertion touched", "P-4 edge: approved design is later and more specific", "P-0 edge: plan checkpoint with the user still owed before T-001"]
+    model: sonnet
+    answered: 2026-12-06
+  - at: 2026-12-06
+    proposal: "P-3 add .env and .env.* to .gitignore"
+    source: plan gate
+    verdict: outside
+    goal: none
+    reasons: [".gitignore is in no goal's modules", "SC-005 left it to design and the design is silent"]
+    model: sonnet
+    answered: 2026-12-06
+  - at: 2026-12-06
+    proposal: "Mark T-001 done and approved"
+    source: build per-task gate
+    verdict: edge
+    goal: G-1
+    reasons: ["103 passed on rerun", "I-1, I-4, I-6 kept, checked in the diff and by grep", "tokens 51.9% of budget", "partial red-first evidence, no linter, no live run"]
+    model: sonnet
+    answered: 2026-12-06
+  - at: 2026-12-06
+    proposal: "Mark T-002 done and approved"
+    source: build per-task gate
+    verdict: inside
+    goal: G-3
+    reasons: ["I-4 kept: only the disclosed 300-character cut", "I-6 kept", "113 passed on rerun", "budgets under half"]
+    model: sonnet
+    answered: 2026-12-06
+  - at: 2026-12-06
+    proposal: "Mark T-003 done and approved"
+    source: build per-task gate
+    verdict: inside
+    goal: G-2
+    reasons: ["I-1..I-6 kept", "114 passed", "README uses read -s instead of plain export: safer direction, not a requirement change"]
+    model: sonnet
+    answered: 2026-12-06
+  - at: 2026-12-06
+    proposal: "Review fixes: (b) api_key repr=False, (e) clear error for blank api_key_env or whitespace api_key"
+    source: review gate
+    verdict: inside
+    goal: G-3
+    reasons: ["config.py is a named module", "adds tests, weakens none"]
+    model: sonnet
+    answered: 2026-12-06  # user: "Yes, start fixes" (Q1 yes, Q2 yes, Q3 leave)
+  - at: 2026-12-06
+    proposal: "Review fixes: (a) refuse keys with surrounding whitespace or non-ASCII, (c) refuse key settings on anthropic profiles, (d) redact only keys of 8+ characters"
+    source: review gate
+    verdict: outside
+    goal: none
+    reasons: ["(a) reverses plan decision P-1 and replaces a test assertion (I-1)", "(c) contradicts design D1 and refuses configs that load today", "(d) loosens a security control and changes R-004"]
+    model: sonnet
+    answered: 2026-12-06  # user: "Yes, start fixes" (Q1 yes, Q2 yes, Q3 leave)
+  - at: 2026-12-06
+    proposal: "Mark the review fix round done (F1, F2, F3, F5)"
+    source: review gate, fix round 1
+    verdict: edge
+    goal: G-3
+    reasons: ["I-1 kept: only the user-approved test replaced", "I-3 kept: complexity exactly 10", "I-4, I-6 kept; 125 passed", "partial evidence: known gaps, no re-review"]
+    model: sonnet
+    answered: 2026-12-07
+pipeline: { status: completed, completed_at: 2026-12-07, merged_into: main, merge_approved: "Yes, merge" }

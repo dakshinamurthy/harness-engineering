@@ -1,9 +1,14 @@
 """Loads harness.toml: limits, warehouse path and the model profile to use."""
 
+import os
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
+
+
+class ConfigError(ValueError):
+    """A profile's key settings are wrong; main() prints this as one line instead of a traceback (D3)."""
 
 
 @dataclass(frozen=True)
@@ -25,7 +30,9 @@ class ModelProfile:
     effort: str = ""
     fallbacks: str = ""
     base_url: str = ""
-    api_key: str = ""
+    # Left out of repr so a printed or logged profile or Config cannot show the key (SC-001, review F2).
+    api_key: str = field(default="", repr=False)
+    api_key_env: str = ""  # name of the environment variable holding the key; the key itself is never in the file
     recover_text_tool_calls: bool = False
 
 
@@ -57,12 +64,74 @@ def load_config(path: Path, model_name: str = "", model_id: str = "") -> Config:
         raise ValueError(f"Profile '{name}' has provider '{profile.provider}'; use one of {sorted(PROVIDERS)}")
     if model_id:
         profile = ModelProfile(**{**profile.__dict__, "model": model_id})
+    profile = _with_api_key(profile)
     return Config(
         root=root,
         warehouse_path=root / raw.get("warehouse", {}).get("path", "data/warehouse.duckdb"),
         limits=Limits(**raw.get("limits", {})),
         model=profile,
     )
+
+
+def _with_api_key(profile: ModelProfile) -> ModelProfile:
+    """The profile with its key resolved, or a ConfigError when its key settings are wrong (D1)."""
+    _check_key_settings(profile)
+    if not profile.api_key_env:
+        return profile
+    # The key is kept only in memory.
+    return ModelProfile(**{**profile.__dict__, "api_key": _key_from_environment(profile)})
+
+
+def _check_key_settings(profile: ModelProfile) -> None:
+    """Refuse key settings in harness.toml that are malformed or that this provider cannot use."""
+    name = profile.name
+    _check_setting_is_text(profile, "api_key", "put it in quotes.")
+    _check_setting_is_text(profile, "api_key_env", "put the variable's name in quotes.")
+    if profile.provider == "anthropic":
+        _check_anthropic_sets_no_key(profile)
+        return
+    if profile.api_key and profile.api_key_env:
+        raise ConfigError(f"Profile '{name}' sets both api_key and api_key_env; keep one.")
+    # Without a key of its own, the OpenAI client would send OPENAI_API_KEY to this profile's base_url (Q-B).
+    if not profile.api_key and not profile.api_key_env:
+        raise ConfigError(f"Profile '{name}' (openai_compatible) has no api_key or api_key_env; "
+                          "set one so no other provider's key is sent to its base_url.")
+    # A blank value would pass the rule above and then fail later with a misleading message (review F5).
+    if profile.api_key_env and not profile.api_key_env.strip():
+        raise ConfigError(f"Profile '{name}' has a blank api_key_env; "
+                          "name the environment variable that holds the key.")
+    if profile.api_key and not profile.api_key.strip():
+        raise ConfigError(f"Profile '{name}' has a blank api_key; give it a value or use api_key_env.")
+
+
+def _check_setting_is_text(profile: ModelProfile, setting: str, how_to_fix: str) -> None:
+    # TOML allows numbers and lists here; os.environ and the HTTP client would fail on them with a traceback.
+    if not isinstance(getattr(profile, setting), str):
+        raise ConfigError(f"Profile '{profile.name}' has an {setting} that is not text; {how_to_fix}")
+
+
+def _check_anthropic_sets_no_key(profile: ModelProfile) -> None:
+    # The Anthropic client never reads these settings, so a run would quietly use another account (review F3).
+    if profile.api_key or profile.api_key_env:
+        raise ConfigError(f"Profile '{profile.name}' (anthropic) sets api_key or api_key_env, which would be ignored: "
+                          "Claude profiles use the Anthropic sign-in (`ant auth login`) or ANTHROPIC_API_KEY. "
+                          "Remove the setting.")
+
+
+def _key_from_environment(profile: ModelProfile) -> str:
+    """The key held by the profile's variable; the messages name the variable, never any part of its value."""
+    variable = profile.api_key_env
+    source = f"Profile '{profile.name}' reads its API key from {variable}, which"
+    key = os.environ.get(variable, "")
+    if not key.strip():
+        raise ConfigError(f"{source} is not set. Export it in your shell; do not put the key in harness.toml.")
+    # An HTTP header cannot carry these, and the client's own error would hold the key
+    # or blame the network (review F1).
+    if key != key.strip():
+        raise ConfigError(f"{source} has spaces or line breaks around it. Export it again without them.")
+    if not key.isascii():
+        raise ConfigError(f"{source} has a character that is not plain ASCII. Copy the key again and export it.")
+    return key
 
 
 def public_profile(profile: ModelProfile) -> dict:

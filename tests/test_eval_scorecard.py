@@ -226,7 +226,8 @@ def test_questions_sharing_their_first_40_characters_get_their_own_traces(monkey
 def command_line(monkeypatch, tmp_path, warehouse_path):
     config_file = tmp_path / "harness.toml"
     config_file.write_text(f'default_model = "local"\n[warehouse]\npath = "{warehouse_path}"\n'
-                           '[models.local]\nprovider = "openai_compatible"\nmodel = "qwen2.5:14b"\n')
+                           '[models.local]\nprovider = "openai_compatible"\nmodel = "qwen2.5:14b"\n'
+                           'api_key = "sk-test-SECRET"\n')
     monkeypatch.setattr("sys.argv", ["harness", "--config", str(config_file), "eval",
                                      "--only", "emea-march", "--questions", str(GOLDEN)])
 

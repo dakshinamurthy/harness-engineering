@@ -11,7 +11,7 @@ import re
 import openai
 
 from harness.config import ModelProfile, without_credentials
-from harness.models import ModelTurn, ModelUnavailable, ToolCall
+from harness.models import ModelTurn, ModelUnavailable, ToolCall, safe_error_text
 
 STOPS = {"tool_calls": "tool_use", "stop": "end", "length": "max_tokens", "content_filter": "refusal"}
 
@@ -77,7 +77,8 @@ class OpenAICompatibleSession:
             address = without_credentials(self.profile.base_url)
             raise ModelUnavailable(f"Can't reach {address}. Is the local server running?") from error
         except openai.APIStatusError as error:
-            raise ModelUnavailable(f"Model server error {error.status_code}: {error.message}") from error
+            detail = safe_error_text(error.message, self.profile.api_key)
+            raise ModelUnavailable(f"Model server error {error.status_code}: {detail}") from error
         choice = response.choices[0]
         text = choice.message.content or ""
         calls = [_parse_call(call) for call in choice.message.tool_calls or []]
