@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from harness.app import ask
+from harness.compare import CompareError, check_comparable, compare, read_scorecard, render
 from harness.config import ConfigError, load_config
 from harness.evals import run_evals
 from harness.warehouse import build_warehouse
@@ -24,6 +25,9 @@ def _parser() -> argparse.ArgumentParser:
     eval_parser.add_argument("--repeat", type=_repeat_count, default=1, metavar="N",
                              help="Run every selected question N times (1 or more).")
     eval_parser.add_argument("--questions", type=Path, default=Path("evals/golden.toml"))
+    compare_parser = commands.add_parser("compare", help="Show what changed between two scorecards.")
+    compare_parser.add_argument("old", help="The baseline scorecard file.")
+    compare_parser.add_argument("new", help="The scorecard file to compare with it.")
     return parser
 
 
@@ -48,8 +52,24 @@ def _print_result(result, trace_path: Path) -> None:
     print(f"Trace: {trace_path}")
 
 
+def _print_comparison(old_path: str, new_path: str) -> int:
+    try:
+        old, new = read_scorecard(old_path), read_scorecard(new_path)
+        check_comparable(old, new)
+    except CompareError as error:
+        # A refusal reads as one line, in the form a wrong key setup already uses.
+        print(f"harness: error: {error}", file=sys.stderr)
+        return 2
+    print(render(compare(old, new)))
+    return 0
+
+
 def main() -> int:
     args = _parser().parse_args()
+    if args.command == "compare":
+        # Before load_config: comparing two files needs no config file, profile or key,
+        # and load_config stops on an unset key variable (R-006, D2).
+        return _print_comparison(args.old, args.new)
     try:
         config = load_config(args.config, args.model, args.model_id)
     except ConfigError as error:

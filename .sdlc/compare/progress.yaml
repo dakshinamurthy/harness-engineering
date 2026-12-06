@@ -1,0 +1,56 @@
+feature: compare
+created: 2026-12-07
+lane: full
+autonomy_mode: moderate
+request_verbatim:
+  - "I will schedule these a little later before i sign off. Let's build the rest and re-surface these as a todo before i sign off."
+  - "Compare command,Check the explanation,Structure-aware SQL lints,Claude Code as a provider"
+  - "One BoB feature per group (Recommended)"
+  - "Compare, explanation, lints, Claude Code (Recommended)"
+definition_of_done: { source: .sdlc/definition-of-done.yaml, by: user, verbatim: "Yes, use it", note: "drafted by the orchestrator at the user's request" }
+stacks:
+  backends:
+    - { name: backend, language: python, framework: none, test_framework: pytest, source_dirs: [harness], test_dir: tests }
+  frontends: []
+source_control: { branch: feature/compare, base_branch: main, created_at: 2026-12-07 }
+phases:
+  spec: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, approve both", answers: { Q-A: "exit 0 whenever a comparison is printed", Q-B: "plain text only" } }, tokens: 107087, dod: "all phases.spec and features.compare items reported met by the sandbox", artifact: feature-spec.md, conversation_artifact: conversation-spec.md }
+  design: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, approve and skip" }, grill: { rounds: 1, decisions: 6, answered_by: arbiter }, dod: "all three design items met" }
+  security: { status: skipped, skipped_by: user, verbatim: "Yes, approve and skip" }
+  plan: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, start T-001", answers: { P-4: "replacement proof for R-006 accepted" } }, tokens: 130650, dod: "both plan items reported met (3 tasks; every R and D mapped)" }
+  build: { status: in_progress, current_task: T-002, tasks: { T-001: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "136 passed (orchestrator rerun)", tokens: 135130, committed: true, commit_basis: "SA-1" } } }
+  verify: { status: pending }
+  review: { status: pending }
+autonomy_log:
+  - at: 2026-12-07
+    proposal: "Settle design decisions D1-D6 without asking the user"
+    source: design grill
+    verdict: inside
+    goal: G-1
+    reasons: ["all six inside; contract modules and spec Q11-Q13 cited", "arbiter additions: clean every string from a file; hand-built setup dict in tests"]
+    model: sonnet
+    answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "Plan decisions P-1, P-2, P-3, P-5, P-6, P-7 (inside) and P-8 cleaning lands in T-003 (edge)"
+    source: plan gate
+    verdict: edge
+    goal: G-1
+    reasons: ["P-1 fills a spec/design gap on profile fields", "P-5 counts are in the summary", "P-8: uncleaned output on the branch until T-003, nothing merged"]
+    model: sonnet
+    answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "P-0 approve the plan on the user's behalf and start T-001; P-4 replace R-006's environment test with a module-level proof"
+    source: plan gate
+    verdict: outside
+    goal: G-3
+    reasons: ["plan approval is a user gate", "P-4 changes how an approved requirement is tested"]
+    model: sonnet
+    answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "Mark T-001 done; commit it on feature/compare under SA-1"
+    source: build per-task gate
+    verdict: edge
+    goal: G-1
+    reasons: ["partial red evidence", "tokens 68% of budget", "refusals and cleaning left to T-002/T-003 by plan", "commit includes .sdlc/compare/ and the user-approved definition-of-done.yaml: two readings of 'only that task's files'", "arbiter noted the task checkpoint stays with the user; the commit was made under SA-1 and reported at the checkpoint"]
+    model: sonnet
+    answered: null

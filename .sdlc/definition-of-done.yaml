@@ -1,0 +1,50 @@
+# Proposed by the orchestrator at the user's request ("Why don't you propose a definition and i can correct you."),
+# approved by the user on 2026-12-07: "Yes, use it". Applies to the features compare, explanation-check,
+# sql-lints and claude-code-provider.
+phases:
+  spec:
+    - Every requirement has a testable given/when/then.
+    - Effects on existing behaviour cite the code (file and line).
+    - Out-of-scope items are listed.
+    - No open question blocks design.
+  design:
+    - Every requirement maps to a named file change.
+    - Every decision carries an arbiter verdict or the user's answer.
+    - No new dependency unless the user approved it.
+  plan:
+    - Two to five test-first tasks.
+    - Every requirement and decision maps to a task and at least one test.
+  build_per_task:
+    - Tests were written first and seen failing.
+    - The whole suite is green.
+    - No existing assertion is weakened.
+    - "Code limits hold: functions <= 40 lines, files <= 300, nesting <= 3, complexity <= 10, <= 4 parameters."
+    - No secret is in any file.
+    - The arbiter ruled inside or edge.
+  verify:
+    - The suite is green on the commit.
+    - The feature's main command passes an offline run from the command line.
+    - A real-model run (by the user) is required only where the feature changes what the model sees or how its answer is judged.
+  review:
+    - Done by a different model.
+    - No critical or major finding is open.
+    - Each minor finding is fixed or listed with the user's decision.
+  feature:
+    - Merged to main, README updated, sign-off todo updated.
+features:
+  compare:
+    - "`harness compare <old> <new>` shows, per question and overall, the change in pass rate, steps, tokens, seconds and failure reasons."
+    - It refuses, with a clear message, an incomplete scorecard or two scorecards that cover different questions or were graded differently.
+    - It needs no model and no key.
+  explanation-check:
+    - An answer whose text quotes a number that appears in none of its cited queries is sent back to the model with the reason.
+    - A correct answer is still accepted.
+    - Scorecards record that answers were checked this way.
+  sql-lints:
+    - The two existing lints work from the parsed query, not its text.
+    - Each lint has at least one case the text version got wrong and the new one gets right.
+    - The metric-SQL exemption is no longer needed, or is kept with a stated reason.
+  claude-code-provider:
+    - Before any code, the current terms for scripted Claude Code use on the user's plan are checked and the user approves going ahead.
+    - One golden question runs end to end through headless Claude Code using only the harness's tools.
+    - Its scorecards are labelled so compare refuses to mix them with API scorecards unless told to.
