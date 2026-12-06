@@ -23,3 +23,9 @@ Seams (headless): `run_agent` driven by `ScriptedSession`; catches wrong counter
 Seams (headless): `Trace(...).path` (catches name clashes and a changed unlabelled name), `public_profile` (catches a leaked key or dirty `base_url`), and `ask` with `harness.app.open_session` replaced by `ScriptedSession` (catches a key in `run_start` and a dropped label; misses real providers). New `tests/test_trace.py` (TC-014, TC-017, TC-SEC-002, label pass-through) went red then green; `harness/config.py`, `harness/trace.py`, `harness/app.py` changed. Full suite: 37 passed. `tasks.md` status left for the orchestrator to update.
 
 ---
+
+## 2026-12-06 · Build sandbox · T-003
+
+Seams (headless): `scorecard_path`, `claim`, `finish` called directly (catch unsafe names, overwrites, half-written files; miss the eval wiring); `run_evals` and `main()` with `harness.app.open_session` replaced by `ScriptedSession` (catch wrong rows, setup, order of claim, leaked secrets; miss real providers). New `tests/test_scorecard.py` (TC-SEC-003, TC-015, link-outside refusal) and `tests/test_eval_scorecard.py` (TC-004, TC-007, TC-008, TC-009, TC-010, TC-011, TC-SEC-001, row reasons, exit code) went red then green; new `harness/scorecard.py`, changed `harness/evals.py`, `harness/__main__.py`. Full suite: 56 passed. `tasks.md` status left for the orchestrator to update.
+
+---

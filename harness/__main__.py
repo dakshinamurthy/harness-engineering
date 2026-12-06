@@ -49,8 +49,8 @@ def main() -> int:
         result, trace_path = ask(config, args.question)
         _print_result(result, trace_path)
         return 0 if result.status == "answered" else 1
-    grades = run_evals(config, args.questions, args.only)
-    return 0 if grades and all(grade.passed for grade in grades) else 1
+    rows = run_evals(config, args.questions, args.only)
+    return 0 if rows and all(row.passed for row in rows) else 1
 
 
 if __name__ == "__main__":

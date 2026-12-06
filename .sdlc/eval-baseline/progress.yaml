@@ -66,7 +66,7 @@ phases:
   security: { status: skipped, artifact: security-review.md, conversation_artifact: conversation-security.md, note: "exposure personal: skipped unless the user asks", back_propagation: { reviewed: false, upstream_edits: [], drift_notes: [] } }
   plan: { status: completed, completed_at: 2026-12-06, approval: { by: user, decision: approve, verbatim: "Accept and approve" }, amendments: [A1, A2, A3, A4, A5], tokens: { sandbox_total: 162701 }, artifacts: [user-flows.md, test-plan.md, tasks.md], conversation_artifact: conversation-plan.md, definition_of_done: { waived: true, by: user, verbatim: "Waive DoD for all phases" }, back_propagation: { reviewed: false, upstream_edits: [], drift_notes: [] } }
   eval-plan: { status: deferred, deferred_by: user, verbatim: "Defer until after build", artifact: evals/eval-plan.md, conversation_artifact: conversation-eval-plan.md, definition_of_done: { waived: true, by: user, verbatim: "Waive DoD for all phases" }, back_propagation: { reviewed: false, upstream_edits: [], drift_notes: [] } }
-  build: { status: in_progress, artifact: null, conversation_artifact: conversation-build.md, definition_of_done: { waived: true, by: user, verbatim: "Waive DoD for all phases" }, current_task: T-003, tasks: { T-001: { status: done, approval: { by: user, verbatim: "Yes, both" }, tests: "29 passed (orchestrator rerun)", tokens: 85099, T-002: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "37 passed (orchestrator and arbiter reruns)", tokens: 84150, committed: true } }, back_propagation: { reviewed: false, upstream_edits: [], drift_notes: [] } }
+  build: { status: in_progress, artifact: null, conversation_artifact: conversation-build.md, definition_of_done: { waived: true, by: user, verbatim: "Waive DoD for all phases" }, current_task: T-004, tasks: { T-001: { status: done, approval: { by: user, verbatim: "Yes, both" }, tests: "29 passed (orchestrator rerun)", tokens: 85099, T-002: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "37 passed (orchestrator and arbiter reruns)", tokens: 84150, committed: true }, T-003: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "56 passed (orchestrator and arbiter reruns)", tokens: 124437, committed: true } }, back_propagation: { reviewed: false, upstream_edits: [], drift_notes: [] } }
   verify: { status: pending, artifact: verify/, conversation_artifact: conversation-verify.md, definition_of_done: { waived: true, by: user, verbatim: "Waive DoD for all phases" } }
   review: { status: pending, artifact: review-code.md, conversation_artifact: conversation-review.md, definition_of_done: { waived: true, by: user, verbatim: "Waive DoD for all phases" }, back_propagation: { reviewed: false, upstream_edits: [], drift_notes: [] } }
 autonomy_log:
@@ -102,3 +102,11 @@ autonomy_log:
     reasons: ["hard stop: any git commit needs the user's OK"]
     model: sonnet
     answered: 2026-12-06  # user: "Yes, commit and go"
+  - at: 2026-12-06
+    proposal: "Mark T-003 done and approved"
+    source: build per-task gate
+    verdict: edge
+    goal: G-2
+    reasons: ["token budget 62% of 200000", "56 passed, rerun by arbiter; diff matches T-003 and A1/A2/A4/A5", "I-1..I-5 kept", "minor gaps: started_at clock skew, seconds rounding, missing-warehouse test never red"]
+    model: sonnet
+    answered: null

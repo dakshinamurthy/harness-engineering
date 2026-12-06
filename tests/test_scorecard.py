@@ -1,0 +1,80 @@
+"""The scorecard file on its own: its name, the claim and the finish."""
+
+import json
+import re
+from datetime import datetime
+
+import pytest
+
+from harness.config import ModelProfile
+from harness.scorecard import RunRow, claim, finish, scorecard_path
+
+STARTED = datetime(2026, 12, 6, 19, 30, 0)
+SETUP = {"profile": {"name": "local"}, "repeat": 1, "question_ids": ["emea-march"]}
+
+
+def profile(name="local", model="qwen2.5:14b"):
+    return ModelProfile(name=name, provider="openai_compatible", model=model)
+
+
+def row():
+    return RunRow(question_id="emea-march", repeat=1, passed=True, expected=399971.0, headline_value=399971.0,
+                  steps=2, tool_calls=2, warnings=0, rejected_answers=0, tool_errors=0, recovered_tool_calls=0,
+                  input_tokens=None, output_tokens=None, seconds=0.1, failure_reason="", trace="t-r1.jsonl")
+
+
+# TC-SEC-003, with the seconds of amendment A1
+def test_scorecard_name_carries_the_start_second_profile_and_model(tmp_path):
+    assert scorecard_path(tmp_path, profile(), STARTED).name == "20261206-193000-local-qwen2.5-14b.json"
+
+
+# TC-SEC-003
+@pytest.mark.parametrize("name, model", [("local", "../x/y"), ("a/b", "qwen2.5:14b"), ("..", "/etc/passwd")])
+def test_scorecard_name_cannot_leave_the_results_folder(tmp_path, name, model):
+    path = scorecard_path(tmp_path, profile(name, model), STARTED)
+    assert path.resolve().parent == tmp_path.resolve()
+    assert re.fullmatch(r"[A-Za-z0-9.-]+", path.name)
+
+
+# SC-002: a link planted under the scorecard's name must not carry the write elsewhere
+def test_scorecard_path_that_resolves_outside_the_folder_is_refused(tmp_path):
+    results, outside = tmp_path / "results", tmp_path / "outside"
+    results.mkdir()
+    outside.mkdir()
+    (results / "20261206-193000-local-qwen2.5-14b.json").symlink_to(outside / "stolen.json")
+    with pytest.raises(ValueError, match="outside"):
+        scorecard_path(results, profile(), STARTED)
+    assert list(outside.iterdir()) == []
+
+
+# TC-015
+def test_claim_creates_the_folder_and_an_incomplete_scorecard(tmp_path):
+    path = tmp_path / "evals" / "results" / "card.json"
+    claim(path, SETUP)
+    claimed = json.loads(path.read_text())
+    assert claimed["schema_version"] == 1 and claimed["status"] == "incomplete"
+    assert datetime.fromisoformat(claimed["started_at"])
+    assert claimed["setup"] == SETUP and "runs" not in claimed
+
+
+# TC-015
+def test_second_claim_raises_and_leaves_the_file_unchanged(tmp_path):
+    path = tmp_path / "results" / "card.json"
+    claim(path, SETUP)
+    before = path.read_bytes()
+    with pytest.raises(FileExistsError, match="card.json"):
+        claim(path, {"profile": {"name": "other"}})
+    assert path.read_bytes() == before
+
+
+# TC-015
+def test_finish_completes_the_claimed_file_and_leaves_nothing_else(tmp_path):
+    path = tmp_path / "results" / "card.json"
+    claim(path, SETUP)
+    started_at = json.loads(path.read_text())["started_at"]
+    finish(path, SETUP, [row()])
+    finished = json.loads(path.read_text())
+    assert finished["status"] == "complete" and finished["schema_version"] == 1
+    assert finished["started_at"] == started_at and finished["setup"] == SETUP
+    assert finished["runs"][0]["question_id"] == "emea-march" and finished["runs"][0]["input_tokens"] is None
+    assert [item.name for item in path.parent.iterdir()] == ["card.json"]

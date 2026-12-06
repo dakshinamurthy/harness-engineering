@@ -1,0 +1,198 @@
+"""`harness eval` end to end with a scripted model: the scorecard it leaves behind."""
+
+import json
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+from harness.__main__ import main
+from harness.catalog import METRICS
+from harness.config import Config, ModelProfile
+from harness.evals import load_questions, run_evals
+from harness.models import ModelTurn, ModelUnavailable
+from tests.test_loop import ScriptedSession, call, submit
+
+ROOT = Path(__file__).resolve().parent.parent
+GOLDEN = ROOT / "evals/golden.toml"
+ROW_FIELDS = ["question_id", "repeat", "passed", "expected", "headline_value", "steps", "tool_calls", "warnings",
+              "rejected_answers", "tool_errors", "recovered_tool_calls", "input_tokens", "output_tokens",
+              "seconds", "failure_reason", "trace"]
+PROFILE_FIELDS = {"name", "provider", "model", "effort", "max_tokens", "fallbacks",
+                  "recover_text_tool_calls", "base_url"}
+USAGE = {"input_tokens": 100, "output_tokens": 10}
+
+
+def make_config(tmp_path, warehouse_path, limits, **profile_fields):
+    fields = {"name": "local", "provider": "openai_compatible", "model": "qwen2.5:14b",
+              "api_key": "sk-test-SECRET", **profile_fields}
+    return Config(tmp_path, warehouse_path, limits, ModelProfile(**fields))
+
+
+def golden_sql(question_id):
+    question = next(q for q in load_questions(GOLDEN) if q["id"] == question_id)
+    return question["expected_sql"].format(**{name: metric["sql"] for name, metric in METRICS.items()})
+
+
+def right_answer(con, question_id, usage=None):
+    """The turns of a run that answers a golden question from its own expected_sql."""
+    sql = golden_sql(question_id)
+    turns = [call("run_sql", sql=sql, purpose="answer"), submit(con.execute(sql).fetchone()[0])]
+    for turn in turns:
+        turn.usage = dict(usage or {})
+    return turns
+
+
+def wrong_answer():
+    return [call("run_sql", sql="SELECT CAST(123 AS DOUBLE) AS n", purpose="guess"), submit(123.0)]
+
+
+def script(monkeypatch, turns):
+    """Replace the model with scripted turns. Returns the list of sessions opened."""
+    opened = []
+
+    def open_scripted(*args):
+        opened.append(ScriptedSession(turns))
+        return opened[-1]
+
+    monkeypatch.setattr("harness.app.open_session", open_scripted)
+    return opened
+
+
+def results(config):
+    folder = config.root / "evals" / "results"
+    return sorted(folder.iterdir()) if folder.exists() else []
+
+
+def only_scorecard(config):
+    (path,) = results(config)
+    return json.loads(path.read_text())
+
+
+# TC-007, GD-004
+def test_one_question_gives_one_row_and_a_complete_scorecard(monkeypatch, tmp_path, warehouse_path, con, limits, capsys):
+    config = make_config(tmp_path, warehouse_path, limits)
+    opened = script(monkeypatch, right_answer(con, "emea-change", USAGE))
+    rows = run_evals(config, GOLDEN, "emea-change")
+    card = only_scorecard(config)
+    assert len(opened) == 1 and len(rows) == 1 and card["status"] == "complete"
+    (row,) = card["runs"]
+    assert list(row) == ROW_FIELDS
+    assert (row["question_id"], row["repeat"], row["passed"], row["failure_reason"]) == ("emea-change", 1, True, "")
+    assert row["expected"] == row["headline_value"] == con.execute(golden_sql("emea-change")).fetchone()[0]
+    assert (row["steps"], row["tool_calls"], row["warnings"]) == (2, 2, 0)
+    assert (row["rejected_answers"], row["tool_errors"], row["recovered_tool_calls"]) == (0, 0, 0)
+    assert (row["input_tokens"], row["output_tokens"]) == (200, 20) and row["seconds"] >= 0
+    assert row["trace"].endswith("-r1.jsonl") and (tmp_path / "runs" / row["trace"]).is_file()
+    assert card["setup"]["repeat"] == 1 and card["setup"]["question_ids"] == ["emea-change"]
+    assert card["setup"]["graded_on"] == "headline_value"
+    assert str(results(config)[0]) in capsys.readouterr().out
+
+
+def test_row_of_a_wrong_number_says_so(monkeypatch, tmp_path, warehouse_path, limits):
+    config = make_config(tmp_path, warehouse_path, limits)
+    script(monkeypatch, wrong_answer())
+    (row,) = run_evals(config, GOLDEN, "emea-march")
+    assert not row.passed and row.failure_reason == "wrong number" and row.headline_value == 123.0
+    assert only_scorecard(config)["runs"][0]["failure_reason"] == "wrong number"
+
+
+def test_row_of_a_failed_run_keeps_its_reason_and_null_tokens(monkeypatch, tmp_path, warehouse_path, limits):
+    config = make_config(tmp_path, warehouse_path, limits)
+    script(monkeypatch, [ModelUnavailable("server down")])
+    run_evals(config, GOLDEN, "emea-march")
+    (row,) = only_scorecard(config)["runs"]
+    assert not row["passed"] and row["failure_reason"] == "server down" and row["headline_value"] is None
+    assert row["input_tokens"] is None and row["output_tokens"] is None
+
+
+# TC-008, amendment A4
+def test_unknown_question_id_is_an_error_before_anything_is_written(monkeypatch, tmp_path, warehouse_path, limits):
+    config = make_config(tmp_path, warehouse_path, limits)
+    opened = script(monkeypatch, [])
+    with pytest.raises(ValueError, match="no-such-id"):
+        run_evals(config, GOLDEN, "no-such-id")
+    assert results(config) == [] and opened == []
+
+
+# TC-009
+def test_scorecard_records_the_setup_that_produced_it(monkeypatch, tmp_path, warehouse_path, con, limits):
+    cards = {}
+    for effort in ("low", "high"):
+        config = make_config(tmp_path / effort, warehouse_path, limits, effort=effort)
+        script(monkeypatch, right_answer(con, "emea-march"))
+        run_evals(config, GOLDEN, "emea-march")
+        cards[effort] = only_scorecard(config)
+    for effort, card in cards.items():
+        assert card["schema_version"] == 1 and card["status"] == "complete"
+        assert datetime.fromisoformat(card["started_at"])
+        assert set(card["setup"]["profile"]) == PROFILE_FIELDS
+        assert card["setup"]["profile"]["effort"] == effort
+        assert card["setup"]["limits"] == limits.__dict__ and card["setup"]["repeat"] == 1
+
+
+# TC-010
+def test_unexpected_error_propagates_and_leaves_the_scorecard_incomplete(monkeypatch, tmp_path, warehouse_path, limits):
+    config = make_config(tmp_path, warehouse_path, limits)
+    script(monkeypatch, [RuntimeError("bug")])
+    with pytest.raises(RuntimeError, match="bug"):
+        run_evals(config, GOLDEN, "emea-march")
+    card = only_scorecard(config)
+    assert card["status"] == "incomplete" and "runs" not in card
+    assert card["setup"]["question_ids"] == ["emea-march"]
+
+
+# TC-011, amendment A5
+def test_missing_warehouse_fails_before_the_scorecard_is_claimed(monkeypatch, tmp_path, limits):
+    config = make_config(tmp_path, tmp_path / "no-such.duckdb", limits)
+    opened = script(monkeypatch, [])
+    with pytest.raises(FileNotFoundError, match="No warehouse"):
+        run_evals(config, GOLDEN, "emea-march")
+    assert results(config) == [] and opened == []
+
+
+# TC-SEC-001
+def test_scorecard_holds_no_key_and_no_url_credentials(monkeypatch, tmp_path, warehouse_path, con, limits):
+    config = make_config(tmp_path, warehouse_path, limits, base_url="http://user:pw@host:1/v1?token=abc")
+    script(monkeypatch, right_answer(con, "emea-march"))
+    run_evals(config, GOLDEN, "emea-march")
+    text = results(config)[0].read_text()
+    for secret in ("api_key", "sk-test-SECRET", "pw@", "token=abc"):
+        assert secret not in text
+    assert json.loads(text)["setup"]["profile"]["base_url"] == "http://host:1/v1"
+
+
+def command_line(monkeypatch, tmp_path, warehouse_path):
+    config_file = tmp_path / "harness.toml"
+    config_file.write_text(f'default_model = "local"\n[warehouse]\npath = "{warehouse_path}"\n'
+                           '[models.local]\nprovider = "openai_compatible"\nmodel = "qwen2.5:14b"\n')
+    monkeypatch.setattr("sys.argv", ["harness", "--config", str(config_file), "eval",
+                                     "--only", "emea-march", "--questions", str(GOLDEN)])
+
+
+class FrozenClock:
+    @staticmethod
+    def now():
+        return datetime(2026, 12, 6, 19, 30, 0)
+
+
+# TC-004 (E2E-004)
+def test_existing_scorecard_is_never_overwritten(monkeypatch, tmp_path, warehouse_path, con):
+    command_line(monkeypatch, tmp_path, warehouse_path)
+    monkeypatch.setattr("harness.evals.datetime", FrozenClock)
+    opened = script(monkeypatch, right_answer(con, "emea-march"))
+    taken = tmp_path / "evals" / "results" / "20261206-193000-local-qwen2.5-14b.json"
+    taken.parent.mkdir(parents=True)
+    taken.write_text('{"keep": "me"}')
+    with pytest.raises(FileExistsError, match=taken.name):
+        main()
+    assert taken.read_text() == '{"keep": "me"}' and opened == []
+    assert list(taken.parent.iterdir()) == [taken]
+
+
+@pytest.mark.parametrize("answer_right, exit_code", [(True, 0), (False, 1)])
+def test_exit_code_is_zero_only_when_every_row_passed(monkeypatch, tmp_path, warehouse_path, con, answer_right, exit_code):
+    command_line(monkeypatch, tmp_path, warehouse_path)
+    script(monkeypatch, right_answer(con, "emea-march") if answer_right else wrong_answer())
+    assert main() == exit_code
+    assert len(list((tmp_path / "evals" / "results").iterdir())) == 1
