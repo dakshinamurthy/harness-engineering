@@ -30,7 +30,7 @@ Evals and scorecards:
 ```
 
 Each eval writes one scorecard to `evals/results/<date>-<time>-<profile>-<model>.json`:
-the setup (profile, limits, repeat, commit and whether the code had uncommitted edits),
+the setup (profile, limits, repeat, commit, and `dirty`: whether any tracked file had uncommitted edits; untracked files don't count),
 one row per run, and a summary (pass rates, averages, failure reasons). Scorecards hold
 no API key, so the ones worth keeping are safe to commit. A file with
 `"status": "incomplete"` is from an eval that was stopped before it finished.

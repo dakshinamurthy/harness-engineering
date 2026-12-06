@@ -67,10 +67,12 @@ def setup_record(config: Config, question_ids: list, repeat: int) -> dict:
 
 
 def code_version(root: Path) -> dict:
-    """The commit the harness ran from, and whether the tree had uncommitted edits (D8)."""
+    """The commit the harness ran from, and whether any tracked file had uncommitted edits (D8)."""
     try:
         commit = _git(root, "rev-parse", "HEAD")
-        status = _git(root, "status", "--porcelain")
+        # Untracked files are left out: scorecards in evals/results/ are not ignored, and one waiting
+        # to be committed must not mark the code of the next eval as changed.
+        status = _git(root, "status", "--porcelain", "--untracked-files=no")
     # Git missing, or a folder that is not a repository: the eval is still worth running, so the
     # version is recorded as unknown. Any other error is a bug and stays visible.
     except (FileNotFoundError, subprocess.CalledProcessError):

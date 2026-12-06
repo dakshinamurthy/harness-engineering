@@ -10,7 +10,7 @@ import re
 
 import openai
 
-from harness.config import ModelProfile
+from harness.config import ModelProfile, without_credentials
 from harness.models import ModelTurn, ModelUnavailable, ToolCall
 
 STOPS = {"tool_calls": "tool_use", "stop": "end", "length": "max_tokens", "content_filter": "refusal"}
@@ -72,7 +72,10 @@ class OpenAICompatibleSession:
                 model=self.profile.model, messages=self.messages, tools=self.tools,
                 max_tokens=self.profile.max_tokens)
         except openai.APIConnectionError as error:
-            raise ModelUnavailable(f"Can't reach {self.profile.base_url}. Is the local server running?") from error
+            # The message becomes a scorecard's failure_reason and a trace line,
+            # so the URL goes in without its credentials (R-008).
+            address = without_credentials(self.profile.base_url)
+            raise ModelUnavailable(f"Can't reach {address}. Is the local server running?") from error
         except openai.APIStatusError as error:
             raise ModelUnavailable(f"Model server error {error.status_code}: {error.message}") from error
         choice = response.choices[0]

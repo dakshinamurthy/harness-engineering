@@ -74,3 +74,10 @@ def test_ask_passes_the_trace_label_through(monkeypatch, tmp_path, warehouse_pat
     assert labelled.parent == tmp_path / "runs"
     assert labelled.name.endswith("-emea-march-net-revenue-r2.jsonl")
     assert plain.name.endswith("-emea-march-net-revenue.jsonl")
+
+
+def test_label_cannot_move_the_trace_out_of_its_folder(tmp_path):
+    # Eval labels start with a question id from golden.toml, which is free text.
+    path = Trace(tmp_path, "Why did EMEA drop?", False, "../emea/march-r1").path
+    assert path.parent == tmp_path
+    assert path.name.endswith("-why-did-emea-drop-..-emea-march-r1.jsonl")

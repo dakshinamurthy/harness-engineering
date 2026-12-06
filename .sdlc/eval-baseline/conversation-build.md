@@ -41,3 +41,9 @@ Seams (headless): `summarise` and `finish` called directly (catch wrong counts, 
 Seams (headless): `code_version` called directly with `subprocess.run` replaced by a fake (catches a wrong command, folder, dirty flag or a too-broad catch; misses real git output); `run_evals` with a temporary, non-git root and a scripted model (catches a missing `setup.code` in the claimed or finished file; uses the real git binary read-only on that folder). Three tests added to `tests/test_scorecard.py` (TC-019, other errors pass through) and one to `tests/test_eval_scorecard.py` (TC-018) went red then green. Changed `harness/scorecard.py`, `README.md`. `harness/evals.py` and `.gitignore` needed no change. No existing test changed. Full suite: 75 passed. `tasks.md` status left for the orchestrator to update.
 
 ---
+
+---
+
+## 2026-12-06 · Build sandbox · Review fix round (F1-F4)
+
+Seams (headless): `run_evals` with the real OpenAI-compatible adapter and `Completions.create` raising `openai.APIConnectionError` (F1; catches credentials in the outage message reaching the scorecard or trace; misses other providers' messages); `run_agent` and `run_evals` with a scripted model (F2, F4); `code_version` with a fake git and with real git on a scratch repository under tmp_path (F3). F1: `without_credentials` is now public in `harness/config.py` and used by the adapter's "Can't reach" message. F2: `_headline_problem` in `harness/loop.py` rejects a `headline_value` that is not an int or float (bool excluded) before evidence is checked. F3: `git status --porcelain --untracked-files=no`; README says what `dirty` means. F4: trace label is `<question id>-r<N>`. Each new test went red on its own assertion, then green. One existing assertion updated (TC-019's expected git command). Full suite: 88 passed. Nits F5, F6 left alone.

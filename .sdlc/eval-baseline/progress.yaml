@@ -68,7 +68,7 @@ phases:
   eval-plan: { status: deferred, deferred_by: user, verbatim: "Defer until after build", artifact: evals/eval-plan.md, conversation_artifact: conversation-eval-plan.md, definition_of_done: { waived: true, by: user, verbatim: "Waive DoD for all phases" }, back_propagation: { reviewed: false, upstream_edits: [], drift_notes: [] } }
   build: { status: completed, completed_at: 2026-12-06, trace_test: "not run: templates/readable-code.md is missing from the BoB install", artifact: null, conversation_artifact: conversation-build.md, definition_of_done: { waived: true, by: user, verbatim: "Waive DoD for all phases" }, current_task: null, tasks: { T-001: { status: done, approval: { by: user, verbatim: "Yes, both" }, tests: "29 passed (orchestrator rerun)", tokens: 85099, T-002: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "37 passed (orchestrator and arbiter reruns)", tokens: 84150, committed: true }, T-003: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "56 passed (orchestrator and arbiter reruns)", tokens: 124437, committed: true }, T-004: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "68 passed (orchestrator and arbiter reruns)", tokens: 111827, committed: true }, T-005: { status: done, approval: { by: agent, mode: moderate, arbiter: inside }, tests: "75 passed (orchestrator and arbiter reruns)", tokens: 95228, committed: true } }, back_propagation: { reviewed: false, upstream_edits: [], drift_notes: [] } }
   verify: { status: completed, completed_at: 2026-12-06, artifact: verify/, conversation_artifact: conversation-verify.md, definition_of_done: { waived: true, by: user, verbatim: "Waive DoD for all phases" } }
-  review: { status: pending, artifact: review-code.md, conversation_artifact: conversation-review.md, definition_of_done: { waived: true, by: user, verbatim: "Waive DoD for all phases" }, back_propagation: { reviewed: false, upstream_edits: [], drift_notes: [] } }
+  review: { status: completed, completed_at: 2026-12-06, approval: { by: user, decision: approve, verbatim: "Yes, commit and close review" }, fix_round: { attempts: 1, tokens: 115224, tests: "89 passed", arbiter: edge, open_items: ["server error text echoed into failure_reason", "non-list evidence_query_ids still raises", "no re-review of the fixes"] }, verdict: "Request Changes (0 Critical, 3 Major, 1 Minor, 2 Nit)", model: opus, tokens: 146255, artifact: review-code.md, conversation_artifact: conversation-review.md, definition_of_done: { waived: true, by: user, verbatim: "Waive DoD for all phases" }, back_propagation: { reviewed: false, upstream_edits: [], drift_notes: [] } }
 autonomy_log:
   - at: 2026-12-06
     proposal: "Approve T-001, commit it on feature/eval-baseline, start T-002"
@@ -141,4 +141,44 @@ autonomy_log:
     goal: none
     reasons: ["autonomy.md section 4: accepting a verification gap is never delegated"]
     model: orchestrator, inline (section 4 gate; no arbiter run)
+    answered: 2026-12-06
+  - at: 2026-12-06
+    proposal: "Review fix round: F1 clean base_url in the model-unavailable message"
+    source: review gate
+    verdict: edge
+    goal: G-3
+    reasons: ["serves R-008", "touches harness/models/, which no goal names"]
+    model: sonnet
+    answered: 2026-12-06  # user: "Yes, include F2"
+  - at: 2026-12-06
+    proposal: "Review fix round: F2 treat a non-numeric headline_value as a rejected answer"
+    source: review gate
+    verdict: outside
+    goal: G-2
+    reasons: ["changes the answer gate; guardrails and checks are a contract non-goal", "bug predates the feature"]
+    model: sonnet
+    answered: 2026-12-06  # user: "Yes, include F2"
+  - at: 2026-12-06
+    proposal: "Review fix round: F3 dirty ignores untracked files"
+    source: review gate
+    verdict: edge
+    goal: G-2
+    reasons: ["serves R-011/D8 intent", "D8 text names `git status --porcelain`; adding a flag has two readings"]
+    model: sonnet
+    answered: 2026-12-06  # user: "Yes, include F2"
+  - at: 2026-12-06
+    proposal: "Review fix round: F4 trace label <question id>-r<N>; leave the two nits"
+    source: review gate
+    verdict: inside
+    goal: G-3
+    reasons: ["R-012, D2 suffix kept", "nits listed in the summary"]
+    model: sonnet
+    answered: 2026-12-06  # user: "Yes, include F2"
+  - at: 2026-12-06
+    proposal: "Mark the review fix round done (F1-F4 fixed, trace label sanitised)"
+    source: review gate, fix round 1
+    verdict: edge
+    goal: G-3
+    reasons: ["no hard stop; tokens 58% of budget", "I-1 kept: only the git-call expectation changed to match F3", "F2 in a non-goal area, approved by the user", "no re-review run; F1 test depends on transitive httpx2"]
+    model: sonnet
     answered: 2026-12-06

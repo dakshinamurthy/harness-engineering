@@ -76,11 +76,12 @@ def public_profile(profile: ModelProfile) -> dict:
         "max_tokens": profile.max_tokens,
         "fallbacks": profile.fallbacks,
         "recover_text_tool_calls": profile.recover_text_tool_calls,
-        "base_url": _without_credentials(profile.base_url),
+        "base_url": without_credentials(profile.base_url),
     }
 
 
-def _without_credentials(url: str) -> str:
+def without_credentials(url: str) -> str:
+    """The URL as it may be written to a trace, a scorecard or an error message."""
     # Gateways take keys as user:password@ or in the query string, so neither is recorded (D3).
     parts = urlsplit(url)
     host = parts.netloc.rpartition("@")[2]

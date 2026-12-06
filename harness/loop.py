@@ -125,7 +125,8 @@ class AgentRun:
 
     def _submit(self, call: ToolCall) -> ToolResultMessage:
         self.submit_attempts += 1
-        problem = argument_problem(SUBMIT_ANSWER, call.input) or self._evidence_problem(call.input)
+        problem = (argument_problem(SUBMIT_ANSWER, call.input) or _headline_problem(call.input)
+                   or self._evidence_problem(call.input))
         if not problem:
             self.result.status, self.result.answer = "answered", call.input
             self.trace.event("answer_accepted", f"headline {call.input['headline_value']}", answer=call.input)
@@ -151,6 +152,15 @@ class AgentRun:
         self.result.status, self.result.reason = "failed", reason
         self.trace.event("run_failed", reason)
         return self.result
+
+
+def _headline_problem(answer: dict) -> str:
+    value = answer["headline_value"]
+    # The schema says number, but only Claude's strict mode enforces it; a local model may send "399,971.56".
+    # bool is an int in Python and is not a headline number, as in checks.numbers_in.
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return ""
+    return f"headline_value must be a number, not text or another type; got {value!r:.80}."
 
 
 def run_agent(session: ModelSession, toolbox: Toolbox, limits: Limits, trace: Trace) -> RunResult:

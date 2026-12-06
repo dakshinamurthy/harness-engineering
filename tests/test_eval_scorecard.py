@@ -4,6 +4,8 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+import httpx2
+import openai
 import pytest
 
 from harness.__main__ import main
@@ -175,6 +177,50 @@ def test_scorecard_holds_no_key_and_no_url_credentials(monkeypatch, tmp_path, wa
     for secret in ("api_key", "sk-test-SECRET", "pw@", "token=abc"):
         assert secret not in text
     assert json.loads(text)["setup"]["profile"]["base_url"] == "http://host:1/v1"
+
+
+# TC-SEC-001, review F1: the real adapter's outage message, not a scripted one
+def test_unreachable_server_leaves_no_url_credentials_in_scorecard_or_trace(monkeypatch, tmp_path, warehouse_path, limits):
+    def refuse(*args, **kwargs):
+        # httpx2 is the HTTP library this openai SDK is built on; its error needs one of its requests.
+        raise openai.APIConnectionError(request=httpx2.Request("POST", "http://host:1/v1/chat/completions"))
+
+    monkeypatch.setattr("openai.resources.chat.completions.Completions.create", refuse)
+    config = make_config(tmp_path, warehouse_path, limits, base_url="http://user:pw@host:1/v1?token=abc")
+    (row,) = run_evals(config, GOLDEN, "emea-march")
+    assert row.failure_reason == "Can't reach http://host:1/v1. Is the local server running?"
+    card = results(config)[0].read_text()
+    trace = (tmp_path / "runs" / row.trace).read_text()
+    assert '"run_failed"' in trace and "Can't reach http://host:1/v1." in trace
+    for text in (card, trace):
+        for secret in ("pw", "token=abc", "abc", "sk-test-SECRET"):
+            assert secret not in text
+
+
+# R-006, review F2
+def test_non_numeric_headline_value_is_a_failed_row_not_a_stopped_eval(monkeypatch, tmp_path, warehouse_path, limits):
+    config = make_config(tmp_path, warehouse_path, limits)
+    guess = [call("run_sql", sql="SELECT CAST(399971.56 AS DOUBLE) AS n", purpose="guess")]
+    script(monkeypatch, guess + [submit("399,971.56"), submit("about 400k")])
+    run_evals(config, GOLDEN, "emea-march")
+    card = only_scorecard(config)
+    (row,) = card["runs"]
+    assert card["status"] == "complete" and not row["passed"] and row["headline_value"] is None
+    assert row["rejected_answers"] == 2 and "headline_value must be a number" in row["failure_reason"]
+
+
+# R-012, review F4
+def test_questions_sharing_their_first_40_characters_get_their_own_traces(monkeypatch, tmp_path, warehouse_path, limits):
+    shared = "What was the net revenue of the EMEA region in the month of"
+    golden = tmp_path / "golden.toml"
+    golden.write_text("".join(
+        f'[[question]]\nid = "{name}"\nquestion = "{shared} {month}?"\nexpected_sql = "SELECT 1"\ntolerance = 0.01\n'
+        for name, month in (("emea-march", "March"), ("emea-april", "April"))))
+    config = make_config(tmp_path, warehouse_path, limits)
+    script(monkeypatch, [ModelUnavailable("server down")])
+    first, second = run_evals(config, golden)
+    assert first.trace.endswith("-emea-march-r1.jsonl") and second.trace.endswith("-emea-april-r1.jsonl")
+    assert first.trace != second.trace and len(list((tmp_path / "runs").iterdir())) == 2
 
 
 def command_line(monkeypatch, tmp_path, warehouse_path):

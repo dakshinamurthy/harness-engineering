@@ -44,7 +44,9 @@ def is_match(expected: float, got: float, question: dict) -> bool:
 
 
 def grade_one(config: Config, question: dict, expected: float, repeat: int) -> RunRow:
-    result, trace_path = ask(config, question["question"], echo=False, trace_label=f"r{repeat}")
+    # The id is in the label because the trace's own slug is cut short, so two long questions could share it (R-012).
+    label = f"{question['id']}-r{repeat}"
+    result, trace_path = ask(config, question["question"], echo=False, trace_label=label)
     got = result.answer.get("headline_value") if result.status == "answered" else None
     passed = got is not None and is_match(expected, float(got), question)
     return RunRow(

@@ -2,6 +2,7 @@
 
 import json
 import re
+import shutil
 import subprocess
 from dataclasses import replace
 from datetime import datetime
@@ -142,7 +143,26 @@ def fake_git(monkeypatch, outputs):
 def test_code_version_gives_the_commit_and_whether_the_tree_has_changes(monkeypatch, tmp_path, status, dirty):
     calls = fake_git(monkeypatch, {"rev-parse": (0, "23e8971abc\n"), "status": (0, status)})
     assert code_version(tmp_path) == {"commit": "23e8971abc", "dirty": dirty}
-    assert calls == [(["git", "rev-parse", "HEAD"], tmp_path), (["git", "status", "--porcelain"], tmp_path)]
+    assert calls == [(["git", "rev-parse", "HEAD"], tmp_path), (["git", "status", "--porcelain", "--untracked-files=no"], tmp_path)]
+
+
+# Review F3, with the real git binary on a scratch repository under tmp_path
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+def test_untracked_scorecard_is_not_dirty_but_an_edited_tracked_file_is(tmp_path):
+    def git(*arguments):
+        identity = ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
+        subprocess.run(["git", *identity, *arguments], cwd=tmp_path, check=True, capture_output=True)
+
+    tracked = tmp_path / "evals.py"
+    tracked.write_text("one\n")
+    git("init")
+    git("add", "evals.py")
+    git("commit", "--no-verify", "-m", "start")
+    (tmp_path / "evals" / "results").mkdir(parents=True)
+    (tmp_path / "evals" / "results" / "20261206-193000-local.json").write_text("{}")
+    assert code_version(tmp_path)["dirty"] is False
+    tracked.write_text("two\n")
+    assert code_version(tmp_path)["dirty"] is True
 
 
 # TC-019
