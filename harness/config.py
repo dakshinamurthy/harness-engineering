@@ -3,6 +3,7 @@
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 
 @dataclass(frozen=True)
@@ -62,3 +63,25 @@ def load_config(path: Path, model_name: str = "", model_id: str = "") -> Config:
         limits=Limits(**raw.get("limits", {})),
         model=profile,
     )
+
+
+def public_profile(profile: ModelProfile) -> dict:
+    """The profile as it may be written to a trace or a scorecard."""
+    # Fields are named one by one so a secret added to ModelProfile later is not recorded by default (SC-001).
+    return {
+        "name": profile.name,
+        "provider": profile.provider,
+        "model": profile.model,
+        "effort": profile.effort,
+        "max_tokens": profile.max_tokens,
+        "fallbacks": profile.fallbacks,
+        "recover_text_tool_calls": profile.recover_text_tool_calls,
+        "base_url": _without_credentials(profile.base_url),
+    }
+
+
+def _without_credentials(url: str) -> str:
+    # Gateways take keys as user:password@ or in the query string, so neither is recorded (D3).
+    parts = urlsplit(url)
+    host = parts.netloc.rpartition("@")[2]
+    return urlunsplit(parts._replace(netloc=host, query=""))
