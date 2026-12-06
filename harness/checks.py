@@ -6,6 +6,7 @@ The evidence check is a hard gate: an answer that fails it is sent back.
 """
 
 import re
+from decimal import Decimal
 
 from harness.catalog import FAN_OUT_PAIRS, METRICS, TABLES
 from harness.sql_runner import QueryResult
@@ -63,8 +64,10 @@ def check_result(result: QueryResult) -> list:
 
 
 def numbers_in(result: QueryResult) -> list:
+    # DuckDB returns DECIMAL columns (ROUND, casts, money types) as Decimal; skipping them
+    # would reject a correct answer as having no evidence. bool is an int in Python, so it is excluded.
     return [float(value) for row in result.rows for value in row
-            if isinstance(value, (int, float)) and not isinstance(value, bool)]
+            if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)]
 
 
 def find_evidence(value: float, results: list) -> bool:
