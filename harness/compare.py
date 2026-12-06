@@ -14,6 +14,8 @@ FIGURES = {"steps": ("avg_steps", 1), "input_tokens": ("avg_input_tokens", 0),
 COLUMNS = ["question", "passed old", "new", "change", "steps old", "new", "diff", "in-tokens old", "new", "diff",
            "out-tokens old", "new", "diff", "seconds old", "new", "diff"]
 # Fixed wording: the samples are a few runs per question, so the text never judges a difference (R-003).
+# The only scorecard format this version reads (Q6).
+SCHEMA_VERSION = 1
 CAUTION = "Differences this small can come from run-to-run variation alone."
 
 
@@ -22,13 +24,115 @@ class CompareError(ValueError):
 
 
 def read_scorecard(path) -> dict:
-    """The scorecard at path, with the path as it was typed under 'file'."""
-    card = json.loads(Path(path).read_text())
-    return {**card, "file": str(path)}
+    """The scorecard at path, with the path as it was typed under 'file'. Raises CompareError when it cannot be used."""
+    file = str(path)
+    card = _load(file)
+    # Version, then status, then fields: an unfinished scorecard has no runs or summary, and "not complete"
+    # says what happened where "is missing 'runs'" would not (plan decision P-2).
+    _check_version(card, file)
+    _check_status(card, file)
+    _check_fields(card, file)
+    return {**card, "file": file}
+
+
+def _load(file: str) -> dict:
+    # Each message gives the file's name and a reason, never its text: a wrong file may hold a key (SC-002).
+    try:
+        card = json.loads(Path(file).read_text(encoding="utf-8"))
+    except FileNotFoundError as error:
+        raise CompareError(f"{file}: not found") from error
+    except OSError as error:
+        # A folder, or a file that may not be read: one line, like any other file that is no scorecard (P-7).
+        raise CompareError(f"{file}: is not a scorecard (cannot be read)") from error
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise CompareError(f"{file}: is not a scorecard (not valid JSON)") from error
+    if not isinstance(card, dict):
+        raise CompareError(f"{file}: is not a scorecard (not a JSON object)")
+    return card
+
+
+def _check_version(card: dict, file: str) -> None:
+    version = _require(card, "schema_version", "schema_version", file)
+    if version != SCHEMA_VERSION:
+        raise CompareError(f"{file}: schema_version {version} is not supported (this version reads {SCHEMA_VERSION})")
+
+
+def _check_status(card: dict, file: str) -> None:
+    status = _require(card, "status", "status", file)
+    if status != "complete":
+        raise CompareError(f"{file}: is not complete (status: {status}); an eval that stopped early cannot be compared")
+
+
+def _check_fields(card: dict, file: str) -> None:
+    """Refuse a scorecard that lacks a field the comparison reads, so compare and render never meet a KeyError."""
+    setup = _require(card, "setup", "setup", file)
+    for key in ("name", "model"):
+        _require(_require(setup, "profile", "setup.profile", file), key, f"setup.profile.{key}", file)
+    for key in ("repeat", "graded_on"):
+        _require(setup, key, f"setup.{key}", file)
+    question_ids = _require_list(setup, "question_ids", "setup.question_ids", file)
+    for index, row in enumerate(_require_list(card, "runs", "runs", file)):
+        for key in ("question_id", "expected"):
+            _require(row, key, f"runs[{index}].{key}", file)
+    summary = _require(card, "summary", "summary", file)
+    _check_tally(_require(summary, "overall", "summary.overall", file), "summary.overall", file)
+    per_question = _require(summary, "per_question", "summary.per_question", file)
+    for question_id in question_ids:
+        name = f"summary.per_question.{question_id}"
+        _check_tally(_require(per_question, question_id, name, file), name, file)
+
+
+def _check_tally(tally, name: str, file: str) -> None:
+    for key in ("passed", "total", *[key for key, _ in FIGURES.values()]):
+        _require(tally, key, f"{name}.{key}", file)
+    # The change in points divides by each total.
+    if tally["total"] == 0:
+        raise CompareError(f"{file}: has no runs ('{name}.total' is 0)")
+
+
+def _require(holder, key: str, name: str, file: str):
+    """holder[key], or a refusal that names the field."""
+    if not isinstance(holder, dict) or key not in holder:
+        raise CompareError(f"{file}: is missing '{name}'")
+    return holder[key]
+
+
+def _require_list(holder, key: str, name: str, file: str) -> list:
+    value = _require(holder, key, name, file)
+    if not isinstance(value, list):
+        raise CompareError(f"{file}: is missing '{name}'")
+    return value
 
 
 def check_comparable(old: dict, new: dict) -> None:
-    """Raise CompareError when the two scorecards cannot be compared fairly. No pair is refused yet."""
+    """Raise CompareError when the two scorecards cannot be compared fairly (R-005 d, e, f)."""
+    _check_same_questions(old["setup"]["question_ids"], new["setup"]["question_ids"])
+    old_graded, new_graded = old["setup"]["graded_on"], new["setup"]["graded_on"]
+    if old_graded != new_graded:
+        raise CompareError(f"the two scorecards were graded differently (graded_on: {old_graded} vs {new_graded})")
+    old_expected, new_expected = _expected(old), _expected(new)
+    for question_id in old["setup"]["question_ids"]:
+        # Exact equality: a changed expected value is the only grading change a scorecard can show (P-3).
+        if old_expected.get(question_id) != new_expected.get(question_id):
+            raise CompareError(f"question '{question_id}' has a different expected value in each scorecard "
+                               f"({old_expected.get(question_id)} vs {new_expected.get(question_id)})")
+
+
+def _check_same_questions(old_ids: list, new_ids: list) -> None:
+    # As sets: the same questions in another order are the same eval (Q5).
+    sides = [("only in old", [question_id for question_id in old_ids if question_id not in new_ids]),
+             ("only in new", [question_id for question_id in new_ids if question_id not in old_ids])]
+    found = [f"{label}: {', '.join(ids)}" for label, ids in sides if ids]
+    if found:
+        raise CompareError(f"the two scorecards cover different questions: {'; '.join(found)}")
+
+
+def _expected(card: dict) -> dict:
+    """Each question's expected value, from its first run (P-3)."""
+    expected = {}
+    for row in card["runs"]:
+        expected.setdefault(row["question_id"], row["expected"])
+    return expected
 
 
 def compare(old: dict, new: dict) -> dict:

@@ -18,7 +18,7 @@ phases:
   design: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, approve and skip" }, grill: { rounds: 1, decisions: 6, answered_by: arbiter }, dod: "all three design items met" }
   security: { status: skipped, skipped_by: user, verbatim: "Yes, approve and skip" }
   plan: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, start T-001", answers: { P-4: "replacement proof for R-006 accepted" } }, tokens: 130650, dod: "both plan items reported met (3 tasks; every R and D mapped)" }
-  build: { status: in_progress, current_task: T-002, tasks: { T-001: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "136 passed (orchestrator rerun)", tokens: 135130, committed: true, commit_basis: "SA-1" } } }
+  build: { status: in_progress, current_task: T-003, tasks: { T-001: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "136 passed (orchestrator rerun)", tokens: 135130, committed: true, commit_basis: "SA-1" }, T-002: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "169 passed (orchestrator and arbiter reruns)", tokens: 110645, committed: true, commit_basis: "SA-1", carry_to_T-003: ["clean values echoed into refusal messages", "value-type gap: close or log"] } } }
   verify: { status: pending }
   review: { status: pending }
 autonomy_log:
@@ -52,5 +52,13 @@ autonomy_log:
     verdict: edge
     goal: G-1
     reasons: ["partial red evidence", "tokens 68% of budget", "refusals and cleaning left to T-002/T-003 by plan", "commit includes .sdlc/compare/ and the user-approved definition-of-done.yaml: two readings of 'only that task's files'", "arbiter noted the task checkpoint stays with the user; the commit was made under SA-1 and reported at the checkpoint"]
+    model: sonnet
+    answered: null
+  - at: 2026-12-07
+    proposal: "Mark T-002 done; commit it on feature/compare under SA-1"
+    source: build per-task gate
+    verdict: edge
+    goal: G-2
+    reasons: ["DoD met; 169 passed on arbiter rerun", "I-3: complexity at most 6", "values from the file echoed uncleaned into refusal messages until T-003", "value-type gap", "three invented message wordings", "tokens 55% of budget"]
     model: sonnet
     answered: null
