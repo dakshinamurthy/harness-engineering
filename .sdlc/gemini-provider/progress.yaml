@@ -101,3 +101,4 @@ autonomy_log:
     reasons: ["I-1 kept: only the user-approved test replaced", "I-3 kept: complexity exactly 10", "I-4, I-6 kept; 125 passed", "partial evidence: known gaps, no re-review"]
     model: sonnet
     answered: 2026-12-07
+pipeline: { status: completed, completed_at: 2026-12-07, merged_into: main, merge_approved: "Yes, merge" }
