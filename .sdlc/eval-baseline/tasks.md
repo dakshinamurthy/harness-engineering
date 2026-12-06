@@ -32,11 +32,11 @@ graph LR
 
 | ID | Title | Blocked by | Complexity | Status |
 |----|-------|-----------|-----------|--------|
-| T-001 | A run reports its seconds, rejected answers, tool errors and recovered tool calls | None | S | pending |
-| T-002 | Traces can carry a label and never hold the API key | None | S | pending |
-| T-003 | `harness eval` writes a scorecard that is claimed first, safely named and secret-free | T-001, T-002 | M | pending |
-| T-004 | `--repeat N` runs every question N times and the scorecard gains its summary | T-003 | S | pending |
-| T-005 | The scorecard records the code version; README shows how to use it | T-003 | S | pending |
+| T-001 | A run reports its seconds, rejected answers, tool errors and recovered tool calls | None | S | done |
+| T-002 | Traces can carry a label and never hold the API key | None | S | done |
+| T-003 | `harness eval` writes a scorecard that is claimed first, safely named and secret-free | T-001, T-002 | M | done |
+| T-004 | `--repeat N` runs every question N times and the scorecard gains its summary | T-003 | S | done |
+| T-005 | The scorecard records the code version; README shows how to use it | T-003 | S | done |
 
 ## Rules for every task
 

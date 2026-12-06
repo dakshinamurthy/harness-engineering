@@ -2,13 +2,14 @@
 
 import json
 import re
+import subprocess
 from dataclasses import replace
 from datetime import datetime
 
 import pytest
 
 from harness.config import ModelProfile
-from harness.scorecard import RunRow, claim, finish, scorecard_path, summarise
+from harness.scorecard import RunRow, claim, code_version, finish, scorecard_path, summarise
 
 STARTED = datetime(2026, 12, 6, 19, 30, 0)
 SETUP = {"profile": {"name": "local"}, "repeat": 1, "question_ids": ["emea-march"]}
@@ -116,3 +117,47 @@ def test_finish_writes_the_summary_of_its_rows(tmp_path):
     finished = json.loads(path.read_text())
     assert finished["summary"] == summarise(rows) and list(finished)[-2:] == ["runs", "summary"]
     assert finished["summary"]["overall"]["passed"] == 1 and finished["summary"]["failure_reasons"] == {"wrong number": 1}
+
+
+def fake_git(monkeypatch, outputs):
+    """Replace git with canned results: `outputs` maps a git subcommand to (exit code, stdout) or an error to raise."""
+    calls = []
+
+    def run(command, **options):
+        calls.append((command, options.get("cwd")))
+        outcome = outputs[command[1]]
+        if isinstance(outcome, Exception):
+            raise outcome
+        code, stdout = outcome
+        if code and options.get("check"):
+            raise subprocess.CalledProcessError(code, command)
+        return subprocess.CompletedProcess(command, code, stdout=stdout, stderr="")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    return calls
+
+
+# TC-019
+@pytest.mark.parametrize("status, dirty", [("", False), (" M harness/evals.py\n?? notes.txt\n", True)])
+def test_code_version_gives_the_commit_and_whether_the_tree_has_changes(monkeypatch, tmp_path, status, dirty):
+    calls = fake_git(monkeypatch, {"rev-parse": (0, "23e8971abc\n"), "status": (0, status)})
+    assert code_version(tmp_path) == {"commit": "23e8971abc", "dirty": dirty}
+    assert calls == [(["git", "rev-parse", "HEAD"], tmp_path), (["git", "status", "--porcelain"], tmp_path)]
+
+
+# TC-019
+@pytest.mark.parametrize("outputs", [
+    {"rev-parse": (128, ""), "status": (128, "")},
+    {"rev-parse": (0, "23e8971abc\n"), "status": (128, "")},
+    {"rev-parse": FileNotFoundError("git"), "status": FileNotFoundError("git")},
+])
+def test_code_version_is_null_when_git_cannot_be_read(monkeypatch, tmp_path, outputs):
+    fake_git(monkeypatch, outputs)
+    assert code_version(tmp_path) == {"commit": None, "dirty": None}
+
+
+# D8: only the two named git failures mean "no version"; anything else is a bug and stays visible
+def test_code_version_lets_any_other_error_through(monkeypatch, tmp_path):
+    fake_git(monkeypatch, {"rev-parse": PermissionError("no access")})
+    with pytest.raises(PermissionError, match="no access"):
+        code_version(tmp_path)

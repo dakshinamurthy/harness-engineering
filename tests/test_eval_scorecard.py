@@ -131,6 +131,21 @@ def test_scorecard_records_the_setup_that_produced_it(monkeypatch, tmp_path, war
         assert card["setup"]["limits"] == limits.__dict__ and card["setup"]["repeat"] == 1
 
 
+# TC-018: the root is a temporary folder, which is not a git repository
+def test_scorecard_of_a_root_without_git_has_a_null_code_version(monkeypatch, tmp_path, warehouse_path, con, limits):
+    config = make_config(tmp_path / "finished", warehouse_path, limits)
+    script(monkeypatch, right_answer(con, "emea-march"))
+    run_evals(config, GOLDEN, "emea-march")
+    finished = only_scorecard(config)
+    assert finished["status"] == "complete" and finished["setup"]["code"] == {"commit": None, "dirty": None}
+    stopped = make_config(tmp_path / "stopped", warehouse_path, limits)
+    script(monkeypatch, [RuntimeError("bug")])
+    with pytest.raises(RuntimeError, match="bug"):
+        run_evals(stopped, GOLDEN, "emea-march")
+    claimed = only_scorecard(stopped)
+    assert claimed["status"] == "incomplete" and claimed["setup"]["code"] == {"commit": None, "dirty": None}
+
+
 # TC-010
 def test_unexpected_error_propagates_and_leaves_the_scorecard_incomplete(monkeypatch, tmp_path, warehouse_path, limits):
     config = make_config(tmp_path, warehouse_path, limits)
