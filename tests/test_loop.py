@@ -1,5 +1,7 @@
 """The loop driven by a scripted fake model, so no API or local server is needed."""
 
+import itertools
+
 from harness.catalog import METRICS
 from harness.loop import run_agent
 from harness.models import ModelTurn, ModelUnavailable, ToolCall
@@ -96,3 +98,28 @@ def test_step_budget_ends_a_wandering_run(con, limits, tmp_path):
 def test_model_outage_fails_the_run_visibly(con, limits, tmp_path):
     result, _ = run(con, limits, tmp_path, [ModelUnavailable("server down")])
     assert result.status == "failed" and result.reason == "server down"
+
+
+def test_run_reports_tool_errors_and_rejected_answers_separately(con, limits, tmp_path):
+    turns = [call("run_sql", sql="DELETE FROM orders", purpose="oops"),
+             call("run_sql", sql=EMEA_MARCH, purpose="march"),
+             submit(123.0), submit(march_total(con))]
+    result, _ = run(con, limits, tmp_path, turns)
+    assert result.status == "answered"
+    assert result.tool_errors == 1 and result.rejected_answers == 1
+    assert result.recovered_tool_calls == 0 and result.seconds >= 0
+
+
+def test_run_counts_tool_calls_recovered_from_text(con, limits, tmp_path):
+    two_calls = [ToolCall("c1", "list_tables", {}), ToolCall("c2", "list_tables", {})]
+    recovered = ModelTurn("", two_calls, "tool_use", recovered_from_text=True)
+    turns = [recovered, call("run_sql", sql=EMEA_MARCH, purpose="march"), submit(march_total(con))]
+    result, _ = run(con, limits, tmp_path, turns)
+    assert result.status == "answered" and result.recovered_tool_calls == 2
+
+
+def test_failed_run_still_reports_its_seconds(con, limits, tmp_path, monkeypatch):
+    ticks = itertools.count(10)
+    monkeypatch.setattr("harness.loop.time.monotonic", lambda: next(ticks))
+    result, _ = run(con, limits, tmp_path, [ModelUnavailable("server down")])
+    assert result.status == "failed" and result.seconds >= 1
