@@ -1,0 +1,25 @@
+"""Trace log: every model turn, tool call and decision, one JSON line each.
+
+Read a trace when an answer is wrong; diff two traces to compare models.
+"""
+
+import json
+import re
+import time
+from pathlib import Path
+
+
+class Trace:
+    def __init__(self, folder: Path, question: str, echo: bool = True):
+        folder.mkdir(parents=True, exist_ok=True)
+        slug = re.sub(r"[^a-z0-9]+", "-", question.lower())[:40].strip("-")
+        self.path = folder / f"{time.strftime('%Y%m%d-%H%M%S')}-{slug}.jsonl"
+        self.echo = echo
+        self.started = time.monotonic()
+
+    def event(self, kind: str, summary: str = "", **data) -> None:
+        record = {"t": round(time.monotonic() - self.started, 2), "kind": kind, **data}
+        with self.path.open("a") as handle:
+            handle.write(json.dumps(record, default=str) + "\n")
+        if self.echo and summary:
+            print(f"[{record['t']:>6}s] {kind:<14} {summary}")
