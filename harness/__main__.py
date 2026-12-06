@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from harness.app import ask
-from harness.config import load_config
+from harness.config import ConfigError, load_config
 from harness.evals import run_evals
 from harness.warehouse import build_warehouse
 
@@ -50,7 +50,12 @@ def _print_result(result, trace_path: Path) -> None:
 
 def main() -> int:
     args = _parser().parse_args()
-    config = load_config(args.config, args.model, args.model_id)
+    try:
+        config = load_config(args.config, args.model, args.model_id)
+    except ConfigError as error:
+        # A wrong key setup is the error a new user hits first, so it reads as one line, not a traceback (D3).
+        print(f"harness: error: {error}", file=sys.stderr)
+        return 2
     if args.command == "init-data":
         print(f"Warehouse written to {build_warehouse(config.warehouse_path)}")
         return 0

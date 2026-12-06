@@ -1,9 +1,14 @@
 """Loads harness.toml: limits, warehouse path and the model profile to use."""
 
+import os
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
+
+
+class ConfigError(ValueError):
+    """A profile's key settings are wrong; main() prints this as one line instead of a traceback (D3)."""
 
 
 @dataclass(frozen=True)
@@ -26,6 +31,7 @@ class ModelProfile:
     fallbacks: str = ""
     base_url: str = ""
     api_key: str = ""
+    api_key_env: str = ""  # name of the environment variable holding the key; the key itself is never in the file
     recover_text_tool_calls: bool = False
 
 
@@ -57,12 +63,32 @@ def load_config(path: Path, model_name: str = "", model_id: str = "") -> Config:
         raise ValueError(f"Profile '{name}' has provider '{profile.provider}'; use one of {sorted(PROVIDERS)}")
     if model_id:
         profile = ModelProfile(**{**profile.__dict__, "model": model_id})
+    profile = _with_api_key(profile)
     return Config(
         root=root,
         warehouse_path=root / raw.get("warehouse", {}).get("path", "data/warehouse.duckdb"),
         limits=Limits(**raw.get("limits", {})),
         model=profile,
     )
+
+
+def _with_api_key(profile: ModelProfile) -> ModelProfile:
+    """The profile with its key resolved, or a ConfigError when its key settings are wrong (D1)."""
+    name, variable = profile.name, profile.api_key_env
+    if profile.api_key and variable:
+        raise ConfigError(f"Profile '{name}' sets both api_key and api_key_env; keep one.")
+    if not variable:
+        # Without a key of its own, the OpenAI client would send OPENAI_API_KEY to this profile's base_url (Q-B).
+        if profile.provider == "openai_compatible" and not profile.api_key:
+            raise ConfigError(f"Profile '{name}' (openai_compatible) has no api_key or api_key_env; "
+                              "set one so no other provider's key is sent to its base_url.")
+        return profile
+    key = os.environ.get(variable, "")
+    if not key.strip():
+        raise ConfigError(f"Profile '{name}' reads its API key from {variable}, which is not set. "
+                          "Export it in your shell; do not put the key in harness.toml.")
+    # The key is kept only in memory, as given: trimming could change a value the server would accept.
+    return ModelProfile(**{**profile.__dict__, "api_key": key})
 
 
 def public_profile(profile: ModelProfile) -> dict:
