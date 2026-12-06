@@ -1,6 +1,7 @@
 """A profile's API key read from the environment: the key rules, the one-line error and what a run records."""
 
 import json
+import re
 import tomllib
 from pathlib import Path
 
@@ -143,3 +144,16 @@ def test_passing_gemini_eval_records_no_key(monkeypatch, tmp_path, warehouse_pat
     for text in (scorecard.read_text(), trace.read_text(), printed.out, printed.err):
         for secret in (FAKE_KEY, "api_key", "GEMINI_API_KEY"):
             assert secret not in text
+
+
+# TC-013
+def test_readme_shows_how_to_run_gemini_and_holds_no_key():
+    readme = (SHIPPED.parent / "README.md").read_text()
+    assert "read -s GEMINI_API_KEY && export GEMINI_API_KEY" in readme
+    assert "in the shell" in readme
+    assert "--model gemini eval --only emea-march" in readme
+    assert "--model gemini eval --repeat 3" in readme
+    assert "--model-id <name>" in readme
+    for key_shape in (r"AIza[0-9A-Za-z_-]{10,}", r"AQ\.[0-9A-Za-z_-]{10,}", r"sk-[A-Za-z0-9]{10,}"):
+        assert not re.search(key_shape, readme)
+    assert "Scorecards hold\nno API key" in readme

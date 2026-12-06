@@ -1,8 +1,11 @@
 # Data analysis agent harness
 
 A small, readable harness for a data analysis agent over a DuckDB warehouse.
-The model is swappable: Claude through the Anthropic SDK, or any local model
-behind an OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM).
+The model is swappable: Claude through the Anthropic SDK, any local model
+behind an OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM), or
+Gemini through Google's OpenAI-compatible endpoint.
+
+Profiles in `harness.toml`: `claude` (the default), `sonnet`, `local` and `gemini`; pick one with `--model`.
 
 ## Run it
 
@@ -22,6 +25,22 @@ ollama pull qwen2.5:14b
 .venv/bin/python -m harness --model local ask "What was total net revenue in EMEA in March 2026?"
 .venv/bin/python -m harness --model local --model-id llama3.2:3b eval
 ```
+
+Gemini (Google AI Studio key):
+
+```bash
+read -s GEMINI_API_KEY && export GEMINI_API_KEY
+.venv/bin/python -m harness --model gemini eval --only emea-march
+.venv/bin/python -m harness --model gemini eval --repeat 3
+```
+
+Set the key in the shell only: after the `read -s` line, paste the key and press Enter. It is
+not shown on screen or saved in shell history. Never put the key in `harness.toml` or any
+other file in the repository. Run the one question first; the full eval is 15 paid runs.
+The endpoint, the model name `gemini-4-hydrogen` and the tool schemas were accepted in a first run.
+Add `--model-id <name>` if Google AI Studio lists the model under another name. A single
+model call can occasionally take several minutes; the harness sets no time limit on a call.
+Without the key, the command stops with one line starting `harness: error:` and writes no file.
 
 Evals and scorecards:
 

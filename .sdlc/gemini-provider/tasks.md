@@ -25,7 +25,7 @@ graph LR
 |----|-------|-----------|-----------|--------|
 | T-001 | The `gemini` profile reads its key from the environment; a wrong key setup stops with one line | None | S | done |
 | T-002 | Server error text is cleaned before it becomes a failure reason | T-001 | S | done |
-| T-003 | README shows how to run Gemini; hand over the user's one-question run | T-001, T-002 | S | pending |
+| T-003 | README shows how to run Gemini; hand over the user's one-question run | T-001, T-002 | S | done |
 
 T-002 needs T-001 because TC-010 loads its key through `load_config`. T-003 comes last so the README never invites a real run before error text is safe.
 

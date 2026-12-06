@@ -17,3 +17,12 @@
 - No existing test line changed. `tasks.md` status and ticks left to the orchestrator.
 - Result: 113 passed.
 - Note: test-plan TC-010 says the trace's `run_failed` line holds the reason; in the code the reason is on the `run_end` line (`run_failed` passes it only as the console summary), so the test checks `run_end` and the whole trace file for the key. The second key in TC-010's message lies across character 300, so its marker is cut short; the test asserts the exact text instead of "two markers".
+
+## 2026-12-06 · T-003 (headless sandbox run)
+
+- Seam: the `README.md` text, read by one test.
+- Built test-first: TC-013 `test_readme_shows_how_to_run_gemini_and_holds_no_key` in `tests/test_api_key_env.py` (plus `import re`). Red: failed on the missing `read -s GEMINI_API_KEY && export GEMINI_API_KEY` line.
+- README: intro names Gemini as a third option and lists the profiles (`claude`, `sonnet`, `local`, `gemini`); a Gemini block between the local-model and evals blocks with the key line, the one-question run, the full eval (15 paid runs), `--model-id <name>`, the missing-key line and the facts from the user's first run. No price or rate limit.
+- Differs from tasks.md: the key is set with `read -s ... && export` (not `export GEMINI_API_KEY=...`), as the orchestrator instructed, so it stays out of shell history. The key-shape check is three patterns (`AIza…`, `AQ.…`, `sk-` + 10 characters).
+- No production code or existing assertion changed. TC-M01 was already run by the user; nothing was run against a model. `tasks.md` status and ticks left to the orchestrator.
+- Result: 114 passed.
