@@ -54,6 +54,25 @@ one row per run, and a summary (pass rates, averages, failure reasons). Scorecar
 no API key, so the ones worth keeping are safe to commit. A file with
 `"status": "incomplete"` is from an eval that was stopped before it finished.
 
+## Compare two scorecards
+
+```bash
+.venv/bin/python -m harness compare <old> <new>
+```
+
+`harness compare <old> <new>` reads two scorecard files and prints what changed from the first to the second:
+per question and overall, the runs passed on each side (`k/N`) with the change in points, and the average
+steps, tokens and seconds with their differences. Above the table, notices list every other difference between
+the two setups (profile fields, limits, repeat, commit, uncommitted changes), or `setups match`. Below it,
+each failure reason is counted per side, overall and under each question that had a failed run.
+
+It refuses, with one line starting `harness: error:` and exit code 2, a file that is missing or is not a
+scorecard, an incomplete scorecard, and two scorecards that cover different questions or were graded differently.
+
+It reads only the two files: no key, no `harness.toml`, no model and no network, and it writes nothing.
+It makes no claim about which side is better or worse, or about significance: with a few runs per question,
+a difference can be chance, and the last line of the output says so.
+
 Tests use a scripted fake model, so they need no API or server: `.venv/bin/python -m pytest`.
 
 ## Where each harness layer lives
@@ -68,6 +87,7 @@ Tests use a scripted fake model, so they need no API or server: `.venv/bin/pytho
 | Models | `harness/models/` | One adapter per provider, keeping native message history |
 | Trace | `harness/trace.py` | One JSON line per event in `runs/` |
 | Evals | `harness/evals.py`, `harness/scorecard.py`, `evals/golden.toml` | Golden questions graded on the headline number; one scorecard per eval in `evals/results/` |
+| Compare | `harness/compare.py`, `harness/compare_text.py` | Reads two scorecards, refuses an unfair pair, prints what changed |
 
 ## Traps planted in the sample data
 

@@ -24,7 +24,7 @@ graph LR
 |----|-------|-----------|-----------|--------|
 | T-001 | `harness compare old new` prints the table for two comparable scorecards, with no config or key | None | M | done |
 | T-002 | A file or pair that cannot be compared fairly is refused with one line, exit 2 | T-001 | S | done |
-| T-003 | Setup notices, failure reasons, cleaned text and the README | T-001, T-002 | M | pending |
+| T-003 | Setup notices, failure reasons, cleaned text and the README | T-001, T-002 | M | done |
 
 T-002 needs T-001's module, reader and `main()` branch. T-003 comes last because its cleaning also covers the refusal messages T-002 writes; the feature is not done, and the README does not offer the command, until T-003.
 

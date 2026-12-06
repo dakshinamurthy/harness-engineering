@@ -123,3 +123,7 @@ Local tool; no migration. The command works on any `schema_version` 1 scorecard 
 ## Stacks in scope
 
 backend (Python, pytest).
+
+## Amendment approved in the build phase (2026-12-07, user: "Yes, approve split")
+
+- **A1, amends D1**: the feature is two modules, not one. `harness/compare.py` reads, checks and compares (and holds `clean`, since refusal messages need it); `harness/compare_text.py` renders. Why: one file would have passed the 300-line limit, and the split follows D1's own reason for keeping rendering separate. The orchestrator made this split before asking; the arbiter ruled it outside and the user then approved it.

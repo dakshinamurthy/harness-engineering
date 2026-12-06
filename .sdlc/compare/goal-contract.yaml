@@ -5,7 +5,7 @@ goals:
   - id: G-1
     goal: "`harness compare <old> <new>` shows, per question and overall, what changed between two scorecards."
     checks: ["pytest green", "R-001..R-004, R-007, R-008 tests pass"]
-    modules: [harness/compare.py, harness/__main__.py, README.md]
+    modules: [harness/compare.py, harness/compare_text.py, harness/__main__.py, README.md]  # compare_text.py added 2026-12-07, user: "Yes, approve split"
   - id: G-2
     goal: It refuses scorecards that cannot be compared fairly, with one clear line.
     checks: ["pytest green", "R-005 tests pass"]

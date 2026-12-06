@@ -1,11 +1,12 @@
-"""Command line: python -m harness init-data | ask "question" | eval [--repeat N]"""
+"""Command line: python -m harness init-data | ask "question" | eval [--repeat N] | compare <old> <new>"""
 
 import argparse
 import sys
 from pathlib import Path
 
 from harness.app import ask
-from harness.compare import CompareError, check_comparable, compare, read_scorecard, render
+from harness.compare import CompareError, check_comparable, compare, read_scorecard
+from harness.compare_text import render
 from harness.config import ConfigError, load_config
 from harness.evals import run_evals
 from harness.warehouse import build_warehouse

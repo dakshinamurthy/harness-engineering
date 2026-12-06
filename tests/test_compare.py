@@ -9,9 +9,12 @@ from pathlib import Path
 
 import pytest
 
+from harness import __main__ as main_module
 from harness import compare as compare_module
+from harness import compare_text as compare_text_module
 from harness.__main__ import main
-from harness.compare import CompareError, check_comparable, compare, read_scorecard, render
+from harness.compare import CompareError, check_comparable, compare, read_scorecard
+from harness.compare_text import render
 from harness.scorecard import RunRow, claim, finish
 
 PROFILE = {"name": "gemini", "provider": "openai_compatible", "model": "gemini-4-hydrogen", "effort": "",
@@ -415,3 +418,292 @@ def test_compare_command_refuses_with_one_line_exit_2_and_prints_no_comparison(
     assert printed.err.startswith(f"harness: error: {message}") and printed.err.count("\n") == 1
     assert printed.err.endswith("\n") and "Traceback" not in printed.err and "do-not-print" not in printed.err
     assert snapshot(tmp_path) == before
+
+
+def block(text, heading):
+    """The lines of one printed block: from its heading to the next empty line."""
+    lines = text.splitlines()
+    (start,) = [index for index, line in enumerate(lines) if line.startswith(heading)]
+    end = lines.index("", start) if "" in lines[start:] else len(lines)
+    return lines[start:end]
+
+
+def with_profile(**fields):
+    return lambda card: card["setup"]["profile"].update(fields)
+
+
+def with_code(**fields):
+    return lambda card: card["setup"]["code"].update(fields)
+
+
+def differs(field, old, new):
+    return {"kind": "differs", "field": field, "old": old, "new": new}
+
+
+# TC-016
+def test_another_profile_is_shown_in_the_header_and_each_differing_field_is_a_notice(monkeypatch, tmp_path, capsys):
+    old, new = pair(tmp_path)
+    edited(old, with_profile(name="claude", provider="anthropic", model="claude-test", effort="high"))
+    assert compared(old, new)["notices"] == [
+        differs("profile.name", "claude", "gemini"), differs("profile.provider", "anthropic", "openai_compatible"),
+        differs("profile.model", "claude-test", "gemini-4-hydrogen"), differs("profile.effort", "high", "")]
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.argv", ["harness", "compare", "old.json", "new.json"])
+    assert main() == 0
+    printed = capsys.readouterr()
+    lines = printed.out.splitlines()
+    assert printed.err == ""
+    assert lines[1].startswith("  old: old.json   claude / claude-test   2 runs per question")
+    assert lines[2].startswith("  new: new.json   gemini / gemini-4-hydrogen   2 runs per question")
+    assert block(printed.out, "Notices") == [
+        "Notices", "  profile name differs: claude → gemini", "  profile provider differs: anthropic → openai_compatible",
+        "  profile model differs: claude-test → gemini-4-hydrogen", "  profile effort differs: high → (empty)"]
+    assert line_of(printed.out, "emea-march").split()[:4] == ["emea-march", "1/2", "2/2", "+50.0"]
+
+
+NOTICES = [
+    ("max_steps", "new", lambda card: card["setup"]["limits"].update(max_steps=8),
+     differs("limits.max_steps", 20, 8), "limits max_steps differs: 20 → 8"),
+    ("repeat", "new", with_setup("repeat", 3), differs("repeat", 2, 3), "repeat differs: 2 → 3"),
+    ("commit", "new", with_code(commit="d8fbe1e0c4a94f7fa1b2c3d4e5f60718293a4b5c"),
+     differs("code.commit", "fba7756", "d8fbe1e0c4a94f7fa1b2c3d4e5f60718293a4b5c"),
+     "code commit differs: fba7756 → d8fbe1e"),
+    ("dirty old", "old", with_code(dirty=True), {"kind": "dirty", "side": "old"},
+     "old was run with uncommitted changes (dirty)"),
+    ("dirty new", "new", with_code(dirty=True), {"kind": "dirty", "side": "new"},
+     "new was run with uncommitted changes (dirty)"),
+    ("unknown commit", "old", with_code(commit=None, dirty=None), {"kind": "unknown_commit", "side": "old"},
+     "old has no code commit recorded (version unknown)"),
+]
+
+
+# TC-017
+@pytest.mark.parametrize("side, change, notice, line", [case[1:] for case in NOTICES], ids=[case[0] for case in NOTICES])
+def test_each_other_setup_difference_gives_one_notice_and_the_table_is_still_printed(tmp_path, side, change, notice, line):
+    old, new = pair(tmp_path)
+    edited(old if side == "old" else new, change)
+    comparison = compared(old, new)
+    assert comparison["notices"] == [notice]
+    assert comparison["questions"][0]["passed"] == {"old": (1, 2), "new": (2, 2), "change": 50.0}
+    text = render(comparison)
+    assert block(text, "Notices") == ["Notices", "  " + line]
+    assert "1/2" in line_of(text, "emea-march")
+
+
+# TC-017: a scorecard with no limits or code recorded is still compared; its version is unknown
+def test_a_setup_without_limits_or_code_is_compared_with_the_commit_unknown(tmp_path):
+    old, new = pair(tmp_path)
+    edited(new, lambda card: (card["setup"].pop("limits"), card["setup"].pop("code")))
+    notices = compared(old, new)["notices"]
+    assert {"kind": "unknown_commit", "side": "new"} in notices and differs("limits.max_steps", 20, None) in notices
+    assert all(notice.get("field") != "code.commit" for notice in notices)
+
+
+# TC-018
+def test_identical_setups_give_the_single_line_setups_match(tmp_path):
+    old, new = pair(tmp_path)
+    comparison = compared(old, new)
+    assert comparison["notices"] == []
+    assert block(render(comparison), "Notices") == ["Notices", "  setups match"]
+
+
+STEP_BUDGET = "Step budget of 8 used up without an accepted answer."
+
+
+def failing_pair(monkeypatch, folder):
+    """emea-driver fails for a different reason on each side; emea-march always passes; old has two spellings."""
+    monkeypatch.setitem(EXPECTED, "emea-driver", 1.0)
+    old = write_scorecard(folder / "old.json", [
+        run("emea-driver", 1, passed=False), run("emea-driver", 2, passed=False),
+        run("emea-march", 1), run("emea-march", 2),
+        run("completed-orders-jan", 1, passed=False, failure_reason="server down"),
+        run("completed-orders-jan", 2, passed=False, failure_reason="Server down")])
+    new = write_scorecard(folder / "new.json", [
+        run("emea-driver", 1, passed=False, failure_reason=STEP_BUDGET), run("emea-driver", 2),
+        run("emea-march", 1), run("emea-march", 2),
+        run("completed-orders-jan", 1), run("completed-orders-jan", 2)])
+    return old, new
+
+
+def reason(text, old, new):
+    return {"reason": text, "old": old, "new": new}
+
+
+# TC-019
+def test_failure_reasons_are_counted_per_side_overall_and_under_each_question_that_failed(monkeypatch, tmp_path):
+    old, new = failing_pair(monkeypatch, tmp_path)
+    first, second = read_scorecard(old), read_scorecard(new)
+    reasons = compare(first, second)["failure_reasons"]
+    assert reasons["questions"] == [
+        {"question": "emea-driver", "reasons": [reason("wrong number", 2, 0), reason(STEP_BUDGET, 0, 1)]},
+        {"question": "completed-orders-jan", "reasons": [reason("server down", 1, 0), reason("Server down", 1, 0)]}]
+    assert reasons["overall"] == [reason("wrong number", 2, 0), reason("server down", 1, 0),
+                                  reason("Server down", 1, 0), reason(STEP_BUDGET, 0, 1)]
+    for side, card in (("old", first), ("new", second)):
+        counted = {entry["reason"]: entry[side] for entry in reasons["overall"] if entry[side]}
+        assert counted == card["summary"]["failure_reasons"]
+    lines = block(render(compare(first, second)), "Failure reasons")
+    assert lines[0].split() == ["Failure", "reasons", "old", "new"]
+    assert [line.split() for line in lines[1:]] == [
+        ["overall", "wrong", "number", "2", "0"], ["server", "down", "1", "0"], ["Server", "down", "1", "0"],
+        [*STEP_BUDGET.split(), "0", "1"],
+        ["emea-driver", "wrong", "number", "2", "0"], [*STEP_BUDGET.split(), "0", "1"],
+        ["completed-orders-jan", "server", "down", "1", "0"], ["Server", "down", "1", "0"]]
+    assert not any("emea-march" in line for line in lines)
+    assert len({len(line) for line in lines}) == 1
+
+
+# TC-019: no failed run on either side
+def test_scorecards_with_no_failed_run_say_so_in_the_failure_reasons_block(tmp_path):
+    passing = write_scorecard(tmp_path / "old.json", [run("emea-march", 1), run("emea-march", 2)])
+    comparison = compared(passing, passing)
+    assert comparison["failure_reasons"] == {"overall": [], "questions": []}
+    assert block(render(comparison), "Failure reasons") == ["Failure reasons", "  none on either side"]
+
+
+# TC-007 for the new blocks, and the order of the blocks
+def test_the_blocks_come_in_a_fixed_order_and_the_new_ones_judge_nothing(monkeypatch, tmp_path):
+    old, new = failing_pair(monkeypatch, tmp_path)
+    edited(new, with_code(commit="d8fbe1e", dirty=True))
+    edited(new, with_profile(effort="high"))
+    text = render(compared(old, new))
+    lines = text.splitlines()
+    starts = [next(index for index, line in enumerate(lines) if line.startswith(start))
+              for start in ("Comparing", "Notices", "question ", "overall ", "Failure reasons", "2 runs per question")]
+    assert starts == sorted(starts) and starts[0] == 0 and starts[-1] == len(lines) - 1
+    assert lines[-1] == f"2 runs per question on each side. {CAUTION}"
+    assert len(block(text, "Notices")) == 4
+    for word in VERDICT_WORDS:
+        assert word not in text.lower()
+
+
+# TC-020
+def test_every_string_from_a_file_is_cleaned_and_long_reasons_are_cut_after_counting(monkeypatch, tmp_path):
+    question_id, long_reason = "emea\x1b[2Jmarch", "\x1b[31m" + "x" * 495
+    monkeypatch.setitem(EXPECTED, question_id, 1.0)
+    rows = [run(question_id, 1, passed=False, failure_reason=long_reason),
+            run(question_id, 2, passed=False, failure_reason="y" * 130 + "a"),
+            run(question_id, 3, passed=False, failure_reason="y" * 130 + "b\nnext\ttab‮")]
+    old = write_scorecard(tmp_path / "old.json", rows)
+    new = write_scorecard(tmp_path / "new.json", rows)
+    edited(new, with_profile(name="gem\x1bini", model="mo\x07del", effort="lo\x1b[0mw\r"))
+    comparison = compared(old, new)
+    assert [entry["reason"] for entry in comparison["failure_reasons"]["overall"]] == [row.failure_reason for row in rows]
+    assert comparison["failure_reasons"]["questions"][0]["reasons"] == comparison["failure_reasons"]["overall"]
+    text = render(comparison)
+    assert all(character.isprintable() or character == "\n" for character in text)
+    assert "gem?ini / mo?del" in text.splitlines()[2]
+    assert "  profile effort differs: (empty) → lo?[0mw?" in block(text, "Notices")
+    assert line_of(text, "emea?[2Jmarch").split()[1:3] == ["0/3", "0/3"]
+    reasons = block(text, "Failure reasons")
+    assert len(reasons) == 7 and reasons[4].startswith("  emea?[2Jmarch  ?[31m")
+    assert text.count("?[31m" + "x" * 114 + "…") == 2 and "x" * 115 not in text
+    assert text.count("y" * 119 + "…") == 4 and "y" * 120 not in text and "next" not in text
+    for line in reasons[1:]:
+        assert len(line.split()[-3]) == 120
+
+
+# D4: one cleaning function; other values are cut to 60 characters
+def test_clean_replaces_non_printable_characters_and_cuts_to_its_limit():
+    assert compare_module.clean("a\x1b[2J\tb\nc\x00‮") == "a?[2J?b?c??"
+    assert compare_module.clean("é → ü") == "é → ü"
+    assert compare_module.clean(399971.0) == "399971.0" and compare_module.clean(None) == "None"
+    assert compare_module.clean("z" * 60) == "z" * 60 and compare_module.clean("z" * 61) == "z" * 59 + "…"
+    assert compare_module.clean("r" * 500, 120) == "r" * 119 + "…"
+    assert compare_module.clean(["id"] * 40) == ("'id', " * 10).join("[]")[:59] + "…"
+
+
+ESCAPED = [
+    ("status", lambda path: edited(path, lambda card: card.update(status="\x1b[2Jdone")),
+     "bad.json: is not complete (status: ?[2Jdone); an eval that stopped early cannot be compared"),
+    ("graded_on", lambda path: edited(path, with_setup("graded_on", "\x1b[2Jother" + "g" * 80)), "(graded_on: "),
+    ("schema_version", lambda path: edited(path, lambda card: card.update(schema_version="\x1b[2J2")),
+     "bad.json: schema_version ?[2J2 is not supported (this version reads 1)"),
+    ("expected", lambda path: edited(path, with_expected("emea-march", "\x1b[2J9")),
+     "question 'emea-march' has a different expected value in each scorecard ("),
+    ("a field name", lambda path: edited(path, with_setup("question_ids", ["emea-march", "orders\x1b[2J"])),
+     "bad.json: is missing 'summary.per_question.orders?[2J'"),
+]
+
+
+def escaped_question(path):
+    rows = [run("emea-march", 1), replace(run("emea-march", 1), question_id="orders\x1b[2J")]
+    path.unlink()
+    write_scorecard(path, rows)
+
+
+# TC-021
+@pytest.mark.parametrize("bad_is", ["old", "new"])
+@pytest.mark.parametrize("damage, message", [*[case[1:] for case in ESCAPED], (escaped_question, "orders?[2J")],
+                         ids=[*[case[0] for case in ESCAPED], "question id on one side"])
+def test_a_refusal_never_prints_an_escape_character_from_a_file(monkeypatch, tmp_path, capsys, damage, message, bad_is):
+    good, bad = pair(tmp_path)
+    good.rename(tmp_path / "good.json")
+    damage(bad.rename(tmp_path / "bad.json"))
+    monkeypatch.chdir(tmp_path)
+    paths = ["bad.json", "good.json"] if bad_is == "old" else ["good.json", "bad.json"]
+    monkeypatch.setattr("sys.argv", ["harness", "compare", *paths])
+    assert main() == 2
+    printed = capsys.readouterr()
+    assert printed.out == "" and printed.err.startswith("harness: error: ") and printed.err.count("\n") == 1
+    assert message in printed.err and "?[2J" in printed.err
+    assert all(character.isprintable() for character in printed.err.rstrip("\n"))
+    assert len(printed.err) < 250
+
+
+WRONG_TYPES = [
+    ("a text total", lambda card: card["summary"]["overall"].update(total="4"),
+     "'summary.overall.total' is not a number"),
+    ("a true total", lambda card: card["summary"]["overall"].update(total=True),
+     "'summary.overall.total' is not a number"),
+    ("a list as a question id", lambda card: card["setup"]["question_ids"].__setitem__(0, ["emea-march"]),
+     "'setup.question_ids[0]' is not text"),
+    ("a list as a run's question id", lambda card: card["runs"][0].update(question_id=["emea-march"]),
+     "'runs[0].question_id' is not text"),
+    ("a text average", lambda card: card["summary"]["per_question"]["emea-march"].update(avg_steps="4.0"),
+     "'summary.per_question.emea-march.avg_steps' is not a number"),
+    ("a number as a failure reason", lambda card: card["runs"][1].update(failure_reason=5),
+     "'runs[1].failure_reason' is not text"),
+    ("a text passed", lambda card: card["runs"][0].update(passed="yes"), "'runs[0].passed' is not true or false"),
+    ("a text repeat", with_setup("repeat", "2"), "'setup.repeat' is not a number"),
+    ("limits as a list", with_setup("limits", []), "'setup.limits' is not an object"),
+    ("a number as a commit", with_code(commit=7756), "'setup.code.commit' is not text"),
+    ("failure reasons as a list", lambda card: card["summary"].update(failure_reasons=["wrong number"]),
+     "'summary.failure_reasons' is not an object"),
+    ("a text reason count", lambda card: card["summary"]["failure_reasons"].update({"wrong\x1bnumber": "2"}),
+     "'summary.failure_reasons.wrong?number' is not a number"),
+    ("no failure reasons", lambda card: card["summary"].pop("failure_reasons"),
+     "is missing 'summary.failure_reasons'"),
+    ("a run without passed", lambda card: card["runs"][0].pop("passed"), "is missing 'runs[0].passed'"),
+]
+
+
+# Carried over from T-002's gate: a hand-edited value of the wrong type is a refusal, not a traceback
+@pytest.mark.parametrize("change, reason", [case[1:] for case in WRONG_TYPES], ids=[case[0] for case in WRONG_TYPES])
+def test_a_value_of_the_wrong_type_is_refused_naming_the_file_and_field(monkeypatch, tmp_path, capsys, change, reason):
+    old, new = pair(tmp_path)
+    edited(old, change)
+    assert refusal(old, new) == f"{old}: {reason}"
+    monkeypatch.setattr("sys.argv", ["harness", "compare", str(new), str(old)])
+    assert main() == 2
+    printed = capsys.readouterr()
+    assert printed.out == "" and printed.err == f"harness: error: {old}: {reason}\n"
+
+
+# TC-004 for the text module: it reads no environment and runs nothing either
+def test_the_text_module_names_no_environment_config_or_process():
+    source = Path(compare_text_module.__file__).read_text()
+    for name in ("os", "subprocess", "environ", "load_config"):
+        assert not re.search(rf"\b{name}\b", source), name
+
+
+# TC-022
+def test_readme_and_docstring_show_the_compare_command():
+    readme = (Path(main_module.__file__).parent.parent / "README.md").read_text()
+    section = readme.split("## Compare two scorecards")[1].split("\n## ")[0]
+    assert "harness compare <old> <new>" in section
+    assert "refuses" in section and "incomplete" in section and "different questions" in section
+    assert "no key" in section and "`harness.toml`" in section
+    assert "makes no claim" in section and "better" in section and "worse" in section and "chance" in section
+    assert "`harness/compare.py`" in readme and "`harness/compare_text.py`" in readme
+    assert "compare <old> <new>" in main_module.__doc__

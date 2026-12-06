@@ -17,3 +17,11 @@
 - Caught exceptions: `FileNotFoundError`, `OSError`, `UnicodeDecodeError`, `json.JSONDecodeError` only.
 - Left open: value types are not checked (a `total` that is text, or a question id that is a list, would still be a traceback); `compare.py` has 64 lines left for T-003 under the 300 limit; file strings in messages are not cleaned until T-003.
 - tasks.md status and ticks were not edited (the sandbox may only append here).
+
+## 2026-12-07 — T-003 built (sandbox, headless)
+- Seams: `compare(...)` data (`notices`, `failure_reasons`) for what is counted; `render` for wording, cleaning and block order; `read_scorecard`/`check_comparable` for type refusals; `main()` for exit code and the one stderr line.
+- Step 0 (refactor, suite green at 169): rendering moved to new `harness/compare_text.py`, as the build brief directed. tasks.md says to stop and report before a split and D1 names one module: reported to the orchestrator as a difference to rule on.
+- Red: 41 new tests failed on their own assertions (`KeyError: 'notices'`, `DID NOT RAISE CompareError`, `AttributeError: clean`, README section absent). Green: whole suite 211 passed. One assertion in a test written in this task was wrong (the text of a list) and was corrected.
+- Files: `harness/compare.py` (265), `harness/compare_text.py` (new, 126), `harness/__main__.py` (docstring, import), `README.md`, `tests/test_compare.py`. Existing test lines changed: the `from harness.compare import ... render` line became two import lines (`render` from `harness.compare_text`), plus two new module imports. No assertion changed.
+- Choices: `clean(value, limit=60)` lives in `compare.py` (so it still imports only json and pathlib) and is used by refusals and by `compare_text`; reasons cut to 120, other values to 60, a cut ends in `…`; paths are printed as typed, uncleaned (they are the user's arguments, not file content); commits print 7 characters; an empty value prints `(empty)`; a setup with no `limits` or `code` is still compared (commit unknown); each run row must now hold `passed` and `failure_reason`, and a summary `failure_reasons`; wrong types read `<file>: '<field>' is not a number | text | an object | true or false`.
+- tasks.md status and ticks were not edited (the sandbox may only append here).
