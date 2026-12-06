@@ -25,9 +25,9 @@ phases:
   security: { status: skipped, skipped_by: user, verbatim: "Skip it (Recommended)", note: "exposure personal: offered before plan; this feature handles a real API key" }
   plan: { status: completed, completed_at: 2026-12-06, approval: { by: user, decision: approve, verbatim: "Yes, start T-001" }, user_decisions: [".env and .env.* added to .gitignore (in T-001)"], tokens: 128801, drift_notes: ["D2: init-data with gemini also needs the key; spec named ask and eval", "D3: exit 2 via ConfigError(ValueError)"], definition_of_done: { waived: true, by: user, verbatim: "Waive for all phases" } }
   eval-plan: { status: completed, completed_at: 2026-12-06, approval: { by: user, decision: approve, verbatim: "Yes, start T-001" }, user_decisions: [".env and .env.* added to .gitignore (in T-001)"], tokens: 128801, drift_notes: ["D2: init-data with gemini also needs the key; spec named ask and eval", "D3: exit 2 via ConfigError(ValueError)"], definition_of_done: { waived: true, by: user, verbatim: "Waive for all phases" } }
-  build: { status: in_progress, current_task: null, definition_of_done: { waived: true, by: user, verbatim: "Waive for all phases" }, tasks: { T-001: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "103 passed (orchestrator and arbiter reruns)", tokens: 103871, committed: true }, T-002: { status: done, approval: { by: agent, mode: moderate, arbiter: inside }, tests: "113 passed (orchestrator and arbiter reruns)", tokens: 92781, committed: true }, T-003: { status: done, approval: { by: agent, mode: moderate, arbiter: inside }, tests: "114 passed (orchestrator and arbiter reruns)", tokens: 77099, committed: true } } }
-  verify: { status: pending, definition_of_done: { waived: true, by: user, verbatim: "Waive for all phases" } }
-  review: { status: pending, definition_of_done: { waived: true, by: user, verbatim: "Waive for all phases" } }
+  build: { status: completed, completed_at: 2026-12-06, current_task: null, definition_of_done: { waived: true, by: user, verbatim: "Waive for all phases" }, tasks: { T-001: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "103 passed (orchestrator and arbiter reruns)", tokens: 103871, committed: true }, T-002: { status: done, approval: { by: agent, mode: moderate, arbiter: inside }, tests: "113 passed (orchestrator and arbiter reruns)", tokens: 92781, committed: true }, T-003: { status: done, approval: { by: agent, mode: moderate, arbiter: inside }, tests: "114 passed (orchestrator and arbiter reruns)", tokens: 77099, committed: true } } }
+  verify: { status: completed, completed_at: 2026-12-06, accepted_red: { by: user, verbatim: "Accept gaps, review", gaps: [no CI, "real-model run only from uncommitted code", "no real server error observed"] }, latest_run: verify/run-1, ci: none, app_up: not_applicable, smoke_offline: passed, smoke_real: "passed 1/1 by the user at fba7756 dirty", verified: false, definition_of_done: { waived: true, by: user, verbatim: "Waive for all phases" } }
+  review: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes" }, fix_round: { attempts: 1, tokens: 87032, tests: "125 passed", arbiter: edge, open_items: ["whitespace inside a key not checked", "literal api_key not checked for stray characters", "ollama nit left by user decision", "no re-review of the fixes", "no real run since the fixes"] }, verdict: "Approve with comments (0 Critical, 0 Major, 3 Minor, 2 Nit)", model: opus, tokens: 152609, definition_of_done: { waived: true, by: user, verbatim: "Waive for all phases" } }
 autonomy_log:
   - at: 2026-12-06
     proposal: "Settle design decisions D1-D7 without asking the user"
@@ -77,3 +77,27 @@ autonomy_log:
     reasons: ["I-1..I-6 kept", "114 passed", "README uses read -s instead of plain export: safer direction, not a requirement change"]
     model: sonnet
     answered: 2026-12-06
+  - at: 2026-12-06
+    proposal: "Review fixes: (b) api_key repr=False, (e) clear error for blank api_key_env or whitespace api_key"
+    source: review gate
+    verdict: inside
+    goal: G-3
+    reasons: ["config.py is a named module", "adds tests, weakens none"]
+    model: sonnet
+    answered: 2026-12-06  # user: "Yes, start fixes" (Q1 yes, Q2 yes, Q3 leave)
+  - at: 2026-12-06
+    proposal: "Review fixes: (a) refuse keys with surrounding whitespace or non-ASCII, (c) refuse key settings on anthropic profiles, (d) redact only keys of 8+ characters"
+    source: review gate
+    verdict: outside
+    goal: none
+    reasons: ["(a) reverses plan decision P-1 and replaces a test assertion (I-1)", "(c) contradicts design D1 and refuses configs that load today", "(d) loosens a security control and changes R-004"]
+    model: sonnet
+    answered: 2026-12-06  # user: "Yes, start fixes" (Q1 yes, Q2 yes, Q3 leave)
+  - at: 2026-12-06
+    proposal: "Mark the review fix round done (F1, F2, F3, F5)"
+    source: review gate, fix round 1
+    verdict: edge
+    goal: G-3
+    reasons: ["I-1 kept: only the user-approved test replaced", "I-3 kept: complexity exactly 10", "I-4, I-6 kept; 125 passed", "partial evidence: known gaps, no re-review"]
+    model: sonnet
+    answered: 2026-12-07

@@ -26,3 +26,14 @@
 - Differs from tasks.md: the key is set with `read -s ... && export` (not `export GEMINI_API_KEY=...`), as the orchestrator instructed, so it stays out of shell history. The key-shape check is three patterns (`AIza…`, `AQ.…`, `sk-` + 10 characters).
 - No production code or existing assertion changed. TC-M01 was already run by the user; nothing was run against a model. `tasks.md` status and ticks left to the orchestrator.
 - Result: 114 passed.
+
+## 2026-12-06 · Review fix round: F1, F2, F3, F5 (headless sandbox run)
+
+- Seams: `load_config` (rules and exact messages), `repr()`/`str()` of the loaded profile and `Config`.
+- Built test-first in `tests/test_api_key_env.py`. Red: 12 failing on their own assertions (`DID NOT RAISE ConfigError`, the fake key inside `repr`, the odd "reads its API key from   " message, `TypeError: str expected, not int`).
+- F1: a key from the environment with surrounding whitespace or a non-ASCII character is refused, naming the variable and the profile, never the value. `test_a_key_is_used_as_given_without_trimming` was replaced by `test_a_key_with_surrounding_whitespace_or_non_ascii_is_refused` (replacement approved by the user). Empty or whitespace-only keeps the "not set" message.
+- F2: `api_key` is `field(default="", repr=False)`; `test_repr_and_str_of_a_profile_and_a_config_hold_no_key`. The `__dict__` copies still carry the key (same test, with `--model-id`).
+- F3: an `anthropic` profile with `api_key` or `api_key_env` is refused; `test_anthropic_profile_with_a_key_setting_is_refused`. `claude` and `sonnet` load as before (TC-005 unchanged).
+- F5: blank `api_key_env`, non-text `api_key_env` or `api_key`, blank literal `api_key` each get a `ConfigError`; `test_odd_key_settings_are_refused_naming_profile_and_setting`.
+- Code: `_with_api_key` split into `_check_key_settings`, `_check_setting_is_text`, `_check_anthropic_sets_no_key`, `_key_from_environment` in `harness/config.py` (156 lines). `safe_error_text` untouched (F4 stays, by the user's decision).
+- No other existing test line changed. Result: 125 passed.

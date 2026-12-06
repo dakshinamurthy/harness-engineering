@@ -1,0 +1,30 @@
+## 1 missing key: eval, ask, init-data
+usage: harness [-h] [--config CONFIG] [--model MODEL] [--model-id MODEL_ID]
+               {init-data,ask,eval} ...
+harness: error: argument command: invalid choice: 'eval --only emea-march' (choose from 'init-data', 'ask', 'eval')
+exit=2
+usage: harness [-h] [--config CONFIG] [--model MODEL] [--model-id MODEL_ID]
+               {init-data,ask,eval} ...
+harness: error: argument command: invalid choice: 'ask hello' (choose from 'init-data', 'ask', 'eval')
+exit=2
+harness: error: Profile 'gemini' reads its API key from GEMINI_API_KEY, which is not set. Export it in your shell; do not put the key in harness.toml.
+exit=2
+## 2 blank key
+harness: error: Profile 'gemini' reads its API key from GEMINI_API_KEY, which is not set. Export it in your shell; do not put the key in harness.toml.
+exit=2
+## 3 both
+harness: error: Profile 'x' sets both api_key and api_key_env; keep one.
+exit=2
+## 4 neither
+harness: error: Profile 'x' (openai_compatible) has no api_key or api_key_env; set one so no other provider's key is sent to its base_url.
+exit=2
+## 5 default profile init-data unaffected
+Warehouse written to <root>/data/warehouse.duckdb
+exit=0
+## 6 unknown profile keeps its traceback
+ValueError: No model profile 'nope' in harness.toml. Profiles: claude, sonnet, local, gemini
+## 1b missing key: eval and ask (rerun; the first attempt passed the arguments as one word)
+harness: error: Profile 'gemini' reads its API key from GEMINI_API_KEY, which is not set. Export it in your shell; do not put the key in harness.toml.
+exit=2
+harness: error: Profile 'gemini' reads its API key from GEMINI_API_KEY, which is not set. Export it in your shell; do not put the key in harness.toml.
+exit=2
