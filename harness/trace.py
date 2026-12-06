@@ -10,10 +10,13 @@ from pathlib import Path
 
 
 class Trace:
-    def __init__(self, folder: Path, question: str, echo: bool = True):
+    def __init__(self, folder: Path, question: str, echo: bool = True, label: str = ""):
         folder.mkdir(parents=True, exist_ok=True)
         slug = re.sub(r"[^a-z0-9]+", "-", question.lower())[:40].strip("-")
-        self.path = folder / f"{time.strftime('%Y%m%d-%H%M%S')}-{slug}.jsonl"
+        # The stamp only goes to the second, so repeats of one question need the label to get their own file (D2).
+        # A label can carry a question id from golden.toml, so it is kept to file-name characters.
+        suffix = "-" + re.sub(r"[^A-Za-z0-9.-]", "-", label) if label else ""
+        self.path = folder / f"{time.strftime('%Y%m%d-%H%M%S')}-{slug}{suffix}.jsonl"
         self.echo = echo
         self.started = time.monotonic()
 

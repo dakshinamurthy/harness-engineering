@@ -56,6 +56,14 @@ def test_evidence_matches_within_tolerance():
     assert not checks.find_evidence(1100.0, [result])
 
 
+def test_evidence_counts_decimal_results(con, limits):
+    # DuckDB returns DECIMAL (e.g. from ROUND or a cast) as decimal.Decimal, not float.
+    result = run_query(con, "SELECT CAST(1234.56 AS DECIMAL(10, 2)) AS total, TRUE AS flag", limits)
+    assert checks.numbers_in(result) == [1234.56]
+    assert checks.find_evidence(1234.56, [result])
+    assert not checks.find_evidence(1.0, [result])
+
+
 def test_run_sql_result_is_a_preview_with_warnings(con, limits):
     toolbox = Toolbox(con, limits)
     outcome = toolbox.run_sql("SELECT order_id FROM orders", "all orders")

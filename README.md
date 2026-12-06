@@ -23,6 +23,18 @@ ollama pull qwen2.5:14b
 .venv/bin/python -m harness --model local --model-id llama3.2:3b eval
 ```
 
+Evals and scorecards:
+
+```bash
+.venv/bin/python -m harness --model local eval --repeat 3
+```
+
+Each eval writes one scorecard to `evals/results/<date>-<time>-<profile>-<model>.json`:
+the setup (profile, limits, repeat, commit, and `dirty`: whether any tracked file had uncommitted edits; untracked files don't count),
+one row per run, and a summary (pass rates, averages, failure reasons). Scorecards hold
+no API key, so the ones worth keeping are safe to commit. A file with
+`"status": "incomplete"` is from an eval that was stopped before it finished.
+
 Tests use a scripted fake model, so they need no API or server: `.venv/bin/python -m pytest`.
 
 ## Where each harness layer lives
@@ -36,7 +48,7 @@ Tests use a scripted fake model, so they need no API or server: `.venv/bin/pytho
 | Loop and budgets | `harness/loop.py` | Step, error and submit budgets; nudges; the answer gate |
 | Models | `harness/models/` | One adapter per provider, keeping native message history |
 | Trace | `harness/trace.py` | One JSON line per event in `runs/` |
-| Evals | `harness/evals.py`, `evals/golden.toml` | Golden questions graded on the headline number |
+| Evals | `harness/evals.py`, `harness/scorecard.py`, `evals/golden.toml` | Golden questions graded on the headline number; one scorecard per eval in `evals/results/` |
 
 ## Traps planted in the sample data
 

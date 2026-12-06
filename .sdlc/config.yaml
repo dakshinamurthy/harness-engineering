@@ -1,0 +1,34 @@
+project:
+  name: data-agent-harness
+  artifact_dir: .sdlc
+
+bob:
+  module_path: /Users/dakshinamurthybm/.claude/skills
+
+stack:
+  backend:
+    language: python
+    framework: none
+    test_framework: pytest
+    source_dirs: [harness]
+    test_dir: tests
+
+exposure: personal
+
+autonomy:
+  mode: moderate
+
+code_limits:
+  function_lines: 40
+  file_lines: 300
+  nesting: 3
+  complexity: 10
+  params: 4
+
+conversation_capture:
+  enabled: true
+
+conventions:
+  ci: none
+  branching: feature-branch
+  base_branch: main

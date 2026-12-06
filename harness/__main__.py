@@ -1,4 +1,4 @@
-"""Command line: python -m harness init-data | ask "question" | eval"""
+"""Command line: python -m harness init-data | ask "question" | eval [--repeat N]"""
 
 import argparse
 import sys
@@ -21,8 +21,17 @@ def _parser() -> argparse.ArgumentParser:
     ask_parser.add_argument("question")
     eval_parser = commands.add_parser("eval", help="Run the golden questions.")
     eval_parser.add_argument("--only", default="", help="Run one question by id.")
+    eval_parser.add_argument("--repeat", type=_repeat_count, default=1, metavar="N",
+                             help="Run every selected question N times (1 or more).")
     eval_parser.add_argument("--questions", type=Path, default=Path("evals/golden.toml"))
     return parser
+
+
+def _repeat_count(text: str) -> int:
+    # Refused while parsing, so a bad value stops before the config or any model is loaded (D4).
+    if not text.isascii() or not text.isdigit() or int(text) < 1:
+        raise argparse.ArgumentTypeError(f"'{text}' is not a whole number of 1 or more")
+    return int(text)
 
 
 def _print_result(result, trace_path: Path) -> None:
@@ -49,8 +58,8 @@ def main() -> int:
         result, trace_path = ask(config, args.question)
         _print_result(result, trace_path)
         return 0 if result.status == "answered" else 1
-    grades = run_evals(config, args.questions, args.only)
-    return 0 if grades and all(grade.passed for grade in grades) else 1
+    rows = run_evals(config, args.questions, args.only, args.repeat)
+    return 0 if rows and all(row.passed for row in rows) else 1
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ and gates the final answer: an answer only counts once its headline number is
 found in a query the harness itself ran. Budgets end runs that go nowhere.
 """
 
+import time
 from dataclasses import dataclass, field
 
 from harness import checks
@@ -37,6 +38,10 @@ class RunResult:
     tool_calls: int = 0
     warnings: list = field(default_factory=list)
     usage: dict = field(default_factory=dict)
+    seconds: float = 0
+    rejected_answers: int = 0
+    tool_errors: int = 0
+    recovered_tool_calls: int = 0
 
 
 def system_prompt() -> str:
@@ -47,7 +52,6 @@ class AgentRun:
     def __init__(self, session: ModelSession, toolbox: Toolbox, limits: Limits, trace: Trace):
         self.session, self.toolbox, self.limits, self.trace = session, toolbox, limits, trace
         self.result = RunResult(status="failed")
-        self.tool_errors = 0
         self.submit_attempts = 0
         self.nudges = 0
 
@@ -76,6 +80,7 @@ class AgentRun:
             self.result.usage[key] = self.result.usage.get(key, 0) + value
         names = ", ".join(call.name for call in turn.tool_calls) or "no tool calls"
         if turn.recovered_from_text:
+            self.result.recovered_tool_calls += len(turn.tool_calls)
             names += " (recovered from text)"
         self.trace.event("model_turn", f"step {self.result.steps}: {names}",
                          text=turn.text, stop=turn.stop, usage=turn.usage,
@@ -114,17 +119,19 @@ class AgentRun:
         return ToolResultMessage(call.id, message, True)
 
     def _count_error(self) -> None:
-        self.tool_errors += 1
-        if self.tool_errors >= self.limits.max_tool_errors:
-            self._fail(f"{self.tool_errors} failed tool calls; stopping.")
+        self.result.tool_errors += 1
+        if self.result.tool_errors >= self.limits.max_tool_errors:
+            self._fail(f"{self.result.tool_errors} failed tool calls; stopping.")
 
     def _submit(self, call: ToolCall) -> ToolResultMessage:
         self.submit_attempts += 1
-        problem = argument_problem(SUBMIT_ANSWER, call.input) or self._evidence_problem(call.input)
+        problem = (argument_problem(SUBMIT_ANSWER, call.input) or _headline_problem(call.input)
+                   or self._evidence_problem(call.input))
         if not problem:
             self.result.status, self.result.answer = "answered", call.input
             self.trace.event("answer_accepted", f"headline {call.input['headline_value']}", answer=call.input)
             return ToolResultMessage(call.id, "Answer accepted.")
+        self.result.rejected_answers += 1
         self.trace.event("answer_rejected", problem, answer=call.input)
         if self.submit_attempts >= self.limits.max_submit_attempts:
             self._fail(f"Answer rejected {self.submit_attempts} times. Last reason: {problem}")
@@ -147,8 +154,19 @@ class AgentRun:
         return self.result
 
 
+def _headline_problem(answer: dict) -> str:
+    value = answer["headline_value"]
+    # The schema says number, but only Claude's strict mode enforces it; a local model may send "399,971.56".
+    # bool is an int in Python and is not a headline number, as in checks.numbers_in.
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return ""
+    return f"headline_value must be a number, not text or another type; got {value!r:.80}."
+
+
 def run_agent(session: ModelSession, toolbox: Toolbox, limits: Limits, trace: Trace) -> RunResult:
+    started = time.monotonic()
     result = AgentRun(session, toolbox, limits, trace).run()
+    result.seconds = time.monotonic() - started
     trace.event("run_end", f"{result.status} after {result.steps} step(s), {result.tool_calls} tool call(s)",
                 status=result.status, reason=result.reason, usage=result.usage)
     return result

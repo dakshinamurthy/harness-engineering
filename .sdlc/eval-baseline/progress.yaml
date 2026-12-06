@@ -1,0 +1,185 @@
+feature: eval-baseline
+created: 2026-12-06
+lane: full
+autonomy_mode: moderate
+request_verbatim:
+  - "Ok. Let's go ahead. I want to be in control on how the agent and harness are being built. Do not hesitate to stop and nudge me on what was built and what's next"
+  - "Yes, build it"
+  - "Use Bob to build this harness"
+approved_design_note: >
+  Eval baseline, approved in chat before BoB started: loop.py records per-run seconds, rejected answers,
+  tool calls recovered from text and tool error count; evals.py gains --repeat N and writes a scorecard
+  JSON per eval run to evals/results/<date>-<profile>-<model>.json (per-run rows plus a summary: pass rate
+  per question and overall, average steps, tokens, seconds, failure reasons); tests build a scorecard from
+  scripted runs. Out of scope: compare command, running the real evals.
+feature_profile:
+  ai_driven: true
+  ai_surface: agent
+  prompt_artifact: prompt.md
+  security_callouts: 4
+stacks:
+  backends:
+    - name: backend
+      language: python
+      framework: none
+      test_framework: pytest
+      source_dirs: [harness]
+      test_dir: tests
+  frontends: []
+stacks_in_scope: [backend]
+source_control:
+  branch: feature/eval-baseline
+  base_branch: main
+  determined_at: 2026-12-06
+  created_at: 2026-12-06
+  repos:
+    data-agent-harness: { stacks: [backend] }
+verify: { latest_run: verify/run-1, ci: none, app_up: not_applicable, smoke: passed, verified: false, accepted_red: { by: user, verbatim: "Yes, all three", gaps: [no CI, no real-model run] } }
+evals: { plan: null, baseline_run: null, latest_run: null, judge_trusted: {}, release_decision: null }
+phases:
+  spec:
+    status: completed
+    artifact: feature-spec.md
+    completed_at: 2026-12-06
+    conversation_artifact: conversation-spec.md
+    definition_of_done: { waived: true, by: user, verbatim: "Waive DoD for all phases" }
+    approval:
+      by: agent
+      mode: moderate
+      decision: approve
+      evidence: ["DoD waived by user", "S1-S9 Done when met per sandbox report; status line 'Ready for approval'", "§12 blocking and non-blocking open questions: None", "highest security callout Low (SC-001..004)", "4 questions answered by the user, 5 delegated and logged"]
+      at: 2026-12-06
+    tokens: { sandbox_total: 312000, model: claude-opus-5-5, note: "subagent tokens reported by the harness for two sandbox runs (150k + 162k); input/output split not reported" }
+    artifact_versions: { feature-spec.md: 5ef1d100435d7efe, prompt.md: 3af28e07b09f314d, golden-data.md: 161748a96d058eea, golden-data.json: bd33eb3a3f39b0f4 }
+    back_propagation: { reviewed: true, decision: no_upstream_impact, by: agent, reason: "spec is the first phase; nothing upstream", upstream_edits: [], drift_notes: [] }
+  design:
+    status: completed
+    artifact: technical-design.md
+    completed_at: 2026-12-06
+    grill: { status: completed, rounds: 1, decisions: 10, skip_reason: null }
+    conversation_artifact: conversation-design.md
+    definition_of_done: { waived: true, by: user, verbatim: "Waive DoD for all phases" }
+    approval: { by: user, decision: approve, verbatim: "Approve design", at: 2026-12-06 }
+    artifact_versions: { technical-design.md: 847bebef1cf056ff }
+    adrs: [docs/adr/0001-scorecards-are-claimed-before-the-run.md]
+    back_propagation: { reviewed: true, decision: drift_noted, by: agent, upstream_edits: [], drift_notes: ["D10 removes api_key from traces; spec 7a #9 and SC-001 say traces unchanged. User approved D10 (Q5); spec text not edited."] }
+  security: { status: skipped, artifact: security-review.md, conversation_artifact: conversation-security.md, note: "exposure personal: skipped unless the user asks", back_propagation: { reviewed: false, upstream_edits: [], drift_notes: [] } }
+  plan: { status: completed, completed_at: 2026-12-06, approval: { by: user, decision: approve, verbatim: "Accept and approve" }, amendments: [A1, A2, A3, A4, A5], tokens: { sandbox_total: 162701 }, artifacts: [user-flows.md, test-plan.md, tasks.md], conversation_artifact: conversation-plan.md, definition_of_done: { waived: true, by: user, verbatim: "Waive DoD for all phases" }, back_propagation: { reviewed: false, upstream_edits: [], drift_notes: [] } }
+  eval-plan: { status: skipped, skipped_by: user, skip_verbatim: "Yes, skip and merge", deferred_by: user, verbatim: "Defer until after build", artifact: evals/eval-plan.md, conversation_artifact: conversation-eval-plan.md, definition_of_done: { waived: true, by: user, verbatim: "Waive DoD for all phases" }, back_propagation: { reviewed: false, upstream_edits: [], drift_notes: [] } }
+  build: { status: completed, completed_at: 2026-12-06, trace_test: "not run: templates/readable-code.md is missing from the BoB install", artifact: null, conversation_artifact: conversation-build.md, definition_of_done: { waived: true, by: user, verbatim: "Waive DoD for all phases" }, current_task: null, tasks: { T-001: { status: done, approval: { by: user, verbatim: "Yes, both" }, tests: "29 passed (orchestrator rerun)", tokens: 85099, T-002: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "37 passed (orchestrator and arbiter reruns)", tokens: 84150, committed: true }, T-003: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "56 passed (orchestrator and arbiter reruns)", tokens: 124437, committed: true }, T-004: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "68 passed (orchestrator and arbiter reruns)", tokens: 111827, committed: true }, T-005: { status: done, approval: { by: agent, mode: moderate, arbiter: inside }, tests: "75 passed (orchestrator and arbiter reruns)", tokens: 95228, committed: true } }, back_propagation: { reviewed: false, upstream_edits: [], drift_notes: [] } }
+  verify: { status: completed, completed_at: 2026-12-06, artifact: verify/, conversation_artifact: conversation-verify.md, definition_of_done: { waived: true, by: user, verbatim: "Waive DoD for all phases" } }
+  review: { status: completed, completed_at: 2026-12-06, approval: { by: user, decision: approve, verbatim: "Yes, commit and close review" }, fix_round: { attempts: 1, tokens: 115224, tests: "89 passed", arbiter: edge, open_items: ["server error text echoed into failure_reason", "non-list evidence_query_ids still raises", "no re-review of the fixes"] }, verdict: "Request Changes (0 Critical, 3 Major, 1 Minor, 2 Nit)", model: opus, tokens: 146255, artifact: review-code.md, conversation_artifact: conversation-review.md, definition_of_done: { waived: true, by: user, verbatim: "Waive DoD for all phases" }, back_propagation: { reviewed: false, upstream_edits: [], drift_notes: [] } }
+autonomy_log:
+  - at: 2026-12-06
+    proposal: "Approve T-001, commit it on feature/eval-baseline, start T-002"
+    source: build per-task gate
+    verdict: outside
+    goal: none
+    reasons: ["no goal-contract.yaml exists, so every verdict is outside", "commit needs the user's OK"]
+    model: claude-fable-5-2 (orchestrator, inline; no separate arbiter model)
+    answered: 2026-12-06
+  - at: 2026-12-06
+    proposal: "Start building T-002 in a build sandbox"
+    source: build next-task selection
+    verdict: inside
+    goal: G-3
+    reasons: ["trace.py, app.py, config.py are G-3 modules", "no blockers; T-001 committed, 29 passed", "no hard stop or budget hit", "I-1, I-3, I-4 to be checked on the diff"]
+    model: sonnet
+    answered: 2026-12-06
+  - at: 2026-12-06
+    proposal: "Mark T-002 done and approved"
+    source: build per-task gate
+    verdict: edge
+    goal: G-3
+    reasons: ["37 passed, rerun by arbiter", "diff matches D2/D3/D10, G-3 modules only", "I-1..I-5 kept", "partial evidence: red seen only as one import error; URL fragment kept; no linter"]
+    model: sonnet
+    answered: 2026-12-06
+  - at: 2026-12-06
+    proposal: "Commit T-002 on feature/eval-baseline"
+    source: build per-task gate
+    verdict: outside
+    goal: none
+    reasons: ["hard stop: any git commit needs the user's OK"]
+    model: sonnet
+    answered: 2026-12-06  # user: "Yes, commit and go"
+  - at: 2026-12-06
+    proposal: "Mark T-003 done and approved"
+    source: build per-task gate
+    verdict: edge
+    goal: G-2
+    reasons: ["token budget 62% of 200000", "56 passed, rerun by arbiter; diff matches T-003 and A1/A2/A4/A5", "I-1..I-5 kept", "minor gaps: started_at clock skew, seconds rounding, missing-warehouse test never red"]
+    model: sonnet
+    answered: 2026-12-06
+  - at: 2026-12-06
+    proposal: "Mark T-004 done and approved"
+    source: build per-task gate
+    verdict: edge
+    goal: G-2
+    reasons: ["tokens 56% of budget", "I-1 kept: only an import line replaced in test_scorecard.py", "I-4 two readings: default console output changed, required by A3 and the acceptance criteria", "68 passed on rerun", "limits by reading, no linter"]
+    model: sonnet
+    answered: 2026-12-06
+  - at: 2026-12-06
+    proposal: "Mark T-005 done and approved"
+    source: build per-task gate
+    verdict: inside
+    goal: G-2
+    reasons: ["hard stops and budgets clear; read-only git query is not a commit", "I-1..I-5 kept", "75 passed on rerun"]
+    model: sonnet
+    answered: 2026-12-06
+  - at: 2026-12-06
+    proposal: "Commit the Decimal evidence fix (harness/checks.py, one test) and the verify run-1 evidence"
+    source: user request "Fix Decimal and go ahead"; verify phase
+    verdict: outside
+    goal: none
+    reasons: ["hard stop: any git commit needs the user's OK", "changes the checks, a contract non-goal, done on the user's instruction"]
+    model: orchestrator, inline (hard stop needs no judgement; no arbiter run)
+    answered: 2026-12-06
+  - at: 2026-12-06
+    proposal: "Accept verify with no CI and no real-model run (smoke passed on the model-unavailable path)"
+    source: verify gate
+    verdict: outside
+    goal: none
+    reasons: ["autonomy.md section 4: accepting a verification gap is never delegated"]
+    model: orchestrator, inline (section 4 gate; no arbiter run)
+    answered: 2026-12-06
+  - at: 2026-12-06
+    proposal: "Review fix round: F1 clean base_url in the model-unavailable message"
+    source: review gate
+    verdict: edge
+    goal: G-3
+    reasons: ["serves R-008", "touches harness/models/, which no goal names"]
+    model: sonnet
+    answered: 2026-12-06  # user: "Yes, include F2"
+  - at: 2026-12-06
+    proposal: "Review fix round: F2 treat a non-numeric headline_value as a rejected answer"
+    source: review gate
+    verdict: outside
+    goal: G-2
+    reasons: ["changes the answer gate; guardrails and checks are a contract non-goal", "bug predates the feature"]
+    model: sonnet
+    answered: 2026-12-06  # user: "Yes, include F2"
+  - at: 2026-12-06
+    proposal: "Review fix round: F3 dirty ignores untracked files"
+    source: review gate
+    verdict: edge
+    goal: G-2
+    reasons: ["serves R-011/D8 intent", "D8 text names `git status --porcelain`; adding a flag has two readings"]
+    model: sonnet
+    answered: 2026-12-06  # user: "Yes, include F2"
+  - at: 2026-12-06
+    proposal: "Review fix round: F4 trace label <question id>-r<N>; leave the two nits"
+    source: review gate
+    verdict: inside
+    goal: G-3
+    reasons: ["R-012, D2 suffix kept", "nits listed in the summary"]
+    model: sonnet
+    answered: 2026-12-06  # user: "Yes, include F2"
+  - at: 2026-12-06
+    proposal: "Mark the review fix round done (F1-F4 fixed, trace label sanitised)"
+    source: review gate, fix round 1
+    verdict: edge
+    goal: G-3
+    reasons: ["no hard stop; tokens 58% of budget", "I-1 kept: only the git-call expectation changed to match F3", "F2 in a non-goal area, approved by the user", "no re-review run; F1 test depends on transitive httpx2"]
+    model: sonnet
+    answered: 2026-12-06
+pipeline: { status: completed, completed_at: 2026-12-06, merged_into: main, merge_approved: "Yes, skip and merge" }
