@@ -855,3 +855,86 @@ def test_each_module_docstring_says_what_the_module_does_now():
     assert "check the pair" in compare_module.__doc__ and "compare_read" in compare_module.__doc__
     assert "Read one scorecard file" in compare_read_module.__doc__
     assert "A1" in compare_text_module.__doc__ and "D6" in compare_text_module.__doc__
+
+
+# The explanation check (.sdlc/explanation-check/test-plan.md, TC-023 to TC-025).
+ANSWER_CHECKS = ["headline_value", "answer_text"]
+CHECKS_NOTICE = "  answer_checks differs: headline_value → headline_value, answer_text"
+
+
+def before_the_text_check(path):
+    """A scorecard as written before the feature: no answer_checks, no text_rejections on a row."""
+    def change(card):
+        card["setup"].pop("answer_checks", None)
+        for row in card["runs"]:
+            row.pop("text_rejections", None)
+    return edited(path, change)
+
+
+def checks_notices(old, new):
+    return [notice for notice in compared(old, new)["notices"] if notice.get("field") == "answer_checks"]
+
+
+# TC-023
+def test_an_old_scorecard_compares_with_a_new_one_under_an_answer_checks_notice(monkeypatch, tmp_path, capsys):
+    old, new = pair(tmp_path)
+    before_the_text_check(old)
+    edited(new, with_setup("answer_checks", ANSWER_CHECKS))
+    assert "answer_checks" not in json.loads(old.read_text())["setup"]
+    assert all("text_rejections" not in row for row in json.loads(old.read_text())["runs"])
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.argv", ["harness", "compare", "old.json", "new.json"])
+    assert main() == 0
+    printed = capsys.readouterr()
+    assert printed.err == "" and block(printed.out, "Notices") == ["Notices", CHECKS_NOTICE]
+    assert line_of(printed.out, "emea-march").split()[:4] == ["emea-march", "1/2", "2/2", "+50.0"]
+    assert line_of(printed.out, "overall").split()[:3] == ["overall", "3/4", "3/4"]
+
+
+# TC-023: the notice as data, either way round
+def test_the_answer_checks_notice_holds_each_side_as_comma_joined_text(tmp_path):
+    old, new = pair(tmp_path)
+    edited(new, with_setup("answer_checks", ANSWER_CHECKS))
+    assert compared(old, new)["notices"] == [differs("answer_checks", "headline_value", "headline_value, answer_text")]
+    assert compared(new, old)["notices"] == [differs("answer_checks", "headline_value, answer_text", "headline_value")]
+
+
+# TC-024
+@pytest.mark.parametrize("checks", [ANSWER_CHECKS, None], ids=["both with", "both without"])
+def test_scorecards_with_the_same_answer_checks_give_no_such_notice(tmp_path, checks):
+    old, new = pair(tmp_path)
+    for path in (old, new):
+        before_the_text_check(path)
+        if checks:
+            edited(path, with_setup("answer_checks", checks))
+    comparison = compared(old, new)
+    assert comparison["notices"] == []
+    assert block(render(comparison), "Notices") == ["Notices", "  setups match"]
+
+
+# TC-025
+def test_new_scorecards_graded_on_different_things_are_still_refused(tmp_path):
+    old, new = pair(tmp_path)
+    for path in (old, new):
+        edited(path, with_setup("answer_checks", ANSWER_CHECKS))
+    edited(new, with_setup("graded_on", "explanation"))
+    assert refusal(old, new) == "the two scorecards were graded differently (graded_on: headline_value vs explanation)"
+
+
+# TC-025, SC-001
+@pytest.mark.parametrize("value, shown", [
+    ("everything", "everything"), (7, "7"), (["headline_value", "\x1b[2Jwiped"], "headline_value, ?[2Jwiped"),
+    ([], "(empty)"), ([1, None], "1, None"), ({"a": 1}, "{'a': 1}"), (None, "None")],
+    ids=["a string", "a number", "an escape in a list", "an empty list", "a list of other things", "an object", "null"])
+def test_a_hand_edited_answer_checks_is_a_notice_with_cleaned_text_never_a_refusal(monkeypatch, tmp_path, capsys, value, shown):
+    old, new = pair(tmp_path)
+    edited(new, with_setup("answer_checks", value))
+    check_comparable(read_scorecard(old), read_scorecard(new))
+    assert len(checks_notices(old, new)) == 1
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.argv", ["harness", "compare", "old.json", "new.json"])
+    assert main() == 0
+    printed = capsys.readouterr()
+    assert printed.err == "" and "\x1b" not in printed.out
+    assert block(printed.out, "Notices") == ["Notices", f"  answer_checks differs: headline_value → {shown}"]
+    assert "1/2" in line_of(printed.out, "emea-march")

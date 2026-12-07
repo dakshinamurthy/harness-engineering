@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GOLDEN = ROOT / "evals/golden.toml"
 ROW_FIELDS = ["question_id", "repeat", "passed", "expected", "headline_value", "steps", "tool_calls", "warnings",
               "rejected_answers", "tool_errors", "recovered_tool_calls", "input_tokens", "output_tokens",
-              "seconds", "failure_reason", "trace"]
+              "seconds", "failure_reason", "trace", "text_rejections"]
 PROFILE_FIELDS = {"name", "provider", "model", "effort", "max_tokens", "fallbacks",
                   "recover_text_tool_calls", "base_url"}
 USAGE = {"input_tokens": 100, "output_tokens": 10}
@@ -258,3 +258,99 @@ def test_exit_code_is_zero_only_when_every_row_passed(monkeypatch, tmp_path, war
     script(monkeypatch, right_answer(con, "emea-march") if answer_right else wrong_answer())
     assert main() == exit_code
     assert len(list((tmp_path / "evals" / "results").iterdir())) == 1
+
+
+# The explanation check (.sdlc/explanation-check/test-plan.md, TC-019 to TC-022 and TC-026).
+import sys  # noqa: E402
+from dataclasses import asdict  # noqa: E402
+
+from harness.scorecard import RunRow  # noqa: E402
+from tests.test_answer_figures import CASE_BY_ID  # noqa: E402
+from tests.test_loop import submit_golden, submit_text  # noqa: E402
+
+ANSWER_CHECKS = ["headline_value", "answer_text"]
+
+
+def script_runs(monkeypatch, runs):
+    """Replace the model with one list of scripted turns per run, in order."""
+    waiting = iter(runs)
+    monkeypatch.setattr("harness.app.open_session", lambda *args: ScriptedSession(next(waiting)))
+
+
+def march_query():
+    return call("run_sql", sql=golden_sql("emea-march"), purpose="answer")
+
+
+# TC-019
+def test_scorecard_names_the_checks_an_answer_had_to_pass(monkeypatch, tmp_path, warehouse_path, con, limits):
+    config = make_config(tmp_path, warehouse_path, limits)
+    script(monkeypatch, right_answer(con, "emea-march"))
+    run_evals(config, GOLDEN, "emea-march")
+    card = only_scorecard(config)
+    assert card["setup"]["answer_checks"] == ANSWER_CHECKS
+    assert card["setup"]["graded_on"] == "headline_value" and card["schema_version"] == 1
+    (row,) = card["runs"]
+    assert row["passed"] and row["text_rejections"] == 0 and row["rejected_answers"] == 0
+
+
+# TC-020
+def test_eval_shows_an_answer_sent_back_for_an_unbacked_figure_then_accepted(
+        monkeypatch, tmp_path, warehouse_path, con, capsys):
+    command_line(monkeypatch, tmp_path, warehouse_path)
+    monkeypatch.setattr("sys.argv", [*sys.argv, "--repeat", "2"])
+    sent_back = [march_query(), submit_golden(CASE_BY_ID["GD-020"]), submit_golden(CASE_BY_ID["GD-001"])]
+    script_runs(monkeypatch, [right_answer(con, "emea-march"), sent_back])
+    assert main() == 0
+    (path,) = (tmp_path / "evals" / "results").iterdir()
+    card = json.loads(path.read_text())
+    first, second = card["runs"]
+    assert card["setup"]["answer_checks"] == ANSWER_CHECKS and card["setup"]["graded_on"] == "headline_value"
+    assert first["passed"] and second["passed"]
+    assert (first["text_rejections"], first["rejected_answers"]) == (0, 0)
+    assert (second["text_rejections"], second["rejected_answers"]) == (1, 1)
+    assert list(first) == list(second) == ROW_FIELDS
+    printed = [line for line in capsys.readouterr().out.splitlines() if line.startswith("PASS")]
+    assert printed == [
+        f"PASS  {'emea-march':<22} repeat {row['repeat']}/2  expected {row['expected']:,.2f}  "
+        f"got {row['headline_value']}  steps {row['steps']}  calls {row['tool_calls']}  "
+        f"warnings {row['warnings']}  {row['trace']}" for row in (first, second)]
+
+
+# TC-021
+def test_a_run_that_ends_on_text_rejections_is_a_failed_row_with_that_reason(monkeypatch, tmp_path, warehouse_path, limits):
+    config = make_config(tmp_path, warehouse_path, limits)
+    script(monkeypatch, [march_query(), submit_text("Up 12.4% on February."), submit_text("Up 12.5% on February.")])
+    run_evals(config, GOLDEN, "emea-march")
+    card = only_scorecard(config)
+    (row,) = card["runs"]
+    assert not row["passed"] and row["text_rejections"] == 2 and row["rejected_answers"] == 2
+    assert row["failure_reason"].startswith("Answer rejected 2 times. Last reason: these figures")
+    assert card["summary"]["failure_reasons"] == {row["failure_reason"]: 1}
+
+
+# TC-022
+def test_text_rejections_is_the_last_row_field_and_defaults_to_0():
+    row = RunRow(question_id="emea-march", repeat=1, passed=True, expected=1.0, headline_value=1.0, steps=2,
+                 tool_calls=2, warnings=0, rejected_answers=0, tool_errors=0, recovered_tool_calls=0,
+                 input_tokens=None, output_tokens=None, seconds=0.1, failure_reason="", trace="t.jsonl")
+    assert row.text_rejections == 0
+    assert list(asdict(row)) == ROW_FIELDS and ROW_FIELDS[-1] == "text_rejections"
+
+
+# TC-026
+def test_readme_states_the_text_check_and_its_limits():
+    readme = (ROOT / "README.md").read_text()
+    (verification,) = [line for line in readme.splitlines() if line.startswith("| Verification |")]
+    assert "`harness/answer_figures.py`" in verification and "`harness/checks.py`" in verification
+    # The README wraps its lines, so each paragraph is read as one line.
+    paragraphs = [" ".join(paragraph.split()) for paragraph in readme.split("\n\n")]
+    (rule,) = [paragraph for paragraph in paragraphs if "a cited query returned the figure" in paragraph]
+    for checked in ("`answer`", "caveat", "cited", "0.5%", "5%", "rounding"):
+        assert checked in rule, checked
+    for skipped in ("whole numbers", "100", "years", "dates", "ids", "backticks", "words"):
+        assert skipped in rule, skipped
+    assert "not that the explanation is right" in rule
+    scorecards = paragraphs[paragraphs.index("Evals and scorecards:"):paragraphs.index("## Compare two scorecards")]
+    (fields,) = [paragraph for paragraph in scorecards if "`answer_checks`" in paragraph]
+    assert "`text_rejections`" in fields and '`["headline_value", "answer_text"]`' in fields
+    assert "`graded_on` stays `headline_value`" in fields

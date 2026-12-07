@@ -36,6 +36,7 @@ class RunRow:
     seconds: float
     failure_reason: str
     trace: str
+    text_rejections: int = 0  # Last and defaulted, so a row built without it is still valid (P-4).
 
 
 def scorecard_path(folder: Path, profile: ModelProfile, started: datetime) -> Path:
@@ -62,6 +63,9 @@ def setup_record(config: Config, question_ids: list, repeat: int) -> dict:
         "question_ids": question_ids,
         # Says what a pass means, so a small baseline is not read as more than it is (SC-004, A2).
         "graded_on": "headline_value",
+        # What an answer had to pass to be accepted. A pass still means the headline matched, so graded_on
+        # and the schema version are unchanged (.sdlc/explanation-check/technical-design.md, D5).
+        "answer_checks": ["headline_value", "answer_text"],
         "code": code_version(config.root),
     }
 

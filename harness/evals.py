@@ -56,7 +56,7 @@ def grade_one(config: Config, question: dict, expected: float, repeat: int) -> R
         recovered_tool_calls=result.recovered_tool_calls,
         input_tokens=result.usage.get("input_tokens"), output_tokens=result.usage.get("output_tokens"),
         seconds=round(result.seconds, 3), failure_reason=_failure_reason(result, passed),
-        trace=trace_path.name)
+        trace=trace_path.name, text_rejections=result.text_rejections)
 
 
 def _failure_reason(result: RunResult, passed: bool) -> str:

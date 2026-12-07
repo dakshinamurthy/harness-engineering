@@ -18,7 +18,7 @@ phases:
   security: { status: skipped, skipped_by: user, verbatim: "Yes, approve and skip" }
   plan: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, start T-001", answers: { P-1: "hand-built results accepted (design amendment A1)" } }, tokens: 185331, dod: "both plan items reported met (4 tasks; every R, Q and D mapped)", drift_notes: ["spec R-006 reads a non-text answer as text; design D2 rejects it; design followed"] }
   eval-plan: { status: skipped, skipped_by: user, verbatim: "Yes, start T-001" }
-  build: { status: in_progress, current_task: T-004, tasks: { T-001: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "355 passed (orchestrator and arbiter reruns)", tokens: 143398, committed: true, commit_basis: "SA-1", open_for_user: ["R-003(b) rounding match looser than its examples: proposed 5% cap", "four choices where the rules are silent"] } } }
+  build: { status: in_progress, current_task: null, tasks: { T-001: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "355 passed (orchestrator and arbiter reruns)", tokens: 143398, committed: true, commit_basis: "SA-1", open_for_user: ["R-003(b) rounding match looser than its examples: proposed 5% cap", "four choices where the rules are silent"] } } }
   verify: { status: pending }
   review: { status: pending }
 autonomy_log:
@@ -68,5 +68,13 @@ autonomy_log:
     verdict: edge
     goal: G-3
     reasons: ["A3 inside (G-1, I-7): user approved ('Yes, start T-003'), recorded in technical-design.md; one-line form check plus parametrized test, 7 failed then passed per orchestrator", "T-003 inside (G-3): rule 6 line and the submit_answer spec equal prompt.md exactly (arbiter compared by script: rule 6 is a whole line of SYSTEM_PROMPT; tool description, answer, headline_value, evidence_query_ids, caveats all equal); no other tool text changed", "hard stops clear; no push, merge, paid call, key read", "budgets: attempts 1/2; sandbox tokens 87091/200000 (44%, under half)", "I-1 kept: 0 removed test lines (git diff tests | grep -c '^-[^-]' = 0); I-2 kept; I-3 kept (loop.py 221, tools.py 131); I-4 kept; I-5, I-6 kept; I-7 improved by A3", "433 passed on arbiter rerun (421 at HEAD)", "edge: two-commit plan deviates from what the user was told (one T-003 commit); SA-1 names finished tasks and review fixes, A3 commit is an approved amendment read as covered; commit 1 must hold only the A3 test hunk of tests/test_loop.py, so the working-tree file needs hunk splitting and the suite must be green at commit 1", "edge: tests import private _function_spec; four added import lines"]
+    model: sonnet
+    answered: null
+  - at: 2026-12-07
+    proposal: "Approve T-004 'Scorecards, eval, compare and the README'; commit it on feature/explanation-check under SA-1"
+    source: build per-task gate
+    verdict: edge
+    goal: G-3
+    reasons: ["hard stops clear: no push, merge, paid call or key read; no prompt or tool text change; no approved decision changed (D5, D6, D8, P-4, P-5 followed); commit limited to the six work files plus .sdlc records, never evals/results/ or the gemini draft", "budgets: attempts 1/2; sandbox tokens 135724/200000 (68%, over half)", "I-1 kept: one removed test line, the end of ROW_FIELDS, gains text_rejections per approved P-4; no other assertion touched", "I-2, I-5, I-6 kept; I-3 kept (compare.py 158, scorecard.py 149, evals.py 102); I-4 kept: graded_on and schema_version unchanged, checks.py and compare_read/compare_text have no diff", "450 passed on arbiter rerun (433 at HEAD)", "README matches R-002, R-003 incl. A2 5% condition and C3; claims no more than the check does", "edge: budget over half; notice compares shown text so a hand-edited string vs missing key gives no notice; README two paragraphs rather than one (D8/T-004 say 'one paragraph'); .sdlc tasks.md/progress.yaml status still to be updated by the orchestrator before the commit"]
     model: sonnet
     answered: null
