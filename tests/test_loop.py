@@ -315,6 +315,17 @@ def test_an_earlier_problem_is_reported_alone(con, limits, tmp_path, turn, reaso
     assert result.status == "answered" and result.rejected_answers == 1 and result.text_rejections == 0
 
 
+# Amendment A3: ids that are not a list of text are a rejected answer, never an exception.
+@pytest.mark.parametrize("ids", [None, "q1", 7, {"q1": 1}, [["q1"]], [None], [1]],
+                         ids=["null", "text", "number", "object", "nested list", "null item", "number item"])
+def test_cited_ids_that_are_not_a_list_of_text_are_a_rejected_answer(con, limits, tmp_path, ids):
+    bad = call("submit_answer", answer="Fine.", headline_value=MARCH_NET, evidence_query_ids=ids, caveats=[])
+    result, session = run_with_results(con, limits, tmp_path, [bad, submit_text("Fine.")], MARCH_RESULT)
+    assert first_rejection(session) == (
+        "Answer rejected: Cite query ids from successful run_sql calls; unknown or missing: none cited.")
+    assert result.status == "answered" and result.rejected_answers == 1 and result.text_rejections == 0
+
+
 def test_text_that_is_not_text_is_reported_before_the_cited_ids(con, limits, tmp_path):
     turns = [submit_text(None, ids=("q9",)), submit_text("Fine.")]
     _, session = run_with_results(con, limits, tmp_path, turns, MARCH_RESULT)

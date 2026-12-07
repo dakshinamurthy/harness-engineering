@@ -150,6 +150,9 @@ class AgentRun:
 
     def _citation_problem(self, answer: dict) -> str:
         cited = answer["evidence_query_ids"]
+        # The schema says a list of text, but only Claude's strict mode enforces it (amendment A3).
+        if not isinstance(cited, list) or not all(isinstance(query_id, str) for query_id in cited):
+            cited = []
         unknown = [query_id for query_id in cited if query_id not in self.toolbox.queries]
         if not cited or unknown:
             return f"Cite query ids from successful run_sql calls; unknown or missing: {unknown or 'none cited'}."

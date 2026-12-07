@@ -122,3 +122,7 @@ backend (Python, pytest).
 ## Amendment approved at the T-001 checkpoint (2026-12-07, user: "Yes, add and start")
 
 - **A2, amends R-003(b) and "Matching a figure"**: the rounding rule applies only when the cell is also within 5% of the figure, measured the same way as the 0.5% rule (the difference over the larger of the two sizes). Why: as first approved, rounding at the figure's top digit accepted `100%` for a cited 86.66, `about 400k` for 352,000 and `1,000` for 1,499. The 15 accept cases must still pass; if one breaks, the build stops and reports.
+
+## Amendment approved at the T-002 checkpoint (2026-12-07, user: "Yes, start T-003")
+
+- **A3, extends T-003 and D2**: `evidence_query_ids` that is not a list of text is a rejected answer with today's "Cite query ids" sentence, not an exception. T-003 may touch `harness/loop.py` and `tests/test_loop.py` for this one form check. Why: the loop raised on such input before this feature, and I-7 says the check never raises.
