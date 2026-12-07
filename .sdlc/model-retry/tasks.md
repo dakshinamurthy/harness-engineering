@@ -12,7 +12,7 @@
 | ID | Task | Needs | Size | Status |
 |---|---|---|---|---|
 | T-001 | Failures say what they are; retry settings load | - | M | done |
-| T-002 | A temporary refusal waits and is retried; the trace and the run result show it | T-001 | M | todo |
+| T-002 | A temporary refusal waits and is retried; the trace and the run result show it | T-001 | M | done |
 | T-003 | Scorecards record the retries; README | T-002 | S | todo |
 
 ## Plan decisions
