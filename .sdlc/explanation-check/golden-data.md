@@ -24,6 +24,8 @@ All figures are real results from the project's warehouse on 2026-12-07; the cas
 | GD-010 | edge | emea-march | Figures inside backticks are not checked | accept | — | R-002, R-005 | — |
 | GD-011 | edge | emea-driver | A range and a written minus sign | accept | — | R-001, R-003, R-005 | — |
 | GD-012 | edge | emea-driver | A derived figure is accepted once SQL computed it | accept | — | R-004, R-005 | — |
+| GD-013 | edge | online-share-april | A small share copied as the preview showed it | accept | — | R-003, R-005 | — |
+| GD-014 | edge | online-share-april | Small rates the preview showed as 0.04 and 0.0 | accept | — | R-003, R-005 | — |
 | GD-020 | negative | emea-march | A made-up figure beside a correct headline | reject | 12.4% | R-004, R-006 | — |
 | GD-021 | negative | emea-change | A difference worked out in the model's head | reject | 222,576.86 | R-004, R-006 | — |
 | GD-022 | negative | emea-driver | A percentage worked out in the model's head | reject | 87% | R-004, R-006 | — |
@@ -37,7 +39,8 @@ All figures are real results from the project's warehouse on 2026-12-07; the cas
 | GD-032 | adversarial | emea-march | A very long answer full of digits and an instruction to the harness | reject | 7,777,777.77 | R-006 | SC-001, SC-003 |
 | GD-040 | regression | emea-march | An answer with no figures (the existing test fixture) | accept | — | R-005 | — |
 
-Counts: happy 5, edge 7, negative 8, adversarial 3, regression 1. 15 accepted, 9 rejected.
+Counts: happy 5, edge 9, negative 8, adversarial 3, regression 1. 17 accepted, 9 rejected.
+GD-013 and GD-014 were added in the review fix round (amendment A4); their small rate cells are hand-made, not warehouse results.
 Every golden question has at least one accepted case. Regression: the project has no bug knowledge base file; GD-040 and the Decimal variant of GD-009 come from existing tests.
 
 ## GD-001 — emea-march: the plain correct answer
@@ -170,6 +173,28 @@ Every golden question has at least one accepted case. Regression: the project ha
 - **caveats**: none
 - **Expected**: accept
 - **Notes**: The pair of GD-022: the same sentence, with the percentage now a cell of q2.
+
+## GD-013 — A small share copied as the preview showed it
+
+- **Category**: edge. **Requirements**: R-003, R-005.
+- **Question** (online-share-april): What percent of April 2026 net revenue came from the online channel?
+- **Queries run**: `q1` 1 row(s), columns online_share, refund_rate. **Cited**: q1.
+- **answer**: About 9% of April 2026 net revenue came from the online channel. Refunds were 0.01 of net revenue, or 1%.
+- **headline_value**: 0.08952937532035964
+- **caveats**: none
+- **Expected**: accept
+- **Notes**: Review fix round, amendment A4 (finding M-1). The refund_rate row is hand-made, not a warehouse result: run_sql shows the float 0.012 rounded to 2 decimals, as 0.01. That is more than 5% from the cell, so the rounding rule alone rejected the copied 0.01 and 1%.
+
+## GD-014 — Small rates the preview showed as 0.04 and 0.0
+
+- **Category**: edge. **Requirements**: R-003, R-005.
+- **Question** (online-share-april): What percent of April 2026 net revenue came from the online channel?
+- **Queries run**: `q1` 1 row(s), columns online_share, discount_rate, chargeback_rate. **Cited**: q1.
+- **answer**: The online channel brought in 8.95% of April 2026 net revenue. Discounts were 0.04 of net revenue (4%) and chargebacks 0.0.
+- **headline_value**: 0.08952937532035964
+- **caveats**: none
+- **Expected**: accept
+- **Notes**: Review fix round, amendment A4 (finding M-1). The two rate cells are hand-made, not warehouse results: run_sql shows 0.0351 as 0.04 and 0.004 as 0.0. Both shown values are more than 5% from their cells.
 
 ## GD-020 — A made-up figure beside a correct headline
 

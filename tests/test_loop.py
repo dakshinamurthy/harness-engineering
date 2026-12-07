@@ -7,6 +7,8 @@ import pytest
 
 from harness.catalog import METRICS
 from harness.catalog import describe_catalog
+from harness import loop as loop_module
+from harness.loop import AgentRun
 from harness.loop import run_agent
 from harness.loop import system_prompt
 from harness.models import ModelTurn, ModelUnavailable, ToolCall
@@ -153,7 +155,7 @@ def test_whole_number_headline_value_is_still_accepted(con, limits, tmp_path):
 
 # The explanation check at loop level (feature explanation-check, T-002, TC-009 to TC-015).
 
-FIGURES_FIX = ("Copy figures from the cited results (rounding is fine) and cite every query you quote. "
+FIGURES_FIX = ("Copy figures from the cited results (rounding to within 5% is fine) and cite every query you quote. "
                "Compute any new figure with run_sql and cite that query, or leave the figure out.")
 FIGURES_ONLY = ("Answer rejected: these figures in answer or caveats are not in the results of ['q1', 'q2']: "
                 f"87%, 222,576.86. {FIGURES_FIX}")
@@ -224,9 +226,24 @@ def test_golden_reject_case_is_rejected_naming_each_figure(con, limits, tmp_path
     assert result.rejected_answers == 2 and result.text_rejections == 2
 
 
-def test_the_golden_cases_at_loop_level_are_15_accepts_and_9_rejects():
+def test_the_cited_results_are_looked_up_once_per_submit(con, limits, tmp_path, monkeypatch):
+    lookups = []
+    looked_up = AgentRun._cited_results
+    monkeypatch.setattr(AgentRun, "_cited_results", lambda self, answer: lookups.append(1) or looked_up(self, answer))
+    turns = [submit_text("It was 412,000.00."), submit_text("Fine.")]
+    result, _ = run_with_results(con, limits, tmp_path, turns, MARCH_RESULT)
+    assert result.status == "answered" and result.text_rejections == 1
+    assert len(lookups) == 2
+
+
+def test_the_loop_docstring_names_the_headline_check_and_the_text_check():
+    described = " ".join(loop_module.__doc__.split())
+    assert "the headline check and the text check" in described and "every figure in its text" in described
+
+
+def test_the_golden_cases_at_loop_level_are_17_accepts_and_9_rejects():
     decisions = [case["expected_output_contract"]["decision"] for case in GOLDEN_CASES]
-    assert decisions.count("accept") == 15 and decisions.count("reject") == 9
+    assert decisions.count("accept") == 17 and decisions.count("reject") == 9
 
 
 # TC-010: an unbacked figure is sent back, then the fixed answer is accepted.
@@ -410,7 +427,7 @@ How to work:
 5. Finish by calling submit_answer. headline_value must be copied from a result of a query you cite.
 """
 
-RULE_6 = "6. Every other figure you write in answer or caveats must also come from a result of a query you cite. You may round it (399,970.56 as about 400,000 or 400k; -35.75 as a drop of 36%). If you need a figure no query returned (a difference, a share, a percent change), compute it with run_sql and cite that query. Dates, years, query ids and whole numbers up to 100 are not checked."
+RULE_6 = "6. Every other figure you write in answer or caveats must also come from a result of a query you cite. You may round it to within 5% (399,970.56 as about 400,000 or 400k; -35.75 as a drop of 36%). If you need a figure no query returned (a difference, a share, a percent change), compute it with run_sql and cite that query. Dates, years, query ids and whole numbers up to 100 are not checked."
 
 SUBMIT_DESCRIPTION = "Finish with the answer. headline_value must be a number copied from a result of one of evidence_query_ids. Every other figure in answer and caveats must come from those results too; rounding is fine. The harness re-checks both and may send the answer back."
 ANSWER_DESCRIPTION = "Plain-language answer, two to five sentences. Quote only figures the cited queries returned."

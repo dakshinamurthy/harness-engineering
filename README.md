@@ -60,12 +60,16 @@ number matches the expected one. Each row has `text_rejections`: how many of the
 named a figure that no cited result held. A scorecard written before the text check has neither field.
 
 The answer gate checks the headline value and the text of an answer against the results of the queries it cites.
-In `answer` and in each caveat it reads every number written with digits, together with its currency sign,
-`%` or magnitude (`400k`, `1.2 million`). Each one must match a numeric cell of a cited result: within 0.5%,
-or equal after rounding the cell to the digits written. Rounding backs a figure only when the cell is within 5%
-of it. Sign is ignored, and a percentage is also tried divided by 100. Not checked: plain whole numbers
-from 0 to 100, years from 1900 to 2100, dates written with digits, ids and anything else touching a letter,
-`_` or `#`, text inside backticks, and numbers written as words. An answer with an unbacked figure is sent
+In `answer` and in each caveat it reads every number written with digits, together with its currency
+(`$`, `€`, `£`, `US$`, `EUR`), `%` or magnitude (`400k`, `412mn`, `1.2B`, `1.2 million`). Each one must match
+a numeric cell of a cited result: within 0.5%, or equal after rounding the cell to the digits written.
+Rounding backs a figure only when the cell is within 5% of it. A figure also passes when it equals a cell as
+`run_sql` showed it, rounded to 2 decimals: `0.01` or `1%` for a cell of 0.012. Sign is ignored, and a
+percentage is also tried divided by 100. Not checked: plain whole numbers from 0 to 100, years from 1900 to
+2100 written without a comma (`2,050` is checked), dates written with digits, ids and anything else touching
+a letter, `_` or `#`, text inside backticks, and numbers written as words. Not supported: a magnitude letter
+after a space (`1.2 M`), European (`1.234,5`) and Indian (`1,23,456`) formats, and a plain space as a
+thousands separator (a no-break or thin space is one). An answer with an unbacked figure is sent
 back with the figures named, and that counts toward the submit budget. Passing means a cited query returned
 the figure, not that the explanation is right: a wrong query, a chance match on a round number and
 `SELECT 12.4` all pass, and a right amount beside the wrong country is not caught.

@@ -73,10 +73,10 @@ def test_golden_009_is_accepted_when_duckdb_returns_a_decimal():
 
 # TC-002: the golden file itself.
 
-def test_golden_file_has_24_cases_and_an_accept_case_for_every_question():
+def test_golden_file_has_26_cases_and_an_accept_case_for_every_question():
     decisions = Counter(case["expected_output_contract"]["decision"] for case in GOLDEN_CASES)
-    assert len(CASE_BY_ID) == len(GOLDEN_CASES) == 24
-    assert decisions == {"accept": 15, "reject": 9}
+    assert len(CASE_BY_ID) == len(GOLDEN_CASES) == 26
+    assert decisions == {"accept": 17, "reject": 9}
     for case in GOLDEN_CASES:
         assert bool(expected_unbacked(case)) == (case["expected_output_contract"]["decision"] == "reject")
     questions = tomllib.loads((ROOT / "evals" / "golden.toml").read_text(encoding="utf-8"))["question"]
@@ -117,6 +117,22 @@ def test_golden_rows_still_match_the_test_warehouse(con, limits, case_id, query_
     ("623,000", "623000", False, "1E+3"),
     ("412,000.00", "412000", False, "0.01"),
     ("35.8%", "35.8", True, "0.1"),
+    # Review fix round, amendment A6.
+    ("$1.2B", "1200000000", False, "1E+8"),
+    ("1.2b", "1200000000", False, "1E+8"),
+    ("$412mn", "412000000", False, "1E+6"),
+    ("412mn", "412000000", False, "1E+6"),
+    ("US$5,000", "5000", False, "1E+3"),
+    ("US$5", "5", False, "1"),
+    ("EUR5,000", "5000", False, "1E+3"),
+    ("EUR 5,000", "5000", False, "1E+3"),
+    (".5 million", "500000", False, "1E+5"),
+    ("$.5 million", "500000", False, "1E+5"),
+    (".5", "0.5", False, "0.1"),
+    ("1\u00a0234\u00a0567", "1234567", False, "1"),
+    ("1\u202f234\u202f567", "1234567", False, "1"),
+    ("399\u2009970", "399970", False, "1E+1"),
+    ("2,050", "2050", False, "1E+1"),
 ])
 def test_each_written_form_is_read(text, value, percent, place):
     (figure,) = figures_in(f"It came to about {text} in March.")
@@ -166,6 +182,29 @@ def test_what_is_not_checked_is_left_out(text):
 ])
 def test_what_is_still_checked_is_kept(text, written):
     assert as_written(text) == [written]
+
+
+# Amendment A5: a year has no thousands separator.
+
+@pytest.mark.parametrize("text, written", [
+    ("2,050 orders", ["2,050"]), ("revenue 2,000-3,000", ["2,000", "3,000"]), ("some 2,026", ["2,026"]),
+    ("1,900 units", ["1,900"]), ("2\u00a0050 orders", ["2\u00a0050"]),
+    ("in 2026", []), ("in 2050", []), ("by 2100", []),
+])
+def test_a_year_is_skipped_only_without_a_thousands_separator(text, written):
+    assert as_written(text) == written
+
+
+# Amendment A6: what stays unsupported is read as before, never as the larger figure.
+
+@pytest.mark.parametrize("text, written", [
+    ("1.2 M in all", ["1.2"]), ("1.234,5 in all", ["1.234"]), ("1,23,456 in all", ["23,456"]),
+    ("399 970 in all", ["399", "970"]), ("5,000EUR", []), ("PLUS$5,000", []), ("version v1.2.5", []),
+    ("1.2Bn", ["1.2Bn"]), ("5GB", []), ("a 1.2bx", []),
+    ("an entrepreneur 568 times", ["568"]), ("Monsieur 5,000", ["5,000"]), ("focus$5,000", []),
+])
+def test_unsupported_forms_are_read_as_before(text, written):
+    assert as_written(text) == written
 
 
 def test_only_the_amounts_of_golden_007_are_checked():
@@ -220,6 +259,59 @@ def test_honest_rounding_within_5_percent_is_still_backed(written, cell):
     assert unbacked(f"It was {written} in all.", cell) == []
 
 
+# Amendment A4 (finding M-1): a figure equal to a cell as run_sql showed it (2 decimals) is backed.
+
+@pytest.mark.parametrize("written, cell", [
+    ("0.01", 0.012), ("1%", 0.012), ("0.01", 0.0149), ("1%", 0.0149), ("0.04", 0.0351), ("4%", 0.0351),
+    ("0.0", 0.004), ("0%", 0.004), ("0.00", 0.004), ("0.010", 0.012), ("-0.01", 0.012), ("0.01", -0.012),
+    ("$0.01", 0.012), ("1.0%", 0.012),
+])
+def test_a_figure_equal_to_the_cell_as_the_preview_showed_it_is_backed(written, cell):
+    assert unbacked(f"It was {written} in all.", cell) == []
+
+
+def test_the_shown_value_is_the_one_run_sql_previews():
+    from harness.tools import _preview
+    assert _preview(result_of([(0.012, 0.0351, 0.004)]), 1) == [[0.01, 0.04, 0.0]]
+
+
+@pytest.mark.parametrize("written, cell", [
+    ("0.02", 0.012), ("2%", 0.012), ("0.1", 0.012), ("0.011", 0.0149), ("0.05", 0.0351), ("0.01", Decimal("0.012")),
+    ("0.0100000000000000000000001", 0.012), ("10%", 0.012), ("0.01", 1.2),
+])
+def test_a_figure_that_is_not_the_shown_value_is_still_unbacked(written, cell):
+    assert unbacked(f"It was {written} in all.", cell) == [written]
+
+
+def test_golden_013_and_014_pass_only_through_the_shown_value():
+    for case_id, written in (("GD-013", ["0.01", "1%"]), ("GD-014", ["0.04", "4%", "0.0"])):
+        case = CASE_BY_ID[case_id]
+        answer = case["inputs"]["submit_answer"]["answer"]
+        for figure in written:
+            assert figure in as_written(answer)
+        assert unbacked_figures(answer_texts(case), cited_results(case)) == []
+
+
+# Amendment A6 at the matching level: the newly read forms are checked, not waved through.
+
+@pytest.mark.parametrize("written", ["$1.2B", "1.2b", "$1,200mn", "US$1.2 billion", "EUR 1,200,000,000",
+                                     "1\u00a0200\u00a0000\u00a0000", "1\u202f200\u202f000\u202f000"])
+def test_newly_read_forms_are_backed_by_their_cell(written):
+    assert unbacked(f"It was {written} in all.", 1_200_000_000) == []
+
+
+@pytest.mark.parametrize("written", ["$1.2B", "$412mn", "US$5,000", "EUR5,000", "EUR 5,000", ".5 million",
+                                     "1\u00a0234\u00a0567", "2,050"])
+def test_newly_read_forms_are_named_when_no_cell_backs_them(written):
+    assert unbacked(f"It was {written} in all.", 399970.56) == [written]
+
+
+def test_a_leading_point_reads_half_a_million_not_five():
+    assert unbacked("about .5 million", 500_000) == []
+    assert unbacked("about .5 million", 5_000_000) == [".5 million"]
+    assert unbacked("a share of .5", 0.5) == []
+
+
 # TC-007: no other source counts, R-004.
 
 def test_a_figure_passes_only_once_a_cited_result_returns_it():
@@ -254,6 +346,19 @@ def test_five_thousand_digits_return_quickly():
     found = unbacked(digits, 399970.56)
     assert time.monotonic() - started < 1
     assert found == [digits]
+
+
+def test_twenty_thousand_distinct_figures_return_quickly():
+    figures = [f"{number}.5" for number in range(1000, 21000)]
+    started = time.monotonic()
+    found = unbacked(" ".join(figures), 399970.56, 0.012, 568)
+    assert time.monotonic() - started < 2
+    assert found == figures
+
+
+def test_a_repeated_figure_is_named_once_among_many():
+    figures = [f"{number}.5" for number in range(1000, 3000)]
+    assert unbacked(" ".join(figures + figures[::-1]), 399970.56) == figures
 
 
 def test_golden_032_is_quick_and_names_its_figure_once():

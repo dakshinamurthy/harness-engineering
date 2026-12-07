@@ -1,8 +1,9 @@
 """The agent loop: the model proposes, the harness decides.
 
 Each turn the model may call tools. The harness runs them, counts errors,
-and gates the final answer: an answer only counts once its headline number is
-found in a query the harness itself ran. Budgets end runs that go nowhere.
+and gates the final answer: an answer only counts once its headline number and
+every figure in its text are found in a query the harness itself ran (the headline
+check and the text check). Budgets end runs that go nowhere.
 """
 
 import time
@@ -24,7 +25,7 @@ How to work:
 3. Do aggregation and arithmetic (sums, differences, percent changes) in SQL, not in your head.
 4. Read the warnings on every run_sql result and fix the query if one applies.
 5. Finish by calling submit_answer. headline_value must be copied from a result of a query you cite.
-6. Every other figure you write in answer or caveats must also come from a result of a query you cite. You may round it (399,970.56 as about 400,000 or 400k; -35.75 as a drop of 36%). If you need a figure no query returned (a difference, a share, a percent change), compute it with run_sql and cite that query. Dates, years, query ids and whole numbers up to 100 are not checked.
+6. Every other figure you write in answer or caveats must also come from a result of a query you cite. You may round it to within 5% (399,970.56 as about 400,000 or 400k; -35.75 as a drop of 36%). If you need a figure no query returned (a difference, a share, a percent change), compute it with run_sql and cite that query. Dates, years, query ids and whole numbers up to 100 are not checked.
 
 {catalog}"""
 
@@ -139,8 +140,11 @@ class AgentRun:
         # One problem of form is reported alone; the evidence checks run only on a well-formed answer.
         problem = (argument_problem(SUBMIT_ANSWER, call.input) or _headline_problem(call.input)
                    or _text_problem(call.input) or self._citation_problem(call.input))
-        figures = [] if problem else self._unbacked_figures(call.input)
-        problem = problem or self._evidence_problem(call.input, figures)
+        figures = []
+        if not problem:
+            results = self._cited_results(call.input)
+            figures = self._unbacked_figures(call.input, results)
+            problem = self._evidence_problem(call.input, results, figures)
         if not problem:
             self.result.status, self.result.answer = "answered", call.input
             self.trace.event("answer_accepted", f"headline {call.input['headline_value']}", answer=call.input)
@@ -166,15 +170,15 @@ class AgentRun:
     def _cited_results(self, answer: dict) -> list:
         return [self.toolbox.queries[query_id] for query_id in answer["evidence_query_ids"]]
 
-    def _unbacked_figures(self, answer: dict) -> list:
+    def _unbacked_figures(self, answer: dict, results: list) -> list:
         texts = [answer["answer"], *answer["caveats"]]
-        return answer_figures.unbacked_figures(texts, self._cited_results(answer))
+        return answer_figures.unbacked_figures(texts, results)
 
-    def _evidence_problem(self, answer: dict, figures: list) -> str:
+    def _evidence_problem(self, answer: dict, results: list, figures: list) -> str:
         """Headline and figures in one reason, so a wrong headline with unbacked figures costs one attempt (D2)."""
         cited = answer["evidence_query_ids"]
         problems = []
-        if not checks.find_evidence(float(answer["headline_value"]), self._cited_results(answer)):
+        if not checks.find_evidence(float(answer["headline_value"]), results):
             problems.append(f"headline_value {answer['headline_value']} does not appear in the results of {cited}. "
                             "Compute it in SQL and cite that query.")
         if figures:
@@ -212,7 +216,7 @@ def _figures_problem(figures: list, cited: list) -> str:
     if len(figures) > FIGURES_NAMED:
         named.append(f"and {len(figures) - FIGURES_NAMED} more")
     return (f"these figures in answer or caveats are not in the results of {cited}: {', '.join(named)}. "
-            "Copy figures from the cited results (rounding is fine) and cite every query you quote. "
+            "Copy figures from the cited results (rounding to within 5% is fine) and cite every query you quote. "
             "Compute any new figure with run_sql and cite that query, or leave the figure out.")
 
 

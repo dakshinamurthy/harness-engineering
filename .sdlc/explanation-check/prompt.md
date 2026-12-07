@@ -30,7 +30,7 @@ How to work:
 3. Do aggregation and arithmetic (sums, differences, percent changes) in SQL, not in your head.
 4. Read the warnings on every run_sql result and fix the query if one applies.
 5. Finish by calling submit_answer. headline_value must be copied from a result of a query you cite.
-6. Every other figure you write in answer or caveats must also come from a result of a query you cite. You may round it (399,970.56 as about 400,000 or 400k; -35.75 as a drop of 36%). If you need a figure no query returned (a difference, a share, a percent change), compute it with run_sql and cite that query. Dates, years, query ids and whole numbers up to 100 are not checked.
+6. Every other figure you write in answer or caveats must also come from a result of a query you cite. You may round it to within 5% (399,970.56 as about 400,000 or 400k; -35.75 as a drop of 36%). If you need a figure no query returned (a difference, a share, a percent change), compute it with run_sql and cite that query. Dates, years, query ids and whole numbers up to 100 are not checked.
 
 {catalog}
 ```
@@ -80,13 +80,13 @@ Sent as the result of the rejected `submit_answer` call, after the existing pref
 Figures only:
 
 ```text
-Answer rejected: these figures in answer or caveats are not in the results of ['q1', 'q2']: 87%, 222,576.86. Copy figures from the cited results (rounding is fine) and cite every query you quote. Compute any new figure with run_sql and cite that query, or leave the figure out.
+Answer rejected: these figures in answer or caveats are not in the results of ['q1', 'q2']: 87%, 222,576.86. Copy figures from the cited results (rounding to within 5% is fine) and cite every query you quote. Compute any new figure with run_sql and cite that query, or leave the figure out.
 ```
 
 Headline and figures in one message (the headline sentence is today's text, `loop.py:147-148`):
 
 ```text
-Answer rejected: headline_value 412000.0 does not appear in the results of ['q1']. Compute it in SQL and cite that query. Also, these figures in answer or caveats are not in the results of ['q1']: 412,000.00, 12.4%. Copy figures from the cited results (rounding is fine) and cite every query you quote. Compute any new figure with run_sql and cite that query, or leave the figure out.
+Answer rejected: headline_value 412000.0 does not appear in the results of ['q1']. Compute it in SQL and cite that query. Also, these figures in answer or caveats are not in the results of ['q1']: 412,000.00, 12.4%. Copy figures from the cited results (rounding to within 5% is fine) and cite every query you quote. Compute any new figure with run_sql and cite that query, or leave the figure out.
 ```
 
 At most 5 figures are listed, each as written and cut to 24 characters; when more failed, the list ends with `and N more`.

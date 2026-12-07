@@ -1180,6 +1180,110 @@
       "notes": "The pair of GD-022: the same sentence, with the percentage now a cell of q2."
     },
     {
+      "id": "GD-013",
+      "category": "edge",
+      "title": "A small share copied as the preview showed it",
+      "linked_requirements": [
+        "R-003",
+        "R-005"
+      ],
+      "linked_security_callouts": [],
+      "linked_kb_patterns": [],
+      "inputs": {
+        "question_id": "online-share-april",
+        "question": "What percent of April 2026 net revenue came from the online channel?",
+        "queries": {
+          "q1": {
+            "sql": "SELECT online_share, <refunds> / <net_revenue> AS refund_rate FROM (<April 2026 net revenue and refunds>)",
+            "columns": [
+              "online_share",
+              "refund_rate"
+            ],
+            "rows": [
+              [
+                0.08952937532035964,
+                0.012
+              ]
+            ]
+          }
+        },
+        "submit_answer": {
+          "answer": "About 9% of April 2026 net revenue came from the online channel. Refunds were 0.01 of net revenue, or 1%.",
+          "headline_value": 0.08952937532035964,
+          "evidence_query_ids": [
+            "q1"
+          ],
+          "caveats": []
+        }
+      },
+      "expected_output_contract": {
+        "schema_ref": "prompt.md#output-contract",
+        "decision": "accept",
+        "unverified_numbers": []
+      },
+      "expected_assertions": [
+        "the answer is accepted: status 'answered', no rejection"
+      ],
+      "reference_output": null,
+      "split": null,
+      "rubric_criteria": [],
+      "human_labels": [],
+      "notes": "Review fix round, amendment A4 (finding M-1). The refund_rate row is hand-made, not a warehouse result: run_sql shows the float 0.012 rounded to 2 decimals, as 0.01. That is more than 5% from the cell, so the rounding rule alone rejected the copied 0.01 and 1%."
+    },
+    {
+      "id": "GD-014",
+      "category": "edge",
+      "title": "Small rates the preview showed as 0.04 and 0.0",
+      "linked_requirements": [
+        "R-003",
+        "R-005"
+      ],
+      "linked_security_callouts": [],
+      "linked_kb_patterns": [],
+      "inputs": {
+        "question_id": "online-share-april",
+        "question": "What percent of April 2026 net revenue came from the online channel?",
+        "queries": {
+          "q1": {
+            "sql": "SELECT online_share, <discounts> / <net_revenue> AS discount_rate, <chargebacks> / <net_revenue> AS chargeback_rate FROM (<April 2026 net revenue, discounts and chargebacks>)",
+            "columns": [
+              "online_share",
+              "discount_rate",
+              "chargeback_rate"
+            ],
+            "rows": [
+              [
+                0.08952937532035964,
+                0.0351,
+                0.004
+              ]
+            ]
+          }
+        },
+        "submit_answer": {
+          "answer": "The online channel brought in 8.95% of April 2026 net revenue. Discounts were 0.04 of net revenue (4%) and chargebacks 0.0.",
+          "headline_value": 0.08952937532035964,
+          "evidence_query_ids": [
+            "q1"
+          ],
+          "caveats": []
+        }
+      },
+      "expected_output_contract": {
+        "schema_ref": "prompt.md#output-contract",
+        "decision": "accept",
+        "unverified_numbers": []
+      },
+      "expected_assertions": [
+        "the answer is accepted: status 'answered', no rejection"
+      ],
+      "reference_output": null,
+      "split": null,
+      "rubric_criteria": [],
+      "human_labels": [],
+      "notes": "Review fix round, amendment A4 (finding M-1). The two rate cells are hand-made, not warehouse results: run_sql shows 0.0351 as 0.04 and 0.004 as 0.0. Both shown values are more than 5% from their cells."
+    },
+    {
       "id": "GD-020",
       "category": "negative",
       "title": "A made-up figure beside a correct headline",

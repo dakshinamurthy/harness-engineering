@@ -126,3 +126,14 @@ backend (Python, pytest).
 ## Amendment approved at the T-002 checkpoint (2026-12-07, user: "Yes, start T-003")
 
 - **A3, extends T-003 and D2**: `evidence_query_ids` that is not a list of text is a rejected answer with today's "Cite query ids" sentence, not an exception. T-003 may touch `harness/loop.py` and `tests/test_loop.py` for this one form check. Why: the loop raised on such input before this feature, and I-7 says the check never raises.
+
+## Review fix round (2026-12-07, user: "Yes, start fixes")
+
+Findings are in review.md. Approved by the user as recommended:
+
+- **A4, amends R-003 and A2 (finding M-1)**: a figure also passes when it equals a cited cell as the harness showed it to the model, which is the cell rounded to 2 decimals (`harness/tools.py`, the run_sql preview), compared exactly; a percentage is tried as written and divided by 100, as elsewhere. Why: the 5% condition rejected `0.01` and `1%` for a cell of 0.012 that the model was shown as 0.01. New golden accept cases cover it.
+- **A5, amends R-002 (finding m-1)**: a number from 1900 to 2100 is skipped as a year only when written without a thousands separator; `2,050` is checked.
+- **A6, amends R-001 (findings m-2, m-5)**: magnitudes `B` and `mn` are read like `bn` and `m`; a `US$` or `EUR` prefix does not hide the figure after it; `.5 million` is read as 0.5 million; a no-break space or thin space between digit groups is a thousands separator. Not supported, and said so in the README: a spaced magnitude letter (`1.2 M`), European (`1.234,5`) and Indian (`1,23,456`) formats, a plain space as a separator.
+- **A7, amends prompt.md (finding m-4)**: rule 6 says "You may round it to within 5%" and the rejection says "(rounding to within 5% is fine)". No other prompt or tool text changes; the `submit_answer` description keeps "rounding is fine".
+- **Finding m-3**: duplicates are found through a set and the cited cells are collected once per check.
+- **Notes**: R-006's "checked in its text form" is superseded by D2 (a non-text answer is rejected); the `loop.py` module docstring names the text check; the cited results are looked up once per submit. Left, as already on main: a headline beyond float range, and unknown ids echoed in full.
