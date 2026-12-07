@@ -18,7 +18,7 @@ phases:
   eval-plan: { status: skipped, reason: "not AI-driven" }
   build: { status: completed, completed_at: 2026-12-07, tasks: "T-001 ab36566, T-002 afc3518, T-003 c8fc902, amendment A1" }
   verify: { status: completed, completed_at: 2026-12-07, by: "arbiter (edge), offline part", evidence: "suite green on the commit; scripted main() eval: one 429, waited 15 (recorded), PASS, model_retries 1, retry_wait_seconds 15", real_model_run: "the user's; not a merge condition" }
-  review: { status: pending }
+  review: { status: completed, completed_at: 2026-12-07, by: "opus (different model)", artifact: review.md, findings: "0 critical, 1 major, 4 minor, 4 notes", fix_round: { approval: { by: user, verbatim: "Yes, start fixes" }, fixed: [1, 2, 4, 5, "note 6", "note 7"], kept_with_user_decision: [3], left: ["note 8"], arbiter: edge } }
 autonomy_log:
   - at: "2026-12-07"
     proposal: "Settle design decisions D1-D12 in technical-design.md as the draft for the design gate"
@@ -102,7 +102,7 @@ autonomy_log:
     answered: null
   - at: 2026-12-07
     proposal: "Commit amendment A1 (Trace.notice, step_with_retries calls it, README sentence, two test files, technical-design.md A1) on feature/model-retry under SA-1, with the .sdlc/model-retry records"
-    source: amendment A1 (user: "Yes, add and verify")
+    source: 'amendment A1 (user: "Yes, add and verify")'
     verdict: edge
     goal: G-3
     reasons:
@@ -126,5 +126,22 @@ autonomy_log:
       - "verified_means item 1 (suite green on the commit) is proven on the working tree only; stays open until the orchestrator re-runs after committing"
       - "verified_means item 3 / DoD verify item 3: real-model run not a merge condition; feature changes neither what the model sees nor how answers are judged"
       - "edge: the scripted run shows only the pass-after-wait path; no-retry-on-permanent-error and failure-after-last-retry are proven by unit tests (TC-009, TC-014, TC-015) not by this run; the script lives in the scratchpad, not the repo"
+    model: sonnet
+    answered: null
+  - at: 2026-12-07
+    proposal: "Rule the review fix round done as approved; commit it on feature/model-retry under SA-1 (model_retry.py, config.py, README.md, test_model_retry_review.py, test_model_errors.py, review.md, design fix-round section, progress.yaml); rule whether the review gate DoD is met after the commit"
+    source: 'review fix round (user: "Yes, start fixes")'
+    verdict: edge
+    goal: G-1, G-2
+    reasons:
+      - "hard stops clear: feature branch only, no push/merge, no paid call, no key read, no prompt or tool text change, no new module, no change to an approved decision (design section only records the fixes); SA-1 covers a review fix round; evals/results/ and the gemini draft must stay out (add by path)"
+      - "budgets: no new task attempt; not over half"
+      - "evidence: arbiter re-ran pytest, 309 passed (302 at HEAD); fixes map one to one to findings 1, 2, 4, 5 and notes 6, 7 that the user approved; F3 kept with README statement; note 8 left"
+      - "F1 verified by reading: refusal is assigned on the only path that leaves the except block (the other paths raise or return), so it cannot be unbound; wait and notice now run after the handler; test asserts __context__ and __cause__ None and no key in the formatted traceback; retry count, schedule and failure paths unchanged, all earlier retry tests pass"
+      - "I-1 kept: tests/test_model_errors.py is not on main; WAITS_MESSAGE only gains 'each at most 3600' for the approved F2; no main test relied on TypeError for an unknown [limits] key (grep of tests finds none); git diff main..HEAD tests removes only the ROW_FIELDS line already judged under P-3"
+      - "I-2, I-5, I-6 kept (new tests offline, patched wait, FAKE_KEY only in tests); I-4, I-7 kept: only R-004's reason text changes, for a count of 1 ('after 1 retry'), counts 3 etc. unchanged (test_model_retry.py:96,159, test_eval_scorecard.py:298 still pass)"
+      - "I-3 kept: step_with_retries about 28 lines, nesting 3; load_config 20 lines; _limits 10 lines; config.py 197, model_retry.py 56 lines"
+      - "edge: tests/test_model_retry_review.py is in no goal's module list; config.py now rejects waits over 3600 and unknown [limits] keys (user-approved extension of R-005 validation, not a design decision change); the fixes were not re-read by the Opus reviewer"
+      - "review gate DoD: no critical or major left open (finding 1 fixed and tested); minors 2, 4, 5 fixed, 3 kept with user's decision; notes 6, 7 fixed, 8 left, 9 closed by 2; met once committed and the suite is re-run green on the commit"
     model: sonnet
     answered: null

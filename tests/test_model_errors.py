@@ -19,7 +19,7 @@ LOCAL = ModelProfile("local", "openai_compatible", "m", base_url="http://user:pw
 OPENAI_REQUEST = httpx2.Request("POST", "http://localhost:1/v1/chat/completions")
 ANTHROPIC_REQUEST = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
 COUNT_MESSAGE = "[limits] max_model_retries must be a whole number of 0 or more; 0 turns retrying off."
-WAITS_MESSAGE = ("[limits] model_retry_waits must be a list of one or more positive numbers of seconds, "
+WAITS_MESSAGE = ("[limits] model_retry_waits must be a list of one or more positive numbers of seconds, each at most 3600, "
                  "such as [15, 30, 60].")
 
 

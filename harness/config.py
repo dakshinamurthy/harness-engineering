@@ -8,6 +8,9 @@ from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
 
+MAX_RETRY_WAIT_SECONDS = 3600
+
+
 class ConfigError(ValueError):
     """A profile's key settings are wrong; main() prints this as one line instead of a traceback (D3)."""
 
@@ -69,14 +72,26 @@ def load_config(path: Path, model_name: str = "", model_id: str = "") -> Config:
     if model_id:
         profile = ModelProfile(**{**profile.__dict__, "model": model_id})
     profile = _with_api_key(profile)
-    limits = Limits(**raw.get("limits", {}))
-    _check_retry_settings(limits)
+    limits = _limits(raw.get("limits", {}))
     return Config(
         root=root,
         warehouse_path=root / raw.get("warehouse", {}).get("path", "data/warehouse.duckdb"),
         limits=limits,
         model=profile,
     )
+
+
+def _limits(settings: dict) -> Limits:
+    """The [limits] table as Limits, or a ConfigError naming what is wrong with it."""
+    known = list(Limits.__dataclass_fields__)
+    unknown = [name for name in settings if name not in known]
+    if unknown:
+        # A misspelt setting would otherwise be a TypeError traceback (review finding 4).
+        raise ConfigError(f"[limits] has unknown settings: {', '.join(unknown)}. "
+                          f"Known settings: {', '.join(known)}.")
+    limits = Limits(**settings)
+    _check_retry_settings(limits)
+    return limits
 
 
 def _check_retry_settings(limits: Limits) -> None:
@@ -86,16 +101,16 @@ def _check_retry_settings(limits: Limits) -> None:
     if isinstance(count, bool) or not isinstance(count, int) or count < 0:
         raise ConfigError("[limits] max_model_retries must be a whole number of 0 or more; 0 turns retrying off.")
     waits = limits.model_retry_waits
-    if not isinstance(waits, list) or not waits or not all(_is_positive_number(wait) for wait in waits):
+    if not isinstance(waits, list) or not waits or not all(_is_a_wait(wait) for wait in waits):
         raise ConfigError("[limits] model_retry_waits must be a list of one or more positive numbers of seconds, "
-                          "such as [15, 30, 60].")
+                          f"each at most {MAX_RETRY_WAIT_SECONDS}, such as [15, 30, 60].")
 
 
-def _is_positive_number(value) -> bool:
+def _is_a_wait(value) -> bool:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False
-    # TOML allows inf and nan, and a wait of either could never end.
-    return math.isfinite(value) and value > 0
+    # TOML allows inf, nan and numbers too large to sleep for; none of those waits could end (review finding 2).
+    return math.isfinite(value) and 0 < value <= MAX_RETRY_WAIT_SECONDS
 
 
 def _with_api_key(profile: ModelProfile) -> ModelProfile:

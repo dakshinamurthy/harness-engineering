@@ -66,7 +66,7 @@ All offline. The scripted session raises `ModelUnavailable(status=...)` for chos
 
 - D5 is a module-level name that tests replace, plus a test-wide fixture. It is the simplest way to meet R-002's "one function that tests replace" within the four-parameter limit.
 - D6 puts a list inside a frozen dataclass, so the list itself could be changed by code that tried to. Nothing does, and nothing hashes `Limits`.
-- A scorecard from before this feature has no retry settings, so `compare` shows them as differing limits (old empty, new set).
+- A scorecard from before this feature has no retry settings, so `compare` shows them as differing limits (old `None`, new set).
 
 ## Merge note
 
@@ -79,3 +79,7 @@ Branch `feature/model-retry` from `main` (c83a5f4). Commits per task under SA-1.
 ## Amendment approved at the T-003 checkpoint (2026-12-07, user: "Yes, add and verify")
 
 - **A1, extends R-006 and D8**: a retry is announced even in a quiet run. `Trace.notice` writes the event like `Trace.event` and, when echo is off, prints one line: the kind, the trace's label and the summary (`model_retry  emea-march-r2  429: waiting 15s (retry 1 of 3)`). `step_with_retries` calls it. Why: `harness eval` runs with echo off, so a wait of up to 105 s printed nothing and looked like a hang. Two of this feature's own tests change to match: the echo-off test in `tests/test_model_retry.py` and the printed lines in TC-019. Files: `harness/trace.py`, `harness/model_retry.py`, `README.md`, those two test files.
+
+## Review fix round (2026-12-07, user: "Yes, start fixes")
+
+Findings are in review.md. Fixed: 1 (the wait and its announcement run outside the exception handler, so an interrupt carries no provider error), 2 (a wait over 3,600 s is a config error), 4 (an unknown `[limits]` setting is a config error naming it), 5 (one test per adapter that a refused call records nothing), note 6 (` (after 1 retry)`; R-004's text is unchanged for every other count), note 7 (wording above). Kept with the user's decision: 3 (connection failures and timeouts are not retried, as Q-B says; the README now states that the SDKs' own retries of them are off). Left: note 8 (an empty schedule cannot come from the config file).

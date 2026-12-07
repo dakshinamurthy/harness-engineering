@@ -33,16 +33,20 @@ def step_with_retries(session: ModelSession, limits: Limits, trace: Trace, waite
             if error.status not in TEMPORARY_STATUSES or limits.max_model_retries == 0:
                 raise
             if retries == limits.max_model_retries:
-                raise ModelUnavailable(f"{error} (after {retries} retries)", error.status, error.retry_after) from error
-            retries += 1
-            seconds = _wait_seconds(limits.model_retry_waits, retries, error.retry_after)
-            waited.retries += 1
-            waited.seconds += seconds
-            # The message was already cleaned of the API key by the adapter that raised it (D8).
-            trace.notice("model_retry",
-                        f"{error.status}: waiting {seconds:g}s (retry {retries} of {limits.max_model_retries})",
-                        attempt=retries, status=error.status, wait_seconds=seconds, reason=str(error))
-            wait(seconds)
+                times = "1 retry" if retries == 1 else f"{retries} retries"
+                raise ModelUnavailable(f"{error} (after {times})", error.status, error.retry_after) from error
+            refusal = error
+        # The wait is outside the handler: an interrupt raised inside it would print the provider's raw
+        # error as its context, and that text may echo the API key (review finding 1).
+        retries += 1
+        seconds = _wait_seconds(limits.model_retry_waits, retries, refusal.retry_after)
+        waited.retries += 1
+        waited.seconds += seconds
+        # The message was already cleaned of the API key by the adapter that raised it (D8).
+        trace.notice("model_retry",
+                     f"{refusal.status}: waiting {seconds:g}s (retry {retries} of {limits.max_model_retries})",
+                     attempt=retries, status=refusal.status, wait_seconds=seconds, reason=str(refusal))
+        wait(seconds)
 
 
 def _wait_seconds(schedule: list, retry: int, retry_after: float | None) -> float:
