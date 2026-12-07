@@ -5,6 +5,7 @@ Claude: its thinking blocks must be sent back exactly as received, which a
 lowest-common-denominator message format would lose.
 """
 
+import math
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -13,6 +14,27 @@ from harness.config import ModelProfile
 
 class ModelUnavailable(Exception):
     """The model server could not be reached or rejected the request."""
+
+    def __init__(self, message: str, status: int | None = None, retry_after: float | None = None):
+        super().__init__(message)
+        # Carried as data so the retry rule never has to read a status out of the message text (D2).
+        self.status = status  # the HTTP status; None for a connection or credentials failure
+        self.retry_after = retry_after  # seconds the server asked for; None when it did not say
+
+
+def retry_after_seconds(headers) -> float | None:
+    """The `retry-after` response header in seconds, or None when it is not a plain number (D4)."""
+    value = headers.get("retry-after")
+    if value is None:
+        return None
+    try:
+        seconds = float(value)
+    except ValueError:
+        # The header may also be a date; the retry schedule already waits, so a date is not parsed.
+        return None
+    if not math.isfinite(seconds) or seconds < 0:
+        return None
+    return seconds
 
 
 KEY_REMOVED = "[key removed]"

@@ -11,6 +11,9 @@ max_submit_attempts = 3    # rejected answers before the run is stopped
 query_timeout_seconds = 10
 max_rows_fetched = 10000   # rows pulled from DuckDB per query
 preview_rows = 20          # rows shown to the model per query
+# A busy or rate-limited model server (429, 5xx) is asked again instead of failing the run.
+max_model_retries = 3              # retries per model call; 0 turns retrying off
+model_retry_waits = [15, 30, 60]   # seconds before each retry; the last one repeats if there are more retries
 
 # A profile is one model setup. Add as many as you like and pick with --model.
 

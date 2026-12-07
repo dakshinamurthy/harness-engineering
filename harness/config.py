@@ -1,10 +1,14 @@
 """Loads harness.toml: limits, warehouse path and the model profile to use."""
 
+import math
 import os
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
+
+
+MAX_RETRY_WAIT_SECONDS = 3600
 
 
 class ConfigError(ValueError):
@@ -19,6 +23,9 @@ class Limits:
     query_timeout_seconds: float = 10
     max_rows_fetched: int = 10000
     preview_rows: int = 20
+    max_model_retries: int = 3
+    # A list, not a tuple: a scorecard's limits are compared with what JSON reads back (D6).
+    model_retry_waits: list = field(default_factory=lambda: [15, 30, 60])
 
 
 @dataclass(frozen=True)
@@ -65,12 +72,45 @@ def load_config(path: Path, model_name: str = "", model_id: str = "") -> Config:
     if model_id:
         profile = ModelProfile(**{**profile.__dict__, "model": model_id})
     profile = _with_api_key(profile)
+    limits = _limits(raw.get("limits", {}))
     return Config(
         root=root,
         warehouse_path=root / raw.get("warehouse", {}).get("path", "data/warehouse.duckdb"),
-        limits=Limits(**raw.get("limits", {})),
+        limits=limits,
         model=profile,
     )
+
+
+def _limits(settings: dict) -> Limits:
+    """The [limits] table as Limits, or a ConfigError naming what is wrong with it."""
+    known = list(Limits.__dataclass_fields__)
+    unknown = [name for name in settings if name not in known]
+    if unknown:
+        # A misspelt setting would otherwise be a TypeError traceback (review finding 4).
+        raise ConfigError(f"[limits] has unknown settings: {', '.join(unknown)}. "
+                          f"Known settings: {', '.join(known)}.")
+    limits = Limits(**settings)
+    _check_retry_settings(limits)
+    return limits
+
+
+def _check_retry_settings(limits: Limits) -> None:
+    """Refuse retry settings the retry rule could not count or wait with (D6)."""
+    count = limits.max_model_retries
+    # bool is a kind of int in Python, so `true` would otherwise load as one retry.
+    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        raise ConfigError("[limits] max_model_retries must be a whole number of 0 or more; 0 turns retrying off.")
+    waits = limits.model_retry_waits
+    if not isinstance(waits, list) or not waits or not all(_is_a_wait(wait) for wait in waits):
+        raise ConfigError("[limits] model_retry_waits must be a list of one or more positive numbers of seconds, "
+                          f"each at most {MAX_RETRY_WAIT_SECONDS}, such as [15, 30, 60].")
+
+
+def _is_a_wait(value) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    # TOML allows inf, nan and numbers too large to sleep for; none of those waits could end (review finding 2).
+    return math.isfinite(value) and 0 < value <= MAX_RETRY_WAIT_SECONDS
 
 
 def _with_api_key(profile: ModelProfile) -> ModelProfile:

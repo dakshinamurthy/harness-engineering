@@ -36,6 +36,9 @@ class RunRow:
     seconds: float
     failure_reason: str
     trace: str
+    # Added last with a default, so schema_version stays 1 (model-retry D10).
+    model_retries: int = 0
+    retry_wait_seconds: float = 0
 
 
 def scorecard_path(folder: Path, profile: ModelProfile, started: datetime) -> Path:
