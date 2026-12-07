@@ -6,9 +6,13 @@ import json
 import pytest
 
 from harness.catalog import METRICS
+from harness.catalog import describe_catalog
 from harness.loop import run_agent
+from harness.loop import system_prompt
 from harness.models import ModelTurn, ModelUnavailable, ToolCall
+from harness.models.openai_compatible_model import _function_spec
 from harness.tools import Toolbox
+from harness.tools import TOOL_SPECS
 from harness.trace import Trace
 from tests.test_answer_figures import (CASE_BY_ID, GOLDEN_CASES, GOLDEN_FILE, expected_unbacked, golden_results,
                                        result_of)
@@ -390,3 +394,111 @@ def test_a_caveat_is_checked_like_the_answer(con, limits, tmp_path):
     result, session = run_with_results(con, limits, tmp_path, turns, MARCH_RESULT)
     assert ": 12.4%. Copy figures" in first_rejection(session)
     assert result.status == "answered" and result.text_rejections == 1
+
+
+# The prompt and tool text (T-003). The literals below are copied from .sdlc/explanation-check/prompt.md;
+# the "today" literals were captured from the code before rule 6 was added.
+PROMPT_FILE = GOLDEN_FILE.parent / "prompt.md"
+
+RULES_1_TO_5 = """You are a data analyst agent working in a DuckDB warehouse.
+
+How to work:
+1. Use the business definitions below. For revenue, start from get_metric_definition('net_revenue') and wrap its SQL.
+2. Look before you query: describe_table shows columns, grain and pitfalls.
+3. Do aggregation and arithmetic (sums, differences, percent changes) in SQL, not in your head.
+4. Read the warnings on every run_sql result and fix the query if one applies.
+5. Finish by calling submit_answer. headline_value must be copied from a result of a query you cite.
+"""
+
+RULE_6 = "6. Every other figure you write in answer or caveats must also come from a result of a query you cite. You may round it (399,970.56 as about 400,000 or 400k; -35.75 as a drop of 36%). If you need a figure no query returned (a difference, a share, a percent change), compute it with run_sql and cite that query. Dates, years, query ids and whole numbers up to 100 are not checked."
+
+SUBMIT_DESCRIPTION = "Finish with the answer. headline_value must be a number copied from a result of one of evidence_query_ids. Every other figure in answer and caveats must come from those results too; rounding is fine. The harness re-checks both and may send the answer back."
+ANSWER_DESCRIPTION = "Plain-language answer, two to five sentences. Quote only figures the cited queries returned."
+EVIDENCE_DESCRIPTION = "Every query whose results the answer or caveats quote."
+
+SCHEMAS_WITHOUT_DESCRIPTIONS = [
+    {"name": "list_tables",
+     "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": False}},
+    {"name": "describe_table",
+     "input_schema": {"type": "object", "properties": {"table": {"type": "string"}},
+                      "required": ["table"], "additionalProperties": False}},
+    {"name": "get_metric_definition",
+     "input_schema": {"type": "object", "properties": {"metric": {"type": "string"}},
+                      "required": ["metric"], "additionalProperties": False}},
+    {"name": "run_sql",
+     "input_schema": {"type": "object", "properties": {"sql": {"type": "string"}, "purpose": {"type": "string"}},
+                      "required": ["sql", "purpose"], "additionalProperties": False}},
+    {"name": "submit_answer",
+     "input_schema": {"type": "object",
+                      "properties": {"answer": {"type": "string"},
+                                     "headline_value": {"type": "number"},
+                                     "evidence_query_ids": {"type": "array", "items": {"type": "string"}},
+                                     "caveats": {"type": "array", "items": {"type": "string"}}},
+                      "required": ["answer", "headline_value", "evidence_query_ids", "caveats"],
+                      "additionalProperties": False}},
+]
+
+UNCHANGED_DESCRIPTIONS = {
+    "list_tables": "List warehouse tables with their grain and row count.",
+    "describe_table": "Columns, types, grain, notes and 3 sample rows for one table.",
+    "get_metric_definition":
+        "The agreed SQL for a business metric such as net_revenue. Wrap it rather than rewriting it.",
+    "run_sql": "Run one read-only DuckDB SELECT. Returns a query_id, a preview of rows and warnings. "
+               "Aggregate in SQL; do arithmetic such as percent change in SQL too.",
+}
+
+
+def spec_named(name):
+    return next(spec for spec in TOOL_SPECS if spec["name"] == name)
+
+
+def without_descriptions(node):
+    if isinstance(node, dict):
+        return {key: without_descriptions(value) for key, value in node.items() if key != "description"}
+    if isinstance(node, list):
+        return [without_descriptions(value) for value in node]
+    return node
+
+
+def descriptions_in(node):
+    if isinstance(node, dict):
+        own = [node["description"]] if "description" in node else []
+        return own + [text for value in node.values() for text in descriptions_in(value)]
+    return []
+
+
+def test_system_prompt_keeps_rules_1_to_5_then_rule_6_then_the_catalog():
+    assert system_prompt() == f"{RULES_1_TO_5}{RULE_6}\n\n{describe_catalog()}"
+    assert RULE_6 in PROMPT_FILE.read_text(encoding="utf-8").splitlines()
+
+
+def test_submit_answer_descriptions_equal_prompt_md():
+    spec = spec_named("submit_answer")
+    properties = spec["input_schema"]["properties"]
+    assert spec["description"] == SUBMIT_DESCRIPTION
+    assert properties["answer"]["description"] == ANSWER_DESCRIPTION
+    assert properties["evidence_query_ids"]["description"] == EVIDENCE_DESCRIPTION
+    prompt_md = PROMPT_FILE.read_text(encoding="utf-8")
+    for text in (SUBMIT_DESCRIPTION, ANSWER_DESCRIPTION, EVIDENCE_DESCRIPTION):
+        assert f'"description": "{text}"' in prompt_md
+
+
+def test_tool_schemas_without_descriptions_equal_the_snapshot():
+    assert without_descriptions(TOOL_SPECS) == SCHEMAS_WITHOUT_DESCRIPTIONS
+
+
+def test_no_other_description_changes():
+    for name, description in UNCHANGED_DESCRIPTIONS.items():
+        assert spec_named(name)["description"] == description
+    assert descriptions_in(spec_named("run_sql")["input_schema"]) == ["What this query checks, in a few words."]
+    for name in ("list_tables", "describe_table", "get_metric_definition"):
+        assert descriptions_in(spec_named(name)["input_schema"]) == []
+    submit_properties = spec_named("submit_answer")["input_schema"]["properties"]
+    assert submit_properties["headline_value"]["description"] == "The single most important number in the answer."
+    assert "description" not in submit_properties["caveats"]
+
+
+def test_function_spec_still_converts_submit_answer():
+    spec = spec_named("submit_answer")
+    assert _function_spec(spec) == {"type": "function", "function": {
+        "name": "submit_answer", "description": SUBMIT_DESCRIPTION, "parameters": spec["input_schema"]}}

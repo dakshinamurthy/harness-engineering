@@ -23,6 +23,7 @@ How to work:
 3. Do aggregation and arithmetic (sums, differences, percent changes) in SQL, not in your head.
 4. Read the warnings on every run_sql result and fix the query if one applies.
 5. Finish by calling submit_answer. headline_value must be copied from a result of a query you cite.
+6. Every other figure you write in answer or caveats must also come from a result of a query you cite. You may round it (399,970.56 as about 400,000 or 400k; -35.75 as a drop of 36%). If you need a figure no query returned (a difference, a share, a percent change), compute it with run_sql and cite that query. Dates, years, query ids and whole numbers up to 100 are not checked.
 
 {catalog}"""
 

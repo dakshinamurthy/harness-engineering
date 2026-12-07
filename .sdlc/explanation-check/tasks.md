@@ -27,7 +27,7 @@ graph LR
 |----|-------|-----------|-----------|--------|
 | T-001 | `harness/answer_figures.py` reads figures and names the unbacked ones; proven on the 24 golden cases | None | M | done |
 | T-002 | The loop rejects unbacked figures: one combined rejection, non-text rejected, counters, budget | T-001 | M | done |
-| T-003 | The system prompt and `submit_answer` text state the rule, exactly as prompt.md | T-002 | S | todo |
+| T-003 | The system prompt and `submit_answer` text state the rule, exactly as prompt.md | T-002 | S | done |
 | T-004 | Scorecards record the check, `compare` notices it, README | T-002, T-003 | M | todo |
 
 T-002 needs T-001's functions. T-003 follows T-002 so the model is never told a rule the harness does not yet enforce. T-004 needs `RunResult.text_rejections` from T-002 and comes last because the README describes the finished gate and prompt.

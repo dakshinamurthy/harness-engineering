@@ -39,11 +39,14 @@ TOOL_SPECS = [
                              ["sql", "purpose"])},
     {"name": SUBMIT_ANSWER,
      "description": "Finish with the answer. headline_value must be a number copied from a result of one of "
-                    "evidence_query_ids. The harness re-checks it and may send the answer back.",
+                    "evidence_query_ids. Every other figure in answer and caveats must come from those results too; "
+                    "rounding is fine. The harness re-checks both and may send the answer back.",
      "input_schema": _schema({
-         "answer": {"type": "string", "description": "Plain-language answer, two to five sentences."},
+         "answer": {"type": "string", "description": "Plain-language answer, two to five sentences. "
+                                                       "Quote only figures the cited queries returned."},
          "headline_value": {"type": "number", "description": "The single most important number in the answer."},
-         "evidence_query_ids": {"type": "array", "items": {"type": "string"}},
+         "evidence_query_ids": {"type": "array", "items": {"type": "string"},
+                                "description": "Every query whose results the answer or caveats quote."},
          "caveats": {"type": "array", "items": {"type": "string"}}},
          ["answer", "headline_value", "evidence_query_ids", "caveats"])},
 ]
