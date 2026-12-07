@@ -87,7 +87,7 @@ Tests use a scripted fake model, so they need no API or server: `.venv/bin/pytho
 | Models | `harness/models/` | One adapter per provider, keeping native message history |
 | Trace | `harness/trace.py` | One JSON line per event in `runs/` |
 | Evals | `harness/evals.py`, `harness/scorecard.py`, `evals/golden.toml` | Golden questions graded on the headline number; one scorecard per eval in `evals/results/` |
-| Compare | `harness/compare.py`, `harness/compare_text.py` | Reads two scorecards, refuses an unfair pair, prints what changed |
+| Compare | `harness/compare_read.py`, `harness/compare.py`, `harness/compare_text.py` | Reads two scorecards, refuses an unfair pair, prints what changed |
 
 ## Traps planted in the sample data
 

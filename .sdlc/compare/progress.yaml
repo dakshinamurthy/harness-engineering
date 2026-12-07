@@ -20,7 +20,7 @@ phases:
   plan: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, start T-001", answers: { P-4: "replacement proof for R-006 accepted" } }, tokens: 130650, dod: "both plan items reported met (3 tasks; every R and D mapped)" }
   build: { status: completed, completed_at: 2026-12-07, current_task: null, tasks: { T-001: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "136 passed (orchestrator rerun)", tokens: 135130, committed: true, commit_basis: "SA-1" }, T-002: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "169 passed (orchestrator and arbiter reruns)", tokens: 110645, committed: true, commit_basis: "SA-1", carry_to_T-003: ["clean values echoed into refusal messages", "value-type gap: close or log"] }, T-003: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, split_approved_by_user: "Yes, approve split", tests: "211 passed", tokens: 143062, committed: true, commit_basis: "user approval of the split, then SA-1" } } }
   verify: { status: completed, completed_at: 2026-12-07, latest_run: verify/run-1, ruled_by: "arbiter (inside) under verified_means", suite_on_commit: "211 passed" }
-  review: { status: fixes_committed_awaiting_user, fix_round: { attempts: 1, tokens: 124696, tests: "233 passed", arbiter: edge, committed_under: SA-1, open_items: ["compare.py at 299 of 300 lines; _expected uses a reversed-dict idiom", "-0.0 prints as -0.0", "True vs 1 as expected counts as equal", "huge finite counts print as given", "no re-review of the fixes"] }, verdict: "Approve with comments (0 Critical, 0 Major, 4 Minor, 3 Nit)", model: opus, tokens: 149603 }
+  review: { status: completed, completed_at: 2026-12-07, approval: { by: user, verbatim: "Yes", covers: "leave three gaps, split before merging, merge" }, fix_round: { attempts: 1, tokens: 124696, tests: "233 passed", arbiter: edge, committed_under: SA-1, open_items: ["compare.py at 299 of 300 lines; _expected uses a reversed-dict idiom", "-0.0 prints as -0.0", "True vs 1 as expected counts as equal", "huge finite counts print as given", "no re-review of the fixes"] }, verdict: "Approve with comments (0 Critical, 0 Major, 4 Minor, 3 Nit)", model: opus, tokens: 149603 }
 autonomy_log:
   - at: 2026-12-07
     proposal: "Settle design decisions D1-D6 without asking the user"
@@ -101,4 +101,21 @@ autonomy_log:
     goal: G-1
     reasons: ["233 passed on arbiter rerun; A2 and A3 as approved", "tokens 62% of budget", "one line of file-size headroom; _expected terse", "three known gaps to list with the user", "no re-review"]
     model: sonnet
-    answered: null
+    answered: 2026-12-07  # user: "Yes" (leave three gaps, split before merging, then merge)
+  - at: 2026-12-07
+    proposal: "Accept the three-module split (A4) with one docstring assertion updated; commit under SA-1"
+    source: pre-merge amendment
+    verdict: edge
+    goal: G-1
+    reasons: ["A4 approved by the user; code moved verbatim; no import cycle", "I-1: the docstring assertion was replaced by three narrower checks to match the approved move", "SA-1 reading agreed but not literal for an amendment"]
+    model: sonnet
+    answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "Merge feature/compare into main with a merge commit"
+    source: feature gate
+    verdict: outside
+    goal: none
+    reasons: ["any merge is a hard stop; done on the user's own answer, not the arbiter's"]
+    model: sonnet
+    answered: 2026-12-07  # user: "Yes" to "…and then merge feature/compare into main?"
+pipeline: { status: completed, completed_at: 2026-12-07, merged_into: main }

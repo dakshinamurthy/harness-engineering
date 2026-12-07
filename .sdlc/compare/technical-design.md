@@ -133,3 +133,8 @@ backend (Python, pytest).
 - **A2, amends plan decision P-3**: numeric `expected` values are compared with `math.isclose(rel_tol=1e-9)`; anything that is not a number keeps exact equality. Why: `expected` is stored unrounded (e.g. `399970.5600000001`), so exact equality refuses fair pairs (review finding 1).
 - **A3, amends D3**: `runs` is also read to count, per question and overall, how many runs reported token usage. The count is shown beside a token average only when it is fewer than that side's runs, e.g. `100 (1/3)`. Why: a token average covers only runs that reported usage, and the summary does not record how many (review finding 3).
 - **Left as is, by the user's decision**: a summary that disagrees with its own runs is printed without a notice. The harness writes both together, and D3 treats the summary as the scorecard's own statement.
+
+## Amendment approved before the merge (2026-12-07, user: "Yes")
+
+- **A4, amends D1 and A1**: three modules. `harness/compare_read.py` loads one scorecard file, refuses what is not a usable scorecard, and holds `clean`, `CompareError` and the shared constants; `harness/compare.py` checks the pair and compares (and re-exports the names callers used before); `harness/compare_text.py` renders. Why: `compare.py` had reached 299 of 300 lines and one function had been tightened to fit; after the move it is 146 lines and `_expected` is a plain loop again.
+- **Left as is, by the user's decision**: `-0.0` in a file prints as `-0.0`; `true` and `1` count as the same expected value; a huge finite count prints as given. None can occur in a scorecard the harness writes.

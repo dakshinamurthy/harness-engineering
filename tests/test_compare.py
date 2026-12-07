@@ -11,6 +11,7 @@ import pytest
 
 from harness import __main__ as main_module
 from harness import compare as compare_module
+from harness import compare_read as compare_read_module
 from harness import compare_text as compare_text_module
 from harness.__main__ import main
 from harness.compare import CompareError, check_comparable, compare, read_scorecard
@@ -850,5 +851,7 @@ def test_question_ids_that_repeat_an_id_are_refused_naming_the_file(tmp_path):
 # Review finding 7
 def test_each_module_docstring_says_what_the_module_does_now():
     assert "render" not in compare_module.__doc__.split("\n")[0]
-    assert "reads, checks and compares" in compare_module.__doc__
+    # After amendment A4 reading lives in harness.compare_read; this module checks the pair and compares.
+    assert "check the pair" in compare_module.__doc__ and "compare_read" in compare_module.__doc__
+    assert "Read one scorecard file" in compare_read_module.__doc__
     assert "A1" in compare_text_module.__doc__ and "D6" in compare_text_module.__doc__
