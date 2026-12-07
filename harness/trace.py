@@ -18,6 +18,7 @@ class Trace:
         suffix = "-" + re.sub(r"[^A-Za-z0-9.-]", "-", label) if label else ""
         self.path = folder / f"{time.strftime('%Y%m%d-%H%M%S')}-{slug}{suffix}.jsonl"
         self.echo = echo
+        self.label = label
         self.started = time.monotonic()
 
     def event(self, kind: str, summary: str = "", **data) -> None:
@@ -26,3 +27,10 @@ class Trace:
             handle.write(json.dumps(record, default=str) + "\n")
         if self.echo and summary:
             print(f"[{record['t']:>6}s] {kind:<14} {summary}")
+
+    def notice(self, kind: str, summary: str, **data) -> None:
+        """An event the user must see even in a quiet run: a long wait would otherwise look like a hang
+        (model-retry amendment A1). A quiet run prints it with the trace's label, which names the eval run."""
+        self.event(kind, summary, **data)
+        if not self.echo:
+            print("  ".join(part for part in (kind, self.label, summary) if part))

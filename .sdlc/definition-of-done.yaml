@@ -48,3 +48,8 @@ features:
     - Before any code, the current terms for scripted Claude Code use on the user's plan are checked and the user approves going ahead.
     - One golden question runs end to end through headless Claude Code using only the harness's tools.
     - Its scorecards are labelled so compare refuses to mix them with API scorecards unless told to.
+  # Proposed by the orchestrator with the spec, approved by the user on 2026-12-07: "Yes, approve".
+  model-retry:
+    - A model call refused for a temporary reason (429, 5xx) is retried after a wait, and the run goes on.
+    - A permanent error still fails at once, and a call still refused after the last retry fails the run with the reason.
+    - Traces and scorecards show how often and how long a run waited.

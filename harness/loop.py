@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from harness import answer_figures, checks
 from harness.catalog import describe_catalog
 from harness.config import Limits
+from harness.model_retry import Waited, step_with_retries
 from harness.models import ModelSession, ModelUnavailable, ToolCall, ToolResultMessage
 from harness.tools import SUBMIT_ANSWER, Toolbox, argument_problem
 from harness.trace import Trace
@@ -49,6 +50,8 @@ class RunResult:
     text_rejections: int = 0  # the rejected answers whose reason named a figure
     tool_errors: int = 0
     recovered_tool_calls: int = 0
+    model_retries: int = 0
+    retry_wait_seconds: float = 0
 
 
 def system_prompt() -> str:
@@ -61,12 +64,13 @@ class AgentRun:
         self.result = RunResult(status="failed")
         self.submit_attempts = 0
         self.nudges = 0
+        self.waited = Waited()
 
     def run(self) -> RunResult:
         while self.result.steps < self.limits.max_steps:
             self.result.steps += 1
             try:
-                turn = self.session.step()
+                turn = step_with_retries(self.session, self.limits, self.trace, self.waited)
             except ModelUnavailable as error:
                 return self._fail(str(error))
             self._record_turn(turn)
@@ -214,8 +218,10 @@ def _figures_problem(figures: list, cited: list) -> str:
 
 def run_agent(session: ModelSession, toolbox: Toolbox, limits: Limits, trace: Trace) -> RunResult:
     started = time.monotonic()
-    result = AgentRun(session, toolbox, limits, trace).run()
+    agent_run = AgentRun(session, toolbox, limits, trace)
+    result = agent_run.run()
     result.seconds = time.monotonic() - started
+    result.model_retries, result.retry_wait_seconds = agent_run.waited.retries, agent_run.waited.seconds
     trace.event("run_end", f"{result.status} after {result.steps} step(s), {result.tool_calls} tool call(s)",
                 status=result.status, reason=result.reason, usage=result.usage)
     return result

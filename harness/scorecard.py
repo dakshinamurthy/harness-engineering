@@ -36,7 +36,11 @@ class RunRow:
     seconds: float
     failure_reason: str
     trace: str
-    text_rejections: int = 0  # Last and defaulted, so a row built without it is still valid (P-4).
+    # Each added after the required fields with a default, so a row built without it is still valid and
+    # schema_version stays 1 (explanation-check P-4, model-retry D10).
+    text_rejections: int = 0
+    model_retries: int = 0
+    retry_wait_seconds: float = 0
 
 
 def scorecard_path(folder: Path, profile: ModelProfile, started: datetime) -> Path:

@@ -11,7 +11,7 @@ import re
 import openai
 
 from harness.config import ModelProfile, without_credentials
-from harness.models import ModelTurn, ModelUnavailable, ToolCall, safe_error_text
+from harness.models import ModelTurn, ModelUnavailable, ToolCall, retry_after_seconds, safe_error_text
 
 STOPS = {"tool_calls": "tool_use", "stop": "end", "length": "max_tokens", "content_filter": "refusal"}
 
@@ -61,7 +61,9 @@ def _as_native_message(calls: list) -> dict:
 
 class OpenAICompatibleSession:
     def __init__(self, profile: ModelProfile, system: str, tools: list, question: str):
-        self.client = openai.OpenAI(base_url=profile.base_url or None, api_key=profile.api_key or None)
+        # max_retries=0: the harness does the retrying, so waits are not doubled and each retry is traced (D7).
+        self.client = openai.OpenAI(
+            base_url=profile.base_url or None, api_key=profile.api_key or None, max_retries=0)
         self.profile = profile
         self.tools = [_function_spec(spec) for spec in tools]
         self.messages = [{"role": "system", "content": system}, {"role": "user", "content": question}]
@@ -78,7 +80,9 @@ class OpenAICompatibleSession:
             raise ModelUnavailable(f"Can't reach {address}. Is the local server running?") from error
         except openai.APIStatusError as error:
             detail = safe_error_text(error.message, self.profile.api_key)
-            raise ModelUnavailable(f"Model server error {error.status_code}: {detail}") from error
+            raise ModelUnavailable(
+                f"Model server error {error.status_code}: {detail}", status=error.status_code,
+                retry_after=retry_after_seconds(error.response.headers)) from error
         choice = response.choices[0]
         text = choice.message.content or ""
         calls = [_parse_call(call) for call in choice.message.tool_calls or []]
