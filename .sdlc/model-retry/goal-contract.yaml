@@ -1,0 +1,59 @@
+# In force from 2026-12-07. Approved by the user: "Yes, approve".
+feature: model-retry
+
+goals:
+  - id: G-1
+    goal: A model call refused for a temporary reason (429, 5xx) is retried after a wait, and the run goes on.
+    checks: ["pytest green", "R-001, R-002, R-005 tests pass"]
+    modules: [harness/model_retry.py, harness/loop.py, harness/config.py, harness/models/__init__.py, harness/models/openai_compatible_model.py, harness/models/anthropic_model.py, harness.toml]
+  - id: G-2
+    goal: A permanent error still fails at once, and a call still refused after the last retry fails the run with the reason.
+    checks: ["pytest green", "R-003, R-004, R-007 tests pass"]
+    modules: [harness/model_retry.py, harness/loop.py, harness/models/__init__.py, harness/models/openai_compatible_model.py, harness/models/anthropic_model.py]  # model_retry.py approved with the design, 2026-12-07
+  - id: G-3
+    goal: Traces and scorecards show how often and how long a run waited.
+    checks: ["pytest green", "R-006, R-008 tests pass"]
+    modules: [harness/loop.py, harness/scorecard.py, harness/evals.py, README.md]
+
+invariants:
+  - { id: I-1, rule: No existing test is deleted or has an assertion weakened. }
+  - { id: I-2, rule: "Tests stay offline and take no real waiting time (no model, server, network or sleep)." }
+  - { id: I-3, rule: "Code limits hold: functions <= 40 lines, files <= 300, nesting <= 3, complexity <= 10, <= 4 parameters." }
+  - { id: I-4, rule: "The answer gate, the SQL guardrails, the lints, the existing budgets, the prompt and the tool text behave as today; `schema_version` stays 1." }
+  - { id: I-5, rule: No new dependency. }
+  - { id: I-6, rule: "No real key value appears in any file, trace event or reason." }
+  - { id: I-7, rule: "Failure reasons for errors that are not retried are unchanged." }
+
+non_goals:
+  - A per-call timeout.
+  - Token or cost budgets.
+  - Stopping an eval early; pacing between runs.
+  - Retrying runs that failed for any other reason.
+
+hard_stops:
+  - Any merge, branch deletion, push or history rewrite.
+  - Any git commit not covered by standing_approvals below.
+  - Any call to a paid model API (the user runs paid commands).
+  - Reading, printing or storing a real API key, or reading the user's terminal when a key may be on screen.
+  - Any change to an approved requirement, design decision or plan decision, including creating, splitting or moving modules beyond the approved design.
+  - Any change to the system prompt or a tool description.
+  - Deleting files outside the task.
+  - Skipping the checkpoint after a task.
+
+standing_approvals:
+  - id: SA-1
+    allows: Committing a finished task, an approved amendment, or a review fix round, on the feature branch, then reporting at the checkpoint.
+    when: ["the arbiter ruled it inside or edge", "the whole suite is green", "the commit holds only that work's files and the feature's .sdlc records"]
+    never: ["main", "anything untracked that the work did not create", "evals/results/"]
+
+verified_means:
+  - The suite is green on the commit.
+  - "A scripted `harness eval` run from the command line shows a run that waited and then passed, with `model_retries` and `retry_wait_seconds` in the scorecard, in no real waiting time."
+  - "The real-model run is the user's and is not a merge condition: the feature changes neither what the model sees nor how its answer is judged."
+
+instruction_check:
+  - If a direct user instruction would touch a hard stop, ask the arbiter once for a safer route before acting, and tell the user which route was taken.
+
+budgets:
+  attempts_per_task: 2
+  sandbox_tokens_per_task: 200000

@@ -1,0 +1,69 @@
+feature: model-retry
+created: 2026-12-07
+lane: full
+autonomy_mode: moderate
+request_verbatim:
+  - "Yes, build retry"
+definition_of_done: { source: .sdlc/definition-of-done.yaml, by: user, verbatim: "Yes, approve" }
+stacks:
+  backends:
+    - { name: backend, language: python, framework: none, test_framework: pytest, source_dirs: [harness], test_dir: tests }
+  frontends: []
+source_control: { branch: feature/model-retry, base_branch: main, created_at: 2026-12-07 }
+phases:
+  spec: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, approve", answers: { Q-A: "3 retries at 15/30/60 s, Retry-After up to 120 s", Q-B: "connection failures not retried", Q-C: "seconds includes waits; retry_wait_seconds beside it", Q-D: "no early stop", Q-E: "SDK retries off" } }, artifact: feature-spec.md }
+  design: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, approve and skip" }, grill: { rounds: 1, decisions: 12, answered_by: arbiter } }
+  security: { status: skipped, skipped_by: user, verbatim: "Yes, approve and skip" }
+  plan: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes" } }
+  eval-plan: { status: skipped, reason: "not AI-driven" }
+  build: { status: in_progress, current_task: T-002 }
+  verify: { status: pending }
+  review: { status: pending }
+autonomy_log:
+  - at: "2026-12-07"
+    proposal: "Settle design decisions D1-D12 in technical-design.md as the draft for the design gate"
+    source: design grill
+    verdict: edge
+    goal: G-1, G-2, G-3
+    reasons:
+      - "hard stops clear: design not yet approved, so the new module harness/model_retry.py is a draft item, not a change beyond the approved design; no prompt or tool text change; no paid call"
+      - "I-1 kept: D6 uses a list default so tests/test_eval_scorecard.py:133 stays unchanged"
+      - "I-7 kept: D2 leaves message text unchanged; D9 passes non-temporary errors through"
+      - "edge: harness/model_retry.py and tests/conftest.py are named in no goal's module list (contract amendment is the user's)"
+      - "edge: D4 cap wording has two readings; D1/D10 signature has no channel for counts; D5 and D6 are plain-code trade-offs to point out"
+      - "budget attempts 0/2"
+    model: sonnet
+    answered: null
+  - at: "2026-12-07"
+    proposal: "Settle plan decisions P-1 to P-5 and the three-task breakdown in tasks.md as the draft for the plan gate; skip eval-plan; fold test plan into tasks.md"
+    source: plan gate
+    verdict: edge
+    goal: G-1, G-2, G-3
+    reasons:
+      - "hard stops clear: draft only, no commit, no paid call, no prompt or tool text change, no module beyond the approved design; budgets attempts 0/2"
+      - "I-1 kept: P-3 extends ROW_FIELDS (exact list comparison stays); no existing test found that drives 429/5xx through the loop, so no other assertion changes"
+      - "I-2..I-7 kept: conftest wait fixture, TC-017 key test, TC-003/009/015 unchanged reasons, TC-021 schema_version 1, no dependency"
+      - "inside: P-1, P-2, P-4 (wording fix: the 400 test at test_error_text.py:48-72 goes through main, not step()), skipping eval-plan (bob rule: ai_driven false), three-task breakdown; every R-001..R-008 and D1..D12 maps to a task and a TC"
+      - "edge: P-3 changes the expected value of an existing assertion while R-008 says no existing assertion changed, and explanation-check edits the same ROW_FIELDS line (merge conflict not in the design's merge note)"
+      - "edge: P-5 script must write its scorecard and trace to a temporary root, not evals/results/ or runs/; 'from the command line' is a script calling main()"
+      - "edge: T-001 turns off SDK retries before T-002 adds the harness retry; harmless on an unpushed branch, to be told to the user"
+      - "edge: folding test-plan.md and user-flows.md into tasks.md departs from bob-plan and from compare, eval-baseline, gemini-provider and explanation-check, which each had both files"
+      - "edge: tests/conftest.py and the two new test files are in no goal's module list (covered by D5 of the approved design)"
+    model: sonnet
+    answered: null
+  - at: "2026-12-07"
+    proposal: "Approve T-001 and commit it on feature/model-retry under SA-1 (6 changed files, tests/test_model_errors.py, .sdlc/model-retry/ records, .sdlc/definition-of-done.yaml); do not start T-002"
+    source: build per-task gate T-001
+    verdict: edge
+    goal: G-1, G-2
+    reasons:
+      - "hard stops clear: no push/merge, no paid call, no key read, no prompt or tool text change, harness/loop.py untouched, commit is on the feature branch and covered by SA-1; checkpoint follows"
+      - "budgets: attempts 1/2, sandbox tokens 96561/200000 (48%, not over half)"
+      - "evidence: pytest 270 passed (233 at HEAD); diff has no existing test file, so I-1 kept; tests offline (I-2 kept); no dependency (I-5); key test uses FAKE_KEY only (I-6 kept)"
+      - "I-3 kept: load_config 26 lines, _check_retry_settings about 9 complexity, config.py 182 lines, nesting <= 2, params <= 3"
+      - "I-4, I-7 kept: messages asserted byte for byte in TC-001/003; unknown [limits] keys still TypeError as before"
+      - "SA-1 reading: .sdlc/definition-of-done.yaml holds the model-retry items the user approved with the spec (goal-contract definition_of_done names it), so it counts as a feature record; the file also holds other features' items, which are untouched in the diff"
+      - "edge: harness.toml comment says 429/5xx are 'asked again', true only once T-002 lands (tasks.md T-001 acceptance already says the branch has no retry between commits)"
+      - "edge: sandbox's stricter readings (inf/nan and 3.0 refused, [limits] in ConfigError text, retry-after 0 gives 0.0) are not stated in D4/D6 or R-005; they fit R-005 'positive numbers' and 'whole number'; tests/test_model_errors.py is in no goal module list (covered by design D5)"
+    model: sonnet
+    answered: null
