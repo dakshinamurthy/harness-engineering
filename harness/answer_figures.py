@@ -29,6 +29,11 @@ _NOT_CHECKED = re.compile(r"""
   | (?<![\d,.]) \d{1,2} / \d{1,2} / \d{2,4} (?!\d)       # 01/03/2026
 """, re.VERBOSE)
 
+# Rounding at a figure's top digit moves it a long way: "100%" would pass for a cited 86.66 and
+# "about 400k" for 352,000. Amendment A2 (.sdlc/explanation-check/technical-design.md) lets rounding
+# back a figure only when the cell is also this close to it.
+ROUNDING_TOLERANCE = 0.05
+
 _POWER_OF_TEN = {"k": 3, "thousand": 3, "m": 6, "million": 6, "bn": 9, "billion": 9}
 _CURRENCY_SIGNS = "$€£"
 
@@ -137,18 +142,20 @@ def _divided(number: Decimal, power_of_ten: int) -> Decimal:
 
 
 def _matches(size: float, target: _Target) -> bool:
-    return _within_tolerance(size, target.size) or _rounds_to(size, target)
+    return _within_tolerance(size, target.size, EVIDENCE_TOLERANCE) or _rounds_to(size, target)
 
 
-def _within_tolerance(size: float, written: float) -> bool:
+def _within_tolerance(size: float, written: float, tolerance: float) -> bool:
     # The headline check's test (checks.find_evidence), on sizes: "a drop of 35.75%" is backed by -35.75.
     scale = max(size, written, 1e-9)
-    return abs(size - written) / scale <= EVIDENCE_TOLERANCE
+    return abs(size - written) / scale <= tolerance
 
 
 def _rounds_to(size: float, target: _Target) -> bool:
-    """True when the cell, rounded to the last digit the figure shows, equals the figure."""
+    """True when the cell is near the figure and, rounded to the last digit the figure shows, equals it."""
     if target.place.adjusted() < _FINEST_PLACE:
+        return False
+    if not _within_tolerance(size, target.size, ROUNDING_TOLERANCE):
         return False
     # Rounding moves a number by at most half a place; this keeps the exact arithmetic to the near misses.
     if abs(size - target.size) > float(target.place):

@@ -8,7 +8,7 @@ found in a query the harness itself ran. Budgets end runs that go nowhere.
 import time
 from dataclasses import dataclass, field
 
-from harness import checks
+from harness import answer_figures, checks
 from harness.catalog import describe_catalog
 from harness.config import Limits
 from harness.models import ModelSession, ModelUnavailable, ToolCall, ToolResultMessage
@@ -26,6 +26,11 @@ How to work:
 
 {catalog}"""
 
+# A rejection names at most this many figures, each cut to this many characters, so little of the
+# model's own text returns to it or reaches a trace or scorecard (feature explanation-check, R-006, SC-001).
+FIGURES_NAMED = 5
+FIGURE_CHARACTERS = 24
+
 NUDGE = "You stopped without calling submit_answer. Continue with tools, or call submit_answer with your evidence."
 
 
@@ -40,6 +45,7 @@ class RunResult:
     usage: dict = field(default_factory=dict)
     seconds: float = 0
     rejected_answers: int = 0
+    text_rejections: int = 0  # the rejected answers whose reason named a figure
     tool_errors: int = 0
     recovered_tool_calls: int = 0
 
@@ -125,28 +131,47 @@ class AgentRun:
 
     def _submit(self, call: ToolCall) -> ToolResultMessage:
         self.submit_attempts += 1
+        # One problem of form is reported alone; the evidence checks run only on a well-formed answer.
         problem = (argument_problem(SUBMIT_ANSWER, call.input) or _headline_problem(call.input)
-                   or self._evidence_problem(call.input))
+                   or _text_problem(call.input) or self._citation_problem(call.input))
+        figures = [] if problem else self._unbacked_figures(call.input)
+        problem = problem or self._evidence_problem(call.input, figures)
         if not problem:
             self.result.status, self.result.answer = "answered", call.input
             self.trace.event("answer_accepted", f"headline {call.input['headline_value']}", answer=call.input)
             return ToolResultMessage(call.id, "Answer accepted.")
         self.result.rejected_answers += 1
+        if figures:
+            self.result.text_rejections += 1
         self.trace.event("answer_rejected", problem, answer=call.input)
         if self.submit_attempts >= self.limits.max_submit_attempts:
             self._fail(f"Answer rejected {self.submit_attempts} times. Last reason: {problem}")
         return ToolResultMessage(call.id, f"Answer rejected: {problem}", True)
 
-    def _evidence_problem(self, answer: dict) -> str:
+    def _citation_problem(self, answer: dict) -> str:
         cited = answer["evidence_query_ids"]
         unknown = [query_id for query_id in cited if query_id not in self.toolbox.queries]
         if not cited or unknown:
             return f"Cite query ids from successful run_sql calls; unknown or missing: {unknown or 'none cited'}."
-        results = [self.toolbox.queries[query_id] for query_id in cited]
-        if not checks.find_evidence(float(answer["headline_value"]), results):
-            return (f"headline_value {answer['headline_value']} does not appear in the results of {cited}. "
-                    "Compute it in SQL and cite that query.")
         return ""
+
+    def _cited_results(self, answer: dict) -> list:
+        return [self.toolbox.queries[query_id] for query_id in answer["evidence_query_ids"]]
+
+    def _unbacked_figures(self, answer: dict) -> list:
+        texts = [answer["answer"], *answer["caveats"]]
+        return answer_figures.unbacked_figures(texts, self._cited_results(answer))
+
+    def _evidence_problem(self, answer: dict, figures: list) -> str:
+        """Headline and figures in one reason, so a wrong headline with unbacked figures costs one attempt (D2)."""
+        cited = answer["evidence_query_ids"]
+        problems = []
+        if not checks.find_evidence(float(answer["headline_value"]), self._cited_results(answer)):
+            problems.append(f"headline_value {answer['headline_value']} does not appear in the results of {cited}. "
+                            "Compute it in SQL and cite that query.")
+        if figures:
+            problems.append(_figures_problem(figures, cited))
+        return " Also, ".join(problems)
 
     def _fail(self, reason: str) -> RunResult:
         self.result.status, self.result.reason = "failed", reason
@@ -161,6 +186,26 @@ def _headline_problem(answer: dict) -> str:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return ""
     return f"headline_value must be a number, not text or another type; got {value!r:.80}."
+
+
+def _text_problem(answer: dict) -> str:
+    # The schema says text, but only Claude's strict mode enforces it, and reading figures needs text.
+    # The value is not echoed: nothing of an answer but its figures goes back to the model (SC-001).
+    answer_is_text = isinstance(answer["answer"], str)
+    caveats = answer["caveats"]
+    caveats_are_text = isinstance(caveats, list) and all(isinstance(caveat, str) for caveat in caveats)
+    if answer_is_text and caveats_are_text:
+        return ""
+    return "answer must be text and caveats must be a list of text."
+
+
+def _figures_problem(figures: list, cited: list) -> str:
+    named = [figure[:FIGURE_CHARACTERS] for figure in figures[:FIGURES_NAMED]]
+    if len(figures) > FIGURES_NAMED:
+        named.append(f"and {len(figures) - FIGURES_NAMED} more")
+    return (f"these figures in answer or caveats are not in the results of {cited}: {', '.join(named)}. "
+            "Copy figures from the cited results (rounding is fine) and cite every query you quote. "
+            "Compute any new figure with run_sql and cite that query, or leave the figure out.")
 
 
 def run_agent(session: ModelSession, toolbox: Toolbox, limits: Limits, trace: Trace) -> RunResult:

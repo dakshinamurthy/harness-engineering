@@ -202,6 +202,24 @@ def test_a_percentage_is_tried_as_written_and_divided_by_100():
     assert unbacked("a share of 8.95", 0.089529) == ["8.95"]
 
 
+# Amendment A2: rounding backs a figure only when the cell is also within 5% of it.
+
+@pytest.mark.parametrize("written, cell", [
+    ("100%", 86.66), ("100%", 0.52), ("about 400k", 352000), ("about 400k", 449000),
+    ("1,000 orders", 1499), ("5,000", 4500), ("$50", 45.2),
+])
+def test_rounding_does_not_back_a_figure_more_than_5_percent_from_the_cell(written, cell):
+    assert unbacked(f"It was {written} in all.", cell) != []
+
+
+@pytest.mark.parametrize("written, cell", [
+    ("about 400,000", 399970.56), ("36%", 35.75), ("623,000", 622547), ("9%", 0.0895),
+    ("270k", Decimal("-271854.93")), ("270k", -271854.93),
+])
+def test_honest_rounding_within_5_percent_is_still_backed(written, cell):
+    assert unbacked(f"It was {written} in all.", cell) == []
+
+
 # TC-007: no other source counts, R-004.
 
 def test_a_figure_passes_only_once_a_cited_result_returns_it():

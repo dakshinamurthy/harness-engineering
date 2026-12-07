@@ -118,3 +118,7 @@ backend (Python, pytest).
 ## Amendment approved at the plan gate (2026-12-07, user: "Yes, start T-001")
 
 - **A1, amends D7**: the 24 golden cases get their cited query results built by hand from the result rows stored in `golden-data.json`, not from the test warehouse; one guard test checks that the key figures in those rows still match the test warehouse. Why: the golden SQL holds placeholders in 20 of 24 cases and cannot be run.
+
+## Amendment approved at the T-001 checkpoint (2026-12-07, user: "Yes, add and start")
+
+- **A2, amends R-003(b) and "Matching a figure"**: the rounding rule applies only when the cell is also within 5% of the figure, measured the same way as the 0.5% rule (the difference over the larger of the two sizes). Why: as first approved, rounding at the figure's top digit accepted `100%` for a cited 86.66, `about 400k` for 352,000 and `1,000` for 1,499. The 15 accept cases must still pass; if one breaks, the build stops and reports.
