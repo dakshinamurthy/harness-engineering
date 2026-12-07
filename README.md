@@ -54,6 +54,26 @@ one row per run, and a summary (pass rates, averages, failure reasons). Scorecar
 no API key, so the ones worth keeping are safe to commit. A file with
 `"status": "incomplete"` is from an eval that was stopped before it finished.
 
+The setup also holds `answer_checks`, the checks an answer had to pass to be accepted:
+`["headline_value", "answer_text"]`. `graded_on` stays `headline_value`: a run passes when its headline
+number matches the expected one. Each row has `text_rejections`: how many of the run's rejected answers
+named a figure that no cited result held. A scorecard written before the text check has neither field.
+
+The answer gate checks the headline value and the text of an answer against the results of the queries it cites.
+In `answer` and in each caveat it reads every number written with digits, together with its currency
+(`$`, `€`, `£`, `US$`, `EUR`), `%` or magnitude (`400k`, `412mn`, `1.2B`, `1.2 million`). Each one must match
+a numeric cell of a cited result: within 0.5%, or equal after rounding the cell to the digits written.
+Rounding backs a figure only when the cell is within 5% of it. A figure also passes when it equals a cell as
+`run_sql` showed it, rounded to 2 decimals: `0.01` or `1%` for a cell of 0.012. Sign is ignored, and a
+percentage is also tried divided by 100. Not checked: plain whole numbers from 0 to 100, years from 1900 to
+2100 written without a comma (`2,050` is checked), dates written with digits, ids and anything else touching
+a letter, `_` or `#`, text inside backticks, and numbers written as words. Not supported: a magnitude letter
+after a space (`1.2 M`), European (`1.234,5`) and Indian (`1,23,456`) formats, and a plain space as a
+thousands separator (a no-break or thin space is one). An answer with an unbacked figure is sent
+back with the figures named, and that counts toward the submit budget. Passing means a cited query returned
+the figure, not that the explanation is right: a wrong query, a chance match on a round number and
+`SELECT 12.4` all pass, and a right amount beside the wrong country is not caught.
+
 ## When the model server is busy
 
 A model call that the server refuses with status 429, 500, 502, 503, 504 or 529 is made again after a wait,
@@ -85,11 +105,12 @@ fails with the provider's reason followed by ` (after 3 retries)`.
 `harness compare <old> <new>` reads two scorecard files and prints what changed from the first to the second:
 per question and overall, the runs passed on each side (`k/N`) with the change in points, and the average
 steps, tokens and seconds with their differences. Above the table, notices list every other difference between
-the two setups (profile fields, limits, repeat, commit, uncommitted changes), or `setups match`. Below it,
+the two setups (profile fields, limits, repeat, answer checks, commit, uncommitted changes), or `setups match`. Below it,
 each failure reason is counted per side, overall and under each question that had a failed run.
 
 It refuses, with one line starting `harness: error:` and exit code 2, a file that is missing or is not a
 scorecard, an incomplete scorecard, and two scorecards that cover different questions or were graded differently.
+A scorecard without `answer_checks` is read as headline only; a difference there is a notice, not a refusal.
 
 It reads only the two files: no key, no `harness.toml`, no model and no network, and it writes nothing.
 It makes no claim about which side is better or worse, or about significance: with a few runs per question,
@@ -104,7 +125,7 @@ Tests use a scripted fake model, so they need no API or server: `.venv/bin/pytho
 | Context | `harness/catalog.py` | Table grains, pitfalls and the agreed `net_revenue` SQL |
 | Tools | `harness/tools.py` | `list_tables`, `describe_table`, `get_metric_definition`, `run_sql`, `submit_answer` |
 | Guardrails | `harness/sql_runner.py` | Read-only connection, single SELECT, timeout, row cap |
-| Verification | `harness/checks.py` | SQL lints from the catalog, result checks, evidence check on answers |
+| Verification | `harness/checks.py`, `harness/answer_figures.py` | SQL lints from the catalog, result checks, evidence check on the headline; the figures an answer states, checked against the cited results |
 | Loop and budgets | `harness/loop.py` | Step, error and submit budgets; nudges; the answer gate |
 | Model retries | `harness/model_retry.py` | Which refusals are temporary, how long to wait, when to give up |
 | Models | `harness/models/` | One adapter per provider, keeping native message history |

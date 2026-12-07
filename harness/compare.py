@@ -99,7 +99,8 @@ def _notices(old: dict, new: dict) -> list:
     """Each difference between the two setups; none of them stops the comparison (R-007, P-1)."""
     notices = [*_differing("profile", old["profile"], new["profile"]),
                *_differing("limits", old.get("limits", {}), new.get("limits", {})),
-               *_differing("repeat", {"repeat": old["repeat"]}, {"repeat": new["repeat"]})]
+               *_differing("repeat", {"repeat": old["repeat"]}, {"repeat": new["repeat"]}),
+               *_differing("answer_checks", _answer_checks(old), _answer_checks(new))]
     old_code, new_code = old.get("code", {}), new.get("code", {})
     # An unknown commit cannot be said to differ from anything; it gets its own notice below.
     if None not in (old_code.get("commit"), new_code.get("commit")):
@@ -113,8 +114,19 @@ def _notices(old: dict, new: dict) -> list:
     return notices
 
 
+def _answer_checks(setup: dict) -> dict:
+    """The checks an answer had to pass, as the text the notice shows."""
+    # A scorecard from before the text check has no such key: only the headline was checked then
+    # (.sdlc/explanation-check/technical-design.md, D6).
+    checks = setup.get("answer_checks", ["headline_value"])
+    # As text, because compare_text prints a value as it is and would show a Python list. A hand-edited
+    # value of any other type is shown too, never refused.
+    text = ", ".join(str(check) for check in checks) if isinstance(checks, list) else str(checks)
+    return {"answer_checks": text}
+
+
 def _differing(group: str, old: dict, new: dict) -> list:
-    """One notice per key whose value differs, named 'group.key' ('repeat' stands alone)."""
+    """One notice per key whose value differs, named 'group.key' ('repeat' and 'answer_checks' stand alone)."""
     keys = [key for key in dict.fromkeys([*old, *new]) if old.get(key) != new.get(key)]
     return [{"kind": "differs", "field": key if key == group else f"{group}.{key}", "old": old.get(key),
              "new": new.get(key)} for key in keys]

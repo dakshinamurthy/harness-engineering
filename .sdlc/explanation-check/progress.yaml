@@ -1,0 +1,104 @@
+feature: explanation-check
+created: 2026-12-07
+lane: full
+autonomy_mode: moderate
+request_verbatim:
+  - "Compare command,Check the explanation,Structure-aware SQL lints,Claude Code as a provider"
+  - "Compare, explanation, lints, Claude Code (Recommended)"
+  - "continue"
+definition_of_done: { source: .sdlc/definition-of-done.yaml, by: user, verbatim: "Yes, use it" }
+stacks:
+  backends:
+    - { name: backend, language: python, framework: none, test_framework: pytest, source_dirs: [harness], test_dir: tests }
+  frontends: []
+source_control: { branch: feature/explanation-check, base_branch: main, created_at: 2026-12-07 }
+phases:
+  spec: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, approve both", answers: { Q-A: "reject figures worked out in the head", Q-B: "hard gate", Q-C: "keep graded_on, add answer_checks, compare notices", Q-D: "check caveats too", Q-E: "state the rule in the prompt and tool description" } }, tokens: 167939, artifact: feature-spec.md, conversation_artifact: conversation-spec.md }
+  design: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, approve and skip" }, grill: { rounds: 1, decisions: 8, answered_by: arbiter }, dod: "all three design items met" }
+  security: { status: skipped, skipped_by: user, verbatim: "Yes, approve and skip" }
+  plan: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, start T-001", answers: { P-1: "hand-built results accepted (design amendment A1)" } }, tokens: 185331, dod: "both plan items reported met (4 tasks; every R, Q and D mapped)", drift_notes: ["spec R-006 reads a non-text answer as text; design D2 rejects it; design followed"] }
+  eval-plan: { status: skipped, skipped_by: user, verbatim: "Yes, start T-001" }
+  build: { status: in_progress, current_task: null, tasks: { T-001: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "355 passed (orchestrator and arbiter reruns)", tokens: 143398, committed: true, commit_basis: "SA-1", open_for_user: ["R-003(b) rounding match looser than its examples: proposed 5% cap", "four choices where the rules are silent"] } } }
+  verify: { status: completed_offline, completed_at: 2026-12-07, by: "arbiter (edge)", evidence: "suite green; scripted main() eval: one answer accepted, one sent back naming 12.4% then accepted; answer_checks and text_rejections in the scorecard", real_model_run: { status: not_run, accepted_by: user, verbatim: "Merge without it", at: 2026-12-07, reason: "Gemini free tier allows 20 requests a day for the model, too few for an eval; TC-M01 stays on the sign-off list" } }
+  review: { status: completed, completed_at: 2026-12-07, by: "opus (different model)", artifact: review.md, findings: "0 critical, 1 major, 5 minor, 7 notes", fix_round: { approval: { by: user, verbatim: "Yes, start fixes" }, sandbox_tokens: 138092, arbiter: edge, open_for_user: ["bare b/mn magnitudes", "private _preview import", "residues of m-2, m-3, m-5"] } }
+autonomy_log:
+  - at: 2026-12-07
+    proposal: "Settle design decisions D1-D8 in the draft for the user's approval"
+    source: design grill
+    verdict: edge
+    goal: G-1
+    reasons: ["D2-D8 inside", "D1 edge: new module answer_figures.py is in no goal's module list; named in the design for the user to approve"]
+    model: sonnet
+    answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "Plan decisions P-2, P-3, P-5, P-6 (inside); P-4 append text_rejections to the ROW_FIELDS two tests compare against (edge); P-7 follow the design on non-text answers (edge)"
+    source: plan gate
+    verdict: edge
+    goal: G-3
+    reasons: ["P-4: assertion stays exact equality; R-005 'no assertion changed' has two readings", "P-7: spec and design disagree; design followed with a drift note"]
+    model: sonnet
+    answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "P-1 build the golden cases' query results by hand from golden-data.json rows, with a warehouse guard test"
+    source: plan gate
+    verdict: outside
+    goal: G-2
+    reasons: ["changes approved design decision D7 ('built from the test warehouse')"]
+    model: sonnet
+    answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "Mark T-001 done; commit it on feature/explanation-check under SA-1"
+    source: build per-task gate
+    verdict: edge
+    goal: G-1
+    reasons: ["24 golden cases as marked; 355 passed on arbiter rerun", "tokens 72% of budget", "R-003(b) implemented as approved but looser than its examples: for the user", "non-text input raises in this module; T-002's type check must guard it"]
+    model: sonnet
+    answered: null
+  - at: 2026-12-07
+    proposal: "Approve T-002 'The gate in the loop' with amendment A2 (rounding within 5%); commit it on feature/explanation-check under SA-1"
+    source: build per-task gate
+    verdict: edge
+    goal: G-1
+    reasons: ["hard stops clear: A2 approved by user ('Yes, add and start'), recorded in design and R-003; no system prompt or tools.py change; no commit outside SA-1 scope", "budgets: attempts 1/2; tokens 119289/200000 (60%, over half)", "I-1 kept: 0 removed test lines; I-2 kept; I-3 kept (_submit about 22 lines, loop.py 217, answer_figures.py 163); I-4 kept: checks.py unchanged; I-5 kept; I-7 kept for text, but non-list evidence_query_ids still raises in the cited-ids check as before", "421 passed on arbiter rerun; messages equal prompt.md; P-3 wording approved at plan gate", "edge: budget over half; private helpers/constants and ' Also, ' join chosen where docs silent; 'and N more' placement"]
+    model: sonnet
+    answered: null
+  - at: 2026-12-07
+    proposal: "Approve A3 code and T-003 'The prompt and tool text'; commit as two commits (A3, then T-003) on feature/explanation-check under SA-1"
+    source: build per-task gate
+    verdict: edge
+    goal: G-3
+    reasons: ["A3 inside (G-1, I-7): user approved ('Yes, start T-003'), recorded in technical-design.md; one-line form check plus parametrized test, 7 failed then passed per orchestrator", "T-003 inside (G-3): rule 6 line and the submit_answer spec equal prompt.md exactly (arbiter compared by script: rule 6 is a whole line of SYSTEM_PROMPT; tool description, answer, headline_value, evidence_query_ids, caveats all equal); no other tool text changed", "hard stops clear; no push, merge, paid call, key read", "budgets: attempts 1/2; sandbox tokens 87091/200000 (44%, under half)", "I-1 kept: 0 removed test lines (git diff tests | grep -c '^-[^-]' = 0); I-2 kept; I-3 kept (loop.py 221, tools.py 131); I-4 kept; I-5, I-6 kept; I-7 improved by A3", "433 passed on arbiter rerun (421 at HEAD)", "edge: two-commit plan deviates from what the user was told (one T-003 commit); SA-1 names finished tasks and review fixes, A3 commit is an approved amendment read as covered; commit 1 must hold only the A3 test hunk of tests/test_loop.py, so the working-tree file needs hunk splitting and the suite must be green at commit 1", "edge: tests import private _function_spec; four added import lines"]
+    model: sonnet
+    answered: null
+  - at: 2026-12-07
+    proposal: "Approve T-004 'Scorecards, eval, compare and the README'; commit it on feature/explanation-check under SA-1"
+    source: build per-task gate
+    verdict: edge
+    goal: G-3
+    reasons: ["hard stops clear: no push, merge, paid call or key read; no prompt or tool text change; no approved decision changed (D5, D6, D8, P-4, P-5 followed); commit limited to the six work files plus .sdlc records, never evals/results/ or the gemini draft", "budgets: attempts 1/2; sandbox tokens 135724/200000 (68%, over half)", "I-1 kept: one removed test line, the end of ROW_FIELDS, gains text_rejections per approved P-4; no other assertion touched", "I-2, I-5, I-6 kept; I-3 kept (compare.py 158, scorecard.py 149, evals.py 102); I-4 kept: graded_on and schema_version unchanged, checks.py and compare_read/compare_text have no diff", "450 passed on arbiter rerun (433 at HEAD)", "README matches R-002, R-003 incl. A2 5% condition and C3; claims no more than the check does", "edge: budget over half; notice compares shown text so a hand-edited string vs missing key gives no notice; README two paragraphs rather than one (D8/T-004 say 'one paragraph'); .sdlc tasks.md/progress.yaml status still to be updated by the orchestrator before the commit"]
+    model: sonnet
+    answered: null
+  - at: 2026-12-07
+    proposal: "Bring explanation-check up to date with main: commit the merge of main (32d16f3) into feature/explanation-check as resolved, then continue with offline verify and review"
+    source: 'instruction_check (user: ''yes'' to ''Bring explanation-check up to date with main and continue?'')'
+    verdict: edge
+    goal: G-3
+    reasons: ["hard stop 'any merge' touched by a direct user instruction; safer route accepted: merge commit into the feature branch only, no rebase or history rewrite, no push, main untouched, in this feature worktree not the user's main checkout; no safer route exists (rebase rewrites history; a scratch merge would only repeat this one)", "SA-1 does not cover a merge commit; the user's instruction is the authority for this one commit and nothing beyond it", "merge commit only: commit the resolved index, nothing from evals/results/ or runs/", "no conflict markers in README.md, harness, tests, .sdlc; 526 passed on arbiter rerun (450 + 76)", "resolutions follow the model-retry design 'Merge note': ROW_FIELDS ends trace, text_rejections, model_retries, retry_wait_seconds; RunRow defaults all three; grade_one passes all three; README keeps both sections, each stated once, no contradiction", "harness/loop.py 227 lines: _submit gate and step_with_retries in run both present; RunResult has text_rejections, model_retries, retry_wait_seconds; run_agent copies retry counts from Waited; no function over 40 lines, complexity and nesting fine; no harness file over 250 lines", "no_real_waiting autouse fixture and the [limits] unknown-key check affect no explanation-check test (suite green)", "I-1 edge: one assertion rewritten (ROW_FIELDS[-1] -> index of trace + 1); equivalent in strength because list(asdict(row)) == ROW_FIELDS still pins the whole order, and the change is forced by the approved model-retry field order; still a changed assertion, so the user is told", "I-2, I-3, I-4, I-5, I-6, I-7 kept"]
+    model: sonnet
+    answered: null
+  - at: 2026-12-07
+    proposal: "Rule the offline part of the verify gate for explanation-check as passed (suite green on 39dddc0; scripted `harness eval --repeat 2` run)"
+    source: verify gate (offline part)
+    verdict: edge
+    goal: G-1
+    reasons: ["hard stops clear: no merge, push, paid call or key read by the arbiter; script monkeypatches open_session, so no model call", "budgets: no new spend; attempts and tokens unchanged by this ruling", "arbiter reran: 526 passed on 39dddc0; script rerun gave exit 0, two PASS, answer_checks [headline_value, answer_text], graded_on headline_value, schema_version 1, run 1 rejected 0/text 0, run 2 rejected 1/text 1/steps 3, rejection message names 12.4% and q1", "I-4 kept (graded_on, schema_version unchanged); I-2 kept; verified_means item 1 and 2 met", "edge: evidence is partial by design - G-2 check 'real-model run shows 0 false text rejections' and the DoD's required real-model run are unproven; the scripted session bypasses the real provider, prompt text and tool description as the model sees them", "the feature is not mergeable until the user runs the real model or accepts the gap"]
+    model: sonnet
+    answered: null
+  - at: 2026-12-07
+    proposal: "Rule the review fix round (M-1, m-1..m-5, notes; A4-A7) done as approved; commit it on feature/explanation-check under SA-1; rule the review gate's DoD after that commit"
+    source: review fix round
+    verdict: edge
+    goal: G-1
+    reasons: ["hard stops clear: no push, merge or paid call by the arbiter; no key read; the prompt diff is exactly the user's two approved insertions (rule 6 'to within 5%', rejection sentence 'rounding to within 5% is fine', the latter shown in both renderings in prompt.md); arbiter compared by script: loop.py rule 6 is a whole line of prompt.md and the _figures_problem tail is inside prompt.md; harness/tools.py has no diff; submit_answer description keeps 'rounding is fine' as approved", "SA-1 covers the commit when edge: suite 611 passed on arbiter rerun (526 at HEAD); scripted verify run exit 0, two PASS, run 2 rejected once with text_rejections 1 and the new 5% wording; file list is only the work's files plus the feature's .sdlc records; nothing from evals/results/ or runs/", "I-1 edge: assertions changed but each forced by an approved change: golden counts 24->26 and 15->17 (two tests renamed; approved new golden cases GD-013, GD-014; reject count stays 9), FIGURES_FIX and RULE_6 literals (approved prompt wording). No other assertion removed or weakened; the A2 loose cases ('100%' for 86.66, '100%' for 0.52, 'about 400k' for 352000/449000) still rejected by the unchanged test", "I-2..I-7 kept: no new dependency; code limits hold (answer_figures.py 199 lines, loop.py 231, no function over 30 lines, no function over 4 parameters); no import cycle (tools imports checks and sql_runner, not answer_figures)", "A4 verified by run: cell 0.012 with '0.01' passes, Decimal 0.012 with '0.01' rejected, '0.0120' for 0.012 passes (also within tolerance), 0.0149 with '0.01' passes", "sandbox choices: a edge (private _preview import; no cycle; works, but a rename or change in tools.py silently desyncs A4 from what the model sees), b inside, c inside (shown by run: '0%', '0.0', '$0' pass against a float cell of 0.003, not against a Decimal one), d edge (a bare '3b' is now read as 3 billion and rejected against an unrelated cell; run: 'option 3b and step 3b' names 3b), e inside (EUR 50 and US$5 now checked; 'PEUR 500' not read as a prefix), f inside (hand-made rates labelled as such in the golden notes, as A1 allows), g inside as approved but the residue is not written down in any file", "findings not fully fixed: m-3 second half (every figure tried against every cell, 2.1 s for 200 unbacked figures on 30,000 cells; R-006 still says linear); m-2 spaced magnitude '1.2 M' and plain '2 bn'; m-5 fullwidth and Arabic percent signs; the two pre-existing notes; none of these residues is recorded in review.md or the design as the user's decision", "stale spec text: feature-spec.md R-005 still says 15 golden cases and R-006 still says '(rounding is fine)' for the rejection; the rejection now says 'rounding to within 5% is fine'", "review gate DoD: edge: reviewer was a different model (Opus); no critical or major finding open (M-1 fixed, no second review of the fixes); minors fixed except the residues above, which must be listed in review.md to count as 'listed with the user's decision'; progress.yaml review phase is still pending and the fix round's sandbox tokens are not recorded (budget not checkable)", "feature merge stays the user's: needs the real-model run (G-2 check) or the user accepting that gap"]
+    model: sonnet
+    answered: null
