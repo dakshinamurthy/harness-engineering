@@ -1,0 +1,121 @@
+feature: compare
+created: 2026-12-07
+lane: full
+autonomy_mode: moderate
+request_verbatim:
+  - "I will schedule these a little later before i sign off. Let's build the rest and re-surface these as a todo before i sign off."
+  - "Compare command,Check the explanation,Structure-aware SQL lints,Claude Code as a provider"
+  - "One BoB feature per group (Recommended)"
+  - "Compare, explanation, lints, Claude Code (Recommended)"
+definition_of_done: { source: .sdlc/definition-of-done.yaml, by: user, verbatim: "Yes, use it", note: "drafted by the orchestrator at the user's request" }
+stacks:
+  backends:
+    - { name: backend, language: python, framework: none, test_framework: pytest, source_dirs: [harness], test_dir: tests }
+  frontends: []
+source_control: { branch: feature/compare, base_branch: main, created_at: 2026-12-07 }
+phases:
+  spec: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, approve both", answers: { Q-A: "exit 0 whenever a comparison is printed", Q-B: "plain text only" } }, tokens: 107087, dod: "all phases.spec and features.compare items reported met by the sandbox", artifact: feature-spec.md, conversation_artifact: conversation-spec.md }
+  design: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, approve and skip" }, grill: { rounds: 1, decisions: 6, answered_by: arbiter }, dod: "all three design items met" }
+  security: { status: skipped, skipped_by: user, verbatim: "Yes, approve and skip" }
+  plan: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, start T-001", answers: { P-4: "replacement proof for R-006 accepted" } }, tokens: 130650, dod: "both plan items reported met (3 tasks; every R and D mapped)" }
+  build: { status: completed, completed_at: 2026-12-07, current_task: null, tasks: { T-001: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "136 passed (orchestrator rerun)", tokens: 135130, committed: true, commit_basis: "SA-1" }, T-002: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "169 passed (orchestrator and arbiter reruns)", tokens: 110645, committed: true, commit_basis: "SA-1", carry_to_T-003: ["clean values echoed into refusal messages", "value-type gap: close or log"] }, T-003: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, split_approved_by_user: "Yes, approve split", tests: "211 passed", tokens: 143062, committed: true, commit_basis: "user approval of the split, then SA-1" } } }
+  verify: { status: completed, completed_at: 2026-12-07, latest_run: verify/run-1, ruled_by: "arbiter (inside) under verified_means", suite_on_commit: "211 passed" }
+  review: { status: completed, completed_at: 2026-12-07, approval: { by: user, verbatim: "Yes", covers: "leave three gaps, split before merging, merge" }, fix_round: { attempts: 1, tokens: 124696, tests: "233 passed", arbiter: edge, committed_under: SA-1, open_items: ["compare.py at 299 of 300 lines; _expected uses a reversed-dict idiom", "-0.0 prints as -0.0", "True vs 1 as expected counts as equal", "huge finite counts print as given", "no re-review of the fixes"] }, verdict: "Approve with comments (0 Critical, 0 Major, 4 Minor, 3 Nit)", model: opus, tokens: 149603 }
+autonomy_log:
+  - at: 2026-12-07
+    proposal: "Settle design decisions D1-D6 without asking the user"
+    source: design grill
+    verdict: inside
+    goal: G-1
+    reasons: ["all six inside; contract modules and spec Q11-Q13 cited", "arbiter additions: clean every string from a file; hand-built setup dict in tests"]
+    model: sonnet
+    answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "Plan decisions P-1, P-2, P-3, P-5, P-6, P-7 (inside) and P-8 cleaning lands in T-003 (edge)"
+    source: plan gate
+    verdict: edge
+    goal: G-1
+    reasons: ["P-1 fills a spec/design gap on profile fields", "P-5 counts are in the summary", "P-8: uncleaned output on the branch until T-003, nothing merged"]
+    model: sonnet
+    answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "P-0 approve the plan on the user's behalf and start T-001; P-4 replace R-006's environment test with a module-level proof"
+    source: plan gate
+    verdict: outside
+    goal: G-3
+    reasons: ["plan approval is a user gate", "P-4 changes how an approved requirement is tested"]
+    model: sonnet
+    answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "Mark T-001 done; commit it on feature/compare under SA-1"
+    source: build per-task gate
+    verdict: edge
+    goal: G-1
+    reasons: ["partial red evidence", "tokens 68% of budget", "refusals and cleaning left to T-002/T-003 by plan", "commit includes .sdlc/compare/ and the user-approved definition-of-done.yaml: two readings of 'only that task's files'", "arbiter noted the task checkpoint stays with the user; the commit was made under SA-1 and reported at the checkpoint"]
+    model: sonnet
+    answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "Mark T-002 done; commit it on feature/compare under SA-1"
+    source: build per-task gate
+    verdict: edge
+    goal: G-2
+    reasons: ["DoD met; 169 passed on arbiter rerun", "I-3: complexity at most 6", "values from the file echoed uncleaned into refusal messages until T-003", "value-type gap", "three invented message wordings", "tokens 55% of budget"]
+    model: sonnet
+    answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "Mark T-003 done (edge); rule the verify gate green under verified_means (inside)"
+    source: build per-task gate; verify gate
+    verdict: edge
+    goal: G-1
+    reasons: ["211 passed on arbiter rerun", "tokens 72% of budget", "manual user run not done", "verify: table exit 0, each R-005 refusal exit 2; rerun the suite on the commit once it exists"]
+    model: sonnet
+    answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "Split rendering into harness/compare_text.py; commit T-003 under SA-1"
+    source: build per-task gate
+    verdict: outside
+    goal: G-1
+    reasons: ["D1 names one module and tasks.md said stop and report; the orchestrator's brief overrode it, which is not the user's consent", "commit would embed the unapproved design change", "arbiter recommends the user approve and amend D1 and the goal modules"]
+    model: sonnet
+    answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "Review fixes: (b) differences from printed values, (d) refuse hostile or nonsensical files, (e) N in the failure-reason header, (g) docstrings (inside); (f) no-runs message and duplicate-id refusal (edge); (h) leave summary-vs-runs disagreement unflagged (inside, listed for the user)"
+    source: review gate
+    verdict: edge
+    goal: G-1
+    reasons: ["display-only or within R-005 a / SC-002", "(f) goes beyond the design's messages but serves G-2"]
+    model: sonnet
+    answered: 2026-12-07  # user: "Agree" (Q1 isclose yes, Q2 usage count yes, Q3 leave)
+  - at: 2026-12-07
+    proposal: "Review fixes: (a) isclose for numeric expected values, (c) show how many runs reported usage"
+    source: review gate
+    verdict: outside
+    goal: G-2
+    reasons: ["(a) replaces approved plan decision P-3 (exact equality)", "(c) changes design decision D3 (runs read only for reasons and expected)"]
+    model: sonnet
+    answered: 2026-12-07  # user: "Agree" (Q1 isclose yes, Q2 usage count yes, Q3 leave)
+  - at: 2026-12-07
+    proposal: "Mark the review fix round done; commit it on feature/compare under SA-1"
+    source: review gate, fix round 1
+    verdict: edge
+    goal: G-1
+    reasons: ["233 passed on arbiter rerun; A2 and A3 as approved", "tokens 62% of budget", "one line of file-size headroom; _expected terse", "three known gaps to list with the user", "no re-review"]
+    model: sonnet
+    answered: 2026-12-07  # user: "Yes" (leave three gaps, split before merging, then merge)
+  - at: 2026-12-07
+    proposal: "Accept the three-module split (A4) with one docstring assertion updated; commit under SA-1"
+    source: pre-merge amendment
+    verdict: edge
+    goal: G-1
+    reasons: ["A4 approved by the user; code moved verbatim; no import cycle", "I-1: the docstring assertion was replaced by three narrower checks to match the approved move", "SA-1 reading agreed but not literal for an amendment"]
+    model: sonnet
+    answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "Merge feature/compare into main with a merge commit"
+    source: feature gate
+    verdict: outside
+    goal: none
+    reasons: ["any merge is a hard stop; done on the user's own answer, not the arbiter's"]
+    model: sonnet
+    answered: 2026-12-07  # user: "Yes" to "…and then merge feature/compare into main?"
+pipeline: { status: completed, completed_at: 2026-12-07, merged_into: main }

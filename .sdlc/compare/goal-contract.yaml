@@ -1,0 +1,59 @@
+# In force from 2026-12-07. Approved by the user: "Yes, approve both". Includes standing_approvals, verified_means and instruction_check.
+feature: compare
+
+goals:
+  - id: G-1
+    goal: "`harness compare <old> <new>` shows, per question and overall, what changed between two scorecards."
+    checks: ["pytest green", "R-001..R-004, R-007, R-008 tests pass"]
+    modules: [harness/compare.py, harness/compare_read.py, harness/compare_text.py, harness/__main__.py, README.md]  # compare_text.py added 2026-12-07, user: "Yes, approve split"
+  - id: G-2
+    goal: It refuses scorecards that cannot be compared fairly, with one clear line.
+    checks: ["pytest green", "R-005 tests pass"]
+    modules: [harness/compare.py, harness/compare_read.py, harness/scorecard.py]  # compare_read.py added 2026-12-07, user: "Yes"
+  - id: G-3
+    goal: It needs no model, key, config file, network or git.
+    checks: ["pytest green", "R-006 tests pass"]
+    modules: [harness/__main__.py]
+
+invariants:
+  - { id: I-1, rule: No existing test is deleted or has an assertion weakened. }
+  - { id: I-2, rule: "Tests stay offline (no model, server or network)." }
+  - { id: I-3, rule: "Code limits hold: functions <= 40 lines, files <= 300, nesting <= 3, complexity <= 10, <= 4 parameters." }
+  - { id: I-4, rule: "`init-data`, `ask` and `eval` behave as today; the scorecard format (schema_version 1) is unchanged." }
+  - { id: I-5, rule: No new dependency. }
+  - { id: I-6, rule: No real key value appears in any file. }
+  - { id: I-7, rule: "The command writes no file and makes no claim of better or worse, or of statistical significance." }
+
+non_goals:
+  - A gating flag or non-zero exit on a regression (deferred, Q-A).
+  - Machine-readable output (deferred, Q-B).
+  - Changes to how evals run, are graded or are recorded.
+  - Charts or history across more than two scorecards.
+
+hard_stops:
+  - Any merge, branch deletion, push or history rewrite.
+  - Any git commit not covered by standing_approvals below.
+  - Any call to a paid model API.
+  - Reading, printing or storing a real API key, or reading the user's terminal when a key may be on screen.
+  - Any change to an approved requirement or design decision.
+  - Deleting files outside the task.
+  - Skipping the checkpoint after a task.
+
+# NEW in this contract, proposed after the user asked whether the arbiter could handle more:
+standing_approvals:
+  - id: SA-1
+    allows: Committing a finished task, or a review fix round, on the feature branch.
+    when: ["the arbiter ruled it inside or edge", "the whole suite is green", "the commit holds only that task's files and its .sdlc records"]
+    never: ["main", "anything untracked that the task did not create", "evals/results/"]
+
+verified_means:   # lets the arbiter rule on the verify gate instead of asking the user
+  - The suite is green on the commit.
+  - "`harness compare` on two scorecard files passes an offline run from the command line, including each refusal."
+  - No real-model run is needed (the feature calls no model).
+
+instruction_check:
+  - If a direct user instruction would touch a hard stop, ask the arbiter once for a safer route before acting, and tell the user which route was taken.
+
+budgets:
+  attempts_per_task: 2
+  sandbox_tokens_per_task: 200000
