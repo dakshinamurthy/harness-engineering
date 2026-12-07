@@ -20,7 +20,7 @@ phases:
   plan: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, start T-001", answers: { P-4: "replacement proof for R-006 accepted" } }, tokens: 130650, dod: "both plan items reported met (3 tasks; every R and D mapped)" }
   build: { status: completed, completed_at: 2026-12-07, current_task: null, tasks: { T-001: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "136 passed (orchestrator rerun)", tokens: 135130, committed: true, commit_basis: "SA-1" }, T-002: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "169 passed (orchestrator and arbiter reruns)", tokens: 110645, committed: true, commit_basis: "SA-1", carry_to_T-003: ["clean values echoed into refusal messages", "value-type gap: close or log"] }, T-003: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, split_approved_by_user: "Yes, approve split", tests: "211 passed", tokens: 143062, committed: true, commit_basis: "user approval of the split, then SA-1" } } }
   verify: { status: completed, completed_at: 2026-12-07, latest_run: verify/run-1, ruled_by: "arbiter (inside) under verified_means", suite_on_commit: "211 passed" }
-  review: { status: in_progress }
+  review: { status: fixes_committed_awaiting_user, fix_round: { attempts: 1, tokens: 124696, tests: "233 passed", arbiter: edge, committed_under: SA-1, open_items: ["compare.py at 299 of 300 lines; _expected uses a reversed-dict idiom", "-0.0 prints as -0.0", "True vs 1 as expected counts as equal", "huge finite counts print as given", "no re-review of the fixes"] }, verdict: "Approve with comments (0 Critical, 0 Major, 4 Minor, 3 Nit)", model: opus, tokens: 149603 }
 autonomy_log:
   - at: 2026-12-07
     proposal: "Settle design decisions D1-D6 without asking the user"
@@ -78,3 +78,27 @@ autonomy_log:
     reasons: ["D1 names one module and tasks.md said stop and report; the orchestrator's brief overrode it, which is not the user's consent", "commit would embed the unapproved design change", "arbiter recommends the user approve and amend D1 and the goal modules"]
     model: sonnet
     answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "Review fixes: (b) differences from printed values, (d) refuse hostile or nonsensical files, (e) N in the failure-reason header, (g) docstrings (inside); (f) no-runs message and duplicate-id refusal (edge); (h) leave summary-vs-runs disagreement unflagged (inside, listed for the user)"
+    source: review gate
+    verdict: edge
+    goal: G-1
+    reasons: ["display-only or within R-005 a / SC-002", "(f) goes beyond the design's messages but serves G-2"]
+    model: sonnet
+    answered: 2026-12-07  # user: "Agree" (Q1 isclose yes, Q2 usage count yes, Q3 leave)
+  - at: 2026-12-07
+    proposal: "Review fixes: (a) isclose for numeric expected values, (c) show how many runs reported usage"
+    source: review gate
+    verdict: outside
+    goal: G-2
+    reasons: ["(a) replaces approved plan decision P-3 (exact equality)", "(c) changes design decision D3 (runs read only for reasons and expected)"]
+    model: sonnet
+    answered: 2026-12-07  # user: "Agree" (Q1 isclose yes, Q2 usage count yes, Q3 leave)
+  - at: 2026-12-07
+    proposal: "Mark the review fix round done; commit it on feature/compare under SA-1"
+    source: review gate, fix round 1
+    verdict: edge
+    goal: G-1
+    reasons: ["233 passed on arbiter rerun; A2 and A3 as approved", "tokens 62% of budget", "one line of file-size headroom; _expected terse", "three known gaps to list with the user", "no re-review"]
+    model: sonnet
+    answered: null

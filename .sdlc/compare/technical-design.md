@@ -127,3 +127,9 @@ backend (Python, pytest).
 ## Amendment approved in the build phase (2026-12-07, user: "Yes, approve split")
 
 - **A1, amends D1**: the feature is two modules, not one. `harness/compare.py` reads, checks and compares (and holds `clean`, since refusal messages need it); `harness/compare_text.py` renders. Why: one file would have passed the 300-line limit, and the split follows D1's own reason for keeping rendering separate. The orchestrator made this split before asking; the arbiter ruled it outside and the user then approved it.
+
+## Amendments approved in the review phase (2026-12-07, user: "Agree")
+
+- **A2, amends plan decision P-3**: numeric `expected` values are compared with `math.isclose(rel_tol=1e-9)`; anything that is not a number keeps exact equality. Why: `expected` is stored unrounded (e.g. `399970.5600000001`), so exact equality refuses fair pairs (review finding 1).
+- **A3, amends D3**: `runs` is also read to count, per question and overall, how many runs reported token usage. The count is shown beside a token average only when it is fewer than that side's runs, e.g. `100 (1/3)`. Why: a token average covers only runs that reported usage, and the summary does not record how many (review finding 3).
+- **Left as is, by the user's decision**: a summary that disagrees with its own runs is printed without a notice. The harness writes both together, and D3 treats the summary as the scorecard's own statement.

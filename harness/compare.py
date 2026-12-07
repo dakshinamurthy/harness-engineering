@@ -1,10 +1,11 @@
-"""Compare two scorecards: read both, check the pair is fair to compare, work out what changed, render it as text.
+"""Compare two scorecards: this module reads, checks and compares them; harness.compare_text prints the result.
 
 The steps are separate functions so tests assert on numbers, not on column spacing
-(.sdlc/compare/technical-design.md, D1).
+(.sdlc/compare/technical-design.md, D1 and amendment A1).
 """
 
 import json
+import math
 from pathlib import Path
 
 # Each compared figure: its key in a scorecard summary and the decimals it prints with.
@@ -13,6 +14,7 @@ FIGURES = {"steps": ("avg_steps", 1), "input_tokens": ("avg_input_tokens", 0),
            "output_tokens": ("avg_output_tokens", 0), "seconds": ("avg_seconds", 1)}
 # The only scorecard format this version reads (Q6).
 SCHEMA_VERSION = 1
+TOKEN_FIGURES = ("input_tokens", "output_tokens")  # Also a run row's keys: null when the run reported no usage (A3).
 # A hand-edited scorecard can hold any JSON type where the writer puts one; each is named as a refusal reads it.
 KINDS = {"text": str, "a number": (int, float), "an object": dict, "true or false": bool}
 # What each run row must hold. An expected value is only compared and printed, so it may be of any type.
@@ -50,7 +52,8 @@ def read_scorecard(path) -> dict:
 def _load(file: str) -> dict:
     # Each message gives the file's name and a reason, never its text: a wrong file may hold a key (SC-002).
     try:
-        card = json.loads(Path(file).read_text(encoding="utf-8"))
+        card = json.loads(Path(file).read_text(encoding="utf-8"), parse_constant=_finite, parse_float=_finite,
+                          parse_int=lambda digits: _finite(digits, int))
     except FileNotFoundError as error:
         raise CompareError(f"{file}: not found") from error
     except OSError as error:
@@ -58,9 +61,20 @@ def _load(file: str) -> dict:
         raise CompareError(f"{file}: is not a scorecard (cannot be read)") from error
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
         raise CompareError(f"{file}: is not a scorecard (not valid JSON)") from error
+    except (ValueError, RecursionError, OverflowError) as error:
+        # A hand-made file can hold numbers and nesting that no scorecard writer produces (review finding 4).
+        raise CompareError(f"{file}: is not a scorecard (a number is not finite or too large, "
+                           "or the nesting is too deep)") from error
     if not isinstance(card, dict):
         raise CompareError(f"{file}: is not a scorecard (not a JSON object)")
     return card
+
+
+def _finite(text: str, kind=float):
+    """A number from the file as kind; NaN, Infinity and one too large for a float are refused (finding 4)."""
+    if not math.isfinite(float(text)):
+        raise ValueError("not a finite number")
+    return kind(text)
 
 
 def _check_version(card: dict, file: str) -> None:
@@ -85,9 +99,12 @@ def _check_fields(card: dict, file: str) -> None:
     summary = _require(card, "summary", "summary", file)
     _check_tally(_require(summary, "overall", "summary.overall", file), "summary.overall", file)
     per_question = _require(summary, "per_question", "summary.per_question", file)
+    with_runs = {row["question_id"] for row in card["runs"]}
     for question_id in question_ids:
         name = f"summary.per_question.{clean(question_id)}"
         _check_tally(_require(per_question, question_id, name, file), name, file)
+        if question_id not in with_runs:
+            raise CompareError(f"{file}: question '{clean(question_id)}' has no runs")
     name = "summary.failure_reasons"
     for reason, count in _typed(_require(summary, "failure_reasons", name, file), "an object", name, file).items():
         _typed(count, "a number", f"{name}.{clean(reason)}", file)
@@ -107,6 +124,8 @@ def _check_setup(setup, file: str) -> list:
     question_ids = _require_list(setup, "question_ids", "setup.question_ids", file)
     for index, question_id in enumerate(question_ids):
         _typed(question_id, "text", f"setup.question_ids[{index}]", file)
+    if len(set(question_ids)) != len(question_ids):
+        raise CompareError(f"{file}: 'setup.question_ids' lists a question more than once")
     return question_ids
 
 
@@ -115,11 +134,15 @@ def _check_tally(tally, name: str, file: str) -> None:
         _typed(_require(tally, key, f"{name}.{key}", file), "a number", f"{name}.{key}", file)
     for key, _ in FIGURES.values():
         # A null average is the writer's own value for "no run reported usage" (R-004).
-        if _require(tally, key, f"{name}.{key}", file) is not None:
-            _typed(tally[key], "a number", f"{name}.{key}", file)
+        average = _require(tally, key, f"{name}.{key}", file)
+        if average is not None and _typed(average, "a number", f"{name}.{key}", file) < 0:
+            raise CompareError(f"{file}: '{name}.{key}' is below 0")
     # The change in points divides by each total.
     if tally["total"] == 0:
         raise CompareError(f"{file}: has no runs ('{name}.total' is 0)")
+    passed, total = tally["passed"], tally["total"]
+    if not (isinstance(passed, int) and isinstance(total, int) and 0 <= passed <= total):
+        raise CompareError(f"{file}: '{name}' needs whole numbers with 0 <= passed <= total")
 
 
 def _typed(value, kind, name: str, file: str):
@@ -153,11 +176,18 @@ def check_comparable(old: dict, new: dict) -> None:
         raise CompareError(f"the two scorecards were graded differently (graded_on: {clean(old_graded)} vs {clean(new_graded)})")
     old_expected, new_expected = _expected(old), _expected(new)
     for question_id in old["setup"]["question_ids"]:
-        # Exact equality: a changed expected value is the only grading change a scorecard can show (P-3).
-        if old_expected.get(question_id) != new_expected.get(question_id):
-            values = f"{clean(old_expected.get(question_id))} vs {clean(new_expected.get(question_id))}"
+        # A changed expected value is the only grading change a scorecard can show (P-3).
+        if not _same_expected(old_expected[question_id], new_expected[question_id]):
+            values = f"{clean(old_expected[question_id])} vs {clean(new_expected[question_id])}"
             raise CompareError(f"question '{clean(question_id)}' has a different expected value in each scorecard "
                                f"({values})")
+
+
+def _same_expected(old, new) -> bool:
+    # An expected number is stored unrounded, so its last bits follow the order the database summed in (A2).
+    # The tolerance is far below any grading tolerance; anything that is not a number must be equal.
+    numbers = all(isinstance(value, (int, float)) and not isinstance(value, bool) for value in (old, new))
+    return math.isclose(old, new, rel_tol=1e-9) if numbers else old == new
 
 
 def _check_same_questions(old_ids: list, new_ids: list) -> None:
@@ -171,10 +201,7 @@ def _check_same_questions(old_ids: list, new_ids: list) -> None:
 
 def _expected(card: dict) -> dict:
     """Each question's expected value, from its first run (P-3)."""
-    expected = {}
-    for row in card["runs"]:
-        expected.setdefault(row["question_id"], row["expected"])
-    return expected
+    return {row["question_id"]: row["expected"] for row in reversed(card["runs"])}
 
 
 def compare(old: dict, new: dict) -> dict:
@@ -183,9 +210,17 @@ def compare(old: dict, new: dict) -> dict:
     old_summary, new_summary = old["summary"], new["summary"]
     questions = [_line(question_id, old_summary["per_question"][question_id], new_summary["per_question"][question_id])
                  for question_id in old["setup"]["question_ids"]]
+    lines = [*questions, _line("overall", old_summary["overall"], new_summary["overall"])]
+    for line, question_id in zip(lines, [*old["setup"]["question_ids"], None]):
+        line["usage_runs"] = {"old": _usage_runs(old, question_id), "new": _usage_runs(new, question_id)}
     return {"old": _side(old), "new": _side(new), "notices": _notices(old["setup"], new["setup"]),
-            "questions": questions, "overall": _line("overall", old_summary["overall"], new_summary["overall"]),
-            "failure_reasons": _failure_reasons(old, new)}
+            "questions": questions, "overall": lines[-1], "failure_reasons": _failure_reasons(old, new)}
+
+
+def _usage_runs(card: dict, question_id) -> dict:
+    """How many runs reported each token figure, for one question or (None) for all: an average covers these (A3)."""
+    rows = [row for row in card["runs"] if question_id in (None, row["question_id"])]
+    return {figure: sum(row.get(figure) is not None for row in rows) for figure in TOKEN_FIGURES}
 
 
 def _side(card: dict) -> dict:
@@ -209,9 +244,8 @@ def _passes(old: dict, new: dict) -> dict:
 
 def _difference(old, new) -> dict:
     # A null average means no run reported usage; subtracting it as 0 would invent a difference (R-004).
-    if old is None or new is None:
-        return {"old": old, "new": new, "diff": None}
-    return {"old": old, "new": new, "diff": round(new - old, 3)}
+    # This is the difference of the stored averages; the text prints that of the two printed values (finding 2).
+    return {"old": old, "new": new, "diff": None if None in (old, new) else round(new - old, 3)}
 
 
 def _notices(old: dict, new: dict) -> list:

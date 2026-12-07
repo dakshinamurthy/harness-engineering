@@ -707,3 +707,148 @@ def test_readme_and_docstring_show_the_compare_command():
     assert "makes no claim" in section and "better" in section and "worse" in section and "chance" in section
     assert "`harness/compare.py`" in readme and "`harness/compare_text.py`" in readme
     assert "compare <old> <new>" in main_module.__doc__
+
+
+# Review finding 1 (amendment A2): expected is stored unrounded, so its last bits may differ between fair pairs
+def test_expected_numbers_that_differ_only_in_their_last_bits_are_the_same_value(tmp_path):
+    old, new = pair(tmp_path)
+    edited(old, with_expected("emea-march", 399970.56))
+    edited(new, with_expected("emea-march", 399970.5600000001))
+    assert check_comparable(read_scorecard(old), read_scorecard(new)) is None
+    edited(new, with_expected("emea-march", 399971.56))
+    assert refusal(old, new) == ("question 'emea-march' has a different expected value in each scorecard "
+                                 "(399970.56 vs 399971.56)")
+
+
+# A2: anything that is not a number keeps exact equality
+def test_expected_values_that_are_not_numbers_must_be_equal(tmp_path):
+    old, new = pair(tmp_path)
+    edited(old, with_expected("emea-march", "north"))
+    edited(new, with_expected("emea-march", "north"))
+    assert check_comparable(read_scorecard(old), read_scorecard(new)) is None
+    edited(new, with_expected("emea-march", "south"))
+    assert refusal(old, new).endswith("(north vs south)")
+    edited(new, with_expected("emea-march", 399971.0))
+    assert refusal(old, new).endswith("(north vs 399971.0)")
+
+
+def with_averages(**averages):
+    def change(card):
+        card["summary"]["overall"].update(averages)
+        card["summary"]["per_question"]["emea-march"].update(averages)
+    return change
+
+
+# Review finding 2: a printed difference is the difference of the two printed values
+def test_a_printed_difference_is_worked_out_from_the_two_values_as_printed(tmp_path):
+    rows = [run("emea-march", 1, input_tokens=1, output_tokens=1)]
+    old = edited(write_scorecard(tmp_path / "old.json", rows), with_averages(avg_steps=1.05, avg_input_tokens=8654.5))
+    new = edited(write_scorecard(tmp_path / "new.json", rows), with_averages(avg_steps=1.15, avg_input_tokens=8655.5))
+    comparison = compared(old, new)
+    for label in ("emea-march", "overall"):
+        cells = line_of(render(comparison), label).split()
+        assert cells[5:8] == ["1.1", "1.1", "0.0"]
+        assert cells[8:11] == ["8,654", "8,656", "+2"]
+    # The data keeps the difference of the stored averages.
+    assert comparison["overall"]["steps"]["diff"] == 0.1 and comparison["overall"]["input_tokens"]["diff"] == 1.0
+
+
+# Review finding 3 (amendment A3): a token average covers only the runs that reported usage
+def test_a_token_average_over_fewer_runs_than_the_side_has_shows_how_many(tmp_path):
+    usage = {"input_tokens": 100, "output_tokens": 10}
+    orders = [run("completed-orders-jan", repeat, **usage) for repeat in (1, 2, 3)]
+    old = write_scorecard(tmp_path / "old.json", [
+        run("emea-march", 1, **usage), run("emea-march", 2), run("emea-march", 3), *orders])
+    new = write_scorecard(tmp_path / "new.json", [
+        *[run("emea-march", repeat, **usage) for repeat in (1, 2, 3)], *orders])
+    comparison = compared(old, new)
+    march, jan = comparison["questions"]
+    assert march["usage_runs"] == {"old": {"input_tokens": 1, "output_tokens": 1},
+                                   "new": {"input_tokens": 3, "output_tokens": 3}}
+    assert jan["usage_runs"]["old"] == jan["usage_runs"]["new"] == {"input_tokens": 3, "output_tokens": 3}
+    assert comparison["overall"]["usage_runs"] == {"old": {"input_tokens": 4, "output_tokens": 4},
+                                                   "new": {"input_tokens": 6, "output_tokens": 6}}
+    text = render(comparison)
+    assert re.split(r"\s{2,}", line_of(text, "emea-march"))[7:13] == ["100 (1/3)", "100", "0", "10 (1/3)", "10", "0"]
+    assert re.split(r"\s{2,}", line_of(text, "overall"))[7:13] == ["100 (4/6)", "100", "0", "10 (4/6)", "10", "0"]
+    assert "(" not in line_of(text, "completed-orders-jan")
+    assert len({len(line) for line in block(text, "question")}) == 1
+
+
+def literally(text):
+    """Put text where the sentinel -12345 was written: a number json.dumps would not write that way."""
+    def damage(path):
+        edited(path, lambda card: card["summary"]["overall"].update(avg_steps=-12345))
+        path.write_text(path.read_text().replace("-12345", text))
+    return damage
+
+
+def overall(**fields):
+    return lambda path: edited(path, lambda card: card["summary"]["overall"].update(fields))
+
+
+NOT_FINITE = "is not a scorecard (a number is not finite or too large, or the nesting is too deep)"
+NO_SENSE = "'summary.overall' needs whole numbers with 0 <= passed <= total"
+HOSTILE = [
+    ("a 5000-digit integer", literally("9" * 5000), NOT_FINITE),
+    ("deep nesting", lambda path: path.write_text("[" * 100000), NOT_FINITE),
+    ("an average of 10**400", overall(avg_steps=10 ** 400), NOT_FINITE),
+    ("passed of 10**400", overall(passed=10 ** 400), NOT_FINITE),
+    ("an average of 1e400", literally("1e400"), NOT_FINITE),
+    ("a NaN average", overall(avg_seconds=float("nan")), NOT_FINITE),
+    ("an Infinity total", overall(total=float("inf")), NOT_FINITE),
+    ("a -Infinity average", overall(avg_steps=float("-inf")), NOT_FINITE),
+    ("a NaN expected", lambda path: edited(path, with_expected("emea-march", float("nan"))), NOT_FINITE),
+    ("a negative total", overall(passed=5, total=-2), NO_SENSE),
+    ("more passed than total", overall(passed=5, total=4), NO_SENSE),
+    ("negative passed", overall(passed=-1), NO_SENSE),
+    ("a total that is not whole", overall(total=4.5), NO_SENSE),
+    ("a negative average", overall(avg_input_tokens=-1), "'summary.overall.avg_input_tokens' is below 0"),
+]
+
+
+# Review finding 4: a hostile or nonsensical file is one refusal line, never a traceback or a meaningless figure
+@pytest.mark.parametrize("damage, reason", [case[1:] for case in HOSTILE], ids=[case[0] for case in HOSTILE])
+def test_a_hostile_or_nonsensical_file_is_refused_with_one_line(monkeypatch, tmp_path, capsys, damage, reason):
+    old, new = pair(tmp_path)
+    damage(old)
+    assert refusal(old, old) == f"{old}: {reason}"
+    monkeypatch.setattr("sys.argv", ["harness", "compare", str(new), str(old)])
+    assert main() == 2
+    printed = capsys.readouterr()
+    assert printed.out == "" and printed.err == f"harness: error: {old}: {reason}\n"
+
+
+# Review finding 5: with different repeats the counts are of different numbers of runs
+def test_failure_reason_headings_state_each_sides_runs_when_the_repeats_differ(tmp_path):
+    old = write_scorecard(tmp_path / "old.json", [run("emea-march", repeat, passed=False) for repeat in (1, 2)])
+    new = write_scorecard(tmp_path / "new.json", [run("emea-march", repeat, passed=False) for repeat in (1, 2, 3, 4)])
+    lines = block(render(compared(old, new)), "Failure reasons")
+    assert re.split(r"\s{2,}", lines[0]) == ["Failure reasons", "old (of 2 per question)", "new (of 4 per question)"]
+    assert lines[1].split() == ["overall", "wrong", "number", "2", "4"]
+    assert len({len(line) for line in lines}) == 1
+    same = block(render(compared(old, old)), "Failure reasons")
+    assert same[0].split() == ["Failure", "reasons", "old", "new"]
+
+
+# Review finding 6
+def test_a_listed_question_with_no_runs_is_refused_naming_the_file_and_the_question(tmp_path):
+    old, new = pair(tmp_path)
+    edited(new, lambda card: card.update(runs=[row for row in card["runs"] if row["question_id"] != "emea-march"]))
+    assert refusal(old, new) == f"{new}: question 'emea-march' has no runs"
+    assert refusal(new, old) == f"{new}: question 'emea-march' has no runs"
+
+
+# Review finding 6
+def test_question_ids_that_repeat_an_id_are_refused_naming_the_file(tmp_path):
+    old, new = pair(tmp_path)
+    edited(old, lambda card: card["setup"]["question_ids"].append("emea-march"))
+    assert refusal(old, new) == f"{old}: 'setup.question_ids' lists a question more than once"
+    assert refusal(old, old) == f"{old}: 'setup.question_ids' lists a question more than once"
+
+
+# Review finding 7
+def test_each_module_docstring_says_what_the_module_does_now():
+    assert "render" not in compare_module.__doc__.split("\n")[0]
+    assert "reads, checks and compares" in compare_module.__doc__
+    assert "A1" in compare_text_module.__doc__ and "D6" in compare_text_module.__doc__

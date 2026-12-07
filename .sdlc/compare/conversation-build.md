@@ -25,3 +25,16 @@
 - Files: `harness/compare.py` (265), `harness/compare_text.py` (new, 126), `harness/__main__.py` (docstring, import), `README.md`, `tests/test_compare.py`. Existing test lines changed: the `from harness.compare import ... render` line became two import lines (`render` from `harness.compare_text`), plus two new module imports. No assertion changed.
 - Choices: `clean(value, limit=60)` lives in `compare.py` (so it still imports only json and pathlib) and is used by refusals and by `compare_text`; reasons cut to 120, other values to 60, a cut ends in `…`; paths are printed as typed, uncleaned (they are the user's arguments, not file content); commits print 7 characters; an empty value prints `(empty)`; a setup with no `limits` or `code` is still compared (commit unknown); each run row must now hold `passed` and `failure_reason`, and a summary `failure_reasons`; wrong types read `<file>: '<field>' is not a number | text | an object | true or false`.
 - tasks.md status and ticks were not edited (the sandbox may only append here).
+
+## 2026-12-07 — Review fix round, findings 1-7 (sandbox, headless)
+- Red: 21 new test cases failed on their own assertions (`DID NOT RAISE CompareError`, `KeyError: 'usage_runs'`, `['1.1', '1.1', '+0.1']`, raw `ValueError`/`RecursionError`, `(nan vs nan)`, `(399971.0 vs None)`). Green: whole suite 233 passed.
+- Files: `harness/compare.py` (299), `harness/compare_text.py` (155), `tests/test_compare.py`. No existing test line changed; no new module.
+- 1 (A2): `_same_expected` uses `math.isclose(rel_tol=1e-9)` for two numbers (bool excluded), equality otherwise.
+- 2: the printed difference is worked out in `compare_text._printed_diff` from the two rounded sides; `compare`'s `diff` stays the difference of the stored averages (commented in `_difference`).
+- 3 (A3): each line gains `usage_runs` (`{side: {input_tokens, output_tokens}}`, counted from `runs`); the text adds ` (k/n)` when k is below that line's total and the average is not n/a.
+- 4: `json.loads` hooks (`parse_constant`, `parse_float`, `parse_int` → `_finite`) refuse NaN, Infinity and any number too large for a float anywhere in the file; `_load` also catches `ValueError`, `RecursionError`, `OverflowError`; a tally needs whole `0 <= passed <= total` and averages not below 0.
+- 5: with different repeats the failure-reason headings read `old (of 2 per question)`, `new (of 4 per question)`.
+- 6: a listed question with no run rows is `<file>: question '<id>' has no runs` (checked after its summary entry, so the existing "is missing 'summary.per_question.<id>'" refusal still comes first); repeated ids are `<file>: 'setup.question_ids' lists a question more than once`.
+- 7: both docstrings corrected (A1 cited).
+- Room in compare.py came from `_expected` (one comprehension) and `_difference` (one return); it has 1 line left, so any further check there needs a user-approved split.
+- Left as is: `-0.0` in a file still prints as `-0.0`; no notice for a summary that disagrees with its runs (user's decision).

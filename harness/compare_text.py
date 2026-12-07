@@ -1,7 +1,7 @@
 """The comparison worked out by harness.compare, as plain text: one helper per printed block.
 
 Kept apart from reading, checking and comparing so each file stays within the size limit
-(.sdlc/compare/technical-design.md, D1 and D6).
+(.sdlc/compare/technical-design.md, amendment A1 to D1, and D6).
 """
 
 from harness.compare import FIGURES, REASON_WIDTH, clean
@@ -20,7 +20,7 @@ def render(comparison: dict) -> str:
     Every string that came from a scorecard file goes through clean() on its way in (D4).
     """
     return "\n".join([*_header(comparison), *_notices(comparison["notices"]), "", *_table(comparison), "",
-                      *_failure_reasons(comparison["failure_reasons"]), "", _caution(comparison)])
+                      *_failure_reasons(comparison), "", _caution(comparison)])
 
 
 def _header(comparison: dict) -> list:
@@ -73,10 +73,31 @@ def _cells(line: dict) -> list:
     passed = line["passed"]
     cells = [clean(line["question"]), _count(passed["old"]), _count(passed["new"]), _signed(passed["change"], 1) + " pt"]
     for figure, (_, decimals) in FIGURES.items():
-        values = line[figure]
-        cells += [_number(values["old"], decimals), _number(values["new"], decimals),
-                  _signed(values["diff"], decimals)]
+        old, new = line[figure]["old"], line[figure]["new"]
+        cells += [_number(old, decimals) + _coverage(line, figure, "old"),
+                  _number(new, decimals) + _coverage(line, figure, "new"),
+                  _signed(_printed_diff(old, new, decimals), decimals)]
     return cells
+
+
+def _printed_diff(old, new, decimals: int):
+    """The difference of the two averages as they are printed, so a row always adds up to the eye (review finding 2).
+
+    Worked out here, not in compare: its 'diff' stays the true difference of the stored averages, and with each side
+    rounded on its own that one can print as 1.1  1.1  +0.1.
+    """
+    if old is None or new is None:
+        return None
+    return round(new, decimals) - round(old, decimals)
+
+
+def _coverage(line: dict, figure: str, side: str) -> str:
+    """' (1/3)' beside a token average that covers only some of that side's runs for the line (amendment A3)."""
+    reported, runs = line["usage_runs"][side].get(figure), line["passed"][side][1]
+    # No count beside n/a (no run reported usage), nor when every run did: the average then means what it says.
+    if line[figure][side] is None or reported is None or reported >= runs:
+        return ""
+    return f" ({reported}/{runs})"
 
 
 def _count(passes: tuple) -> str:
@@ -98,7 +119,8 @@ def _signed(value, decimals: int) -> str:
     return f"{value:+,.{decimals}f}"
 
 
-def _failure_reasons(reasons: dict) -> list:
+def _failure_reasons(comparison: dict) -> list:
+    reasons = comparison["failure_reasons"]
     groups = [("overall", reasons["overall"]),
               *[(clean(question["question"]), question["reasons"]) for question in reasons["questions"]]]
     # The label is printed once, beside the first reason of its group.
@@ -106,13 +128,20 @@ def _failure_reasons(reasons: dict) -> list:
             for label, counts in groups for index, count in enumerate(counts)]
     if not rows:
         return ["Failure reasons", "  none on either side"]
-    rows.insert(0, ["", "", "old", "new"])
+    rows.insert(0, ["", "", *_count_headings(comparison["old"]["repeat"], comparison["new"]["repeat"])])
     widths = [max(len(row[column]) for row in rows) for column in range(4)]
     lines = [f"  {row[0]:<{widths[0]}}  {row[1]:<{widths[1]}}  {row[2]:>{widths[2]}}  {row[3]:>{widths[3]}}"
              for row in rows]
     # The heading shares its line with the two count columns.
     lines[0] = "Failure reasons" + lines[0][len("Failure reasons"):]
     return lines
+
+
+def _count_headings(old_repeat: int, new_repeat: int) -> list:
+    if old_repeat == new_repeat:
+        return ["old", "new"]
+    # Counts out of different numbers of runs are not comparable as they stand (review finding 5).
+    return [f"old (of {old_repeat} per question)", f"new (of {new_repeat} per question)"]
 
 
 def _caution(comparison: dict) -> str:
