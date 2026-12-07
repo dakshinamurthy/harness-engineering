@@ -39,7 +39,7 @@ def step_with_retries(session: ModelSession, limits: Limits, trace: Trace, waite
             waited.retries += 1
             waited.seconds += seconds
             # The message was already cleaned of the API key by the adapter that raised it (D8).
-            trace.event("model_retry",
+            trace.notice("model_retry",
                         f"{error.status}: waiting {seconds:g}s (retry {retries} of {limits.max_model_retries})",
                         attempt=retries, status=error.status, wait_seconds=seconds, reason=str(error))
             wait(seconds)

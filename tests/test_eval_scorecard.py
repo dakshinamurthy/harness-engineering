@@ -275,9 +275,10 @@ def test_eval_row_of_a_retried_run_passes_and_records_the_retry(monkeypatch, tmp
     assert row["passed"] and row["failure_reason"] == "" and row["steps"] == 2
     assert (row["model_retries"], row["retry_wait_seconds"]) == (1, 15) and no_real_waiting == [15]
     expected = con.execute(golden_sql("emea-march")).fetchone()[0]
-    # An eval run has echo off, so the retry adds no line and the row's line has no new column.
+    # An eval run is quiet, but a wait is announced (amendment A1); the row's line has no new column.
     assert capsys.readouterr().out.splitlines() == [
         "1 runs (1 questions x 1) with local (qwen2.5:14b)",
+        "model_retry  emea-march-r1  429: waiting 15s (retry 1 of 3)",
         f"PASS  {'emea-march':<22} repeat 1/1  expected {expected:,.2f}  got {expected}  steps 2  calls 2  "
         f"warnings 0  {row['trace']}",
         "",

@@ -132,10 +132,19 @@ def test_each_retry_writes_a_trace_event_and_prints_a_line(con, limits, tmp_path
     assert "model_retry    503: waiting 40s (retry 2 of 3)\n" in printed
 
 
-# TC-016
-def test_no_retry_line_is_printed_when_echo_is_off(con, limits, tmp_path, capsys):
+# TC-016, amendment A1: a quiet run still says it is waiting, so a long wait does not look like a hang
+def test_a_quiet_run_prints_only_the_retry_line(con, limits, tmp_path, capsys):
     run(con, limits, tmp_path, [busy(), *good_turns(con)])
-    assert len(retry_events(tmp_path)) == 1 and "waiting" not in capsys.readouterr().out
+    assert len(retry_events(tmp_path)) == 1
+    assert capsys.readouterr().out == "model_retry  429: waiting 15s (retry 1 of 3)\n"
+
+
+# Amendment A1: the quiet line names the run through the trace's label
+def test_a_quiet_labelled_run_names_itself_in_the_retry_line(con, limits, tmp_path, capsys):
+    session = ScriptedSession([busy(), *good_turns(con)])
+    trace = Trace(tmp_path, "test", echo=False, label="emea-march-r2")
+    run_agent(session, Toolbox(con, limits), limits, trace)
+    assert capsys.readouterr().out == "model_retry  emea-march-r2  429: waiting 15s (retry 1 of 3)\n"
 
 
 # TC-017

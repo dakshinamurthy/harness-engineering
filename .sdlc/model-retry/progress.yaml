@@ -16,8 +16,8 @@ phases:
   security: { status: skipped, skipped_by: user, verbatim: "Yes, approve and skip" }
   plan: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes" } }
   eval-plan: { status: skipped, reason: "not AI-driven" }
-  build: { status: in_progress, current_task: null }
-  verify: { status: pending }
+  build: { status: completed, completed_at: 2026-12-07, tasks: "T-001 ab36566, T-002 afc3518, T-003 c8fc902, amendment A1" }
+  verify: { status: completed, completed_at: 2026-12-07, by: "arbiter (edge), offline part", evidence: "suite green on the commit; scripted main() eval: one 429, waited 15 (recorded), PASS, model_retries 1, retry_wait_seconds 15", real_model_run: "the user's; not a merge condition" }
   review: { status: pending }
 autonomy_log:
   - at: "2026-12-07"
@@ -98,5 +98,33 @@ autonomy_log:
       - "edge: README says 'harness ask' prints the retry line, true (ask echo on, __main__.py:84). An eval run uses echo=False (evals.py:49), so it prints nothing during a wait of up to 105 s; the model_retry event is still written to the trace. This meets R-006 ('prints one line when echo is on') and Q-D; TC-019 asserts it. Observation for the user."
       - "edge: tasks.md still shows T-003 todo; the commit must set it done. T-003 touches only G-3 modules; tests/test_eval_scorecard.py is in no goal module list (design D5/P-1)"
       - "edge: sandbox choices where docs were silent (no new test imports, local busy() helper, TC-020/021 check the summary, README quotes default ' (after 3 retries)') are plain and within TC-019..TC-022"
+    model: sonnet
+    answered: null
+  - at: 2026-12-07
+    proposal: "Commit amendment A1 (Trace.notice, step_with_retries calls it, README sentence, two test files, technical-design.md A1) on feature/model-retry under SA-1, with the .sdlc/model-retry records"
+    source: amendment A1 (user: "Yes, add and verify")
+    verdict: edge
+    goal: G-3
+    reasons:
+      - "hard stops clear: user-approved amendment (no change to an approved decision beyond A1); no push/merge, no paid call, no key read, no prompt or tool text change, no new module; SA-1 covers an approved amendment on the feature branch; evals/results/ and the gemini draft must stay out of the commit (add files by path)"
+      - "budgets: no new attempt counted against T-003; not over half"
+      - "evidence: pytest 302 passed (re-run by arbiter, 5.3 s); I-2 kept (tests offline, no sleep); I-3 kept (trace.py 36 lines, notice 4 lines); I-4 kept (answer gate, SQL, schema_version untouched; echo-on output unchanged, test at test_model_retry.py:132 still asserts it); I-5 kept; I-6 kept (printed line has kind, label, status, wait only; reason stays in the event, already cleaned); I-7 kept"
+      - "I-1: read literally it is strained: TC-016's assertion (no line when echo off) is reversed and TC-019's expected output gains a line. Both tests were added by this feature (not on main), and the reversal is the user's own amendment, so the intent of I-1 (do not weaken pre-existing tests) holds, but the user should be told"
+      - "edge: harness/trace.py is in no goal's module list (A1 names it; contract not amended)"
+      - "edge: printed form differs from the example shown to the user (kind prefix; r1 not r2 is only the example's run number)"
+      - "edge: three tests changed or added, not one; Trace gains label and notice; only eval uses echo=False in product code (evals.py:49), so no other caller changes"
+    model: sonnet
+    answered: null
+  - at: 2026-12-07
+    proposal: "Rule the verify gate passed on its offline part (suite green; scripted eval run with one 429)"
+    source: verify gate
+    verdict: edge
+    goal: G-1, G-2, G-3
+    reasons:
+      - "hard stops clear: script writes to a temporary folder, no paid call, no key (api_key is a dummy), git status unchanged after the arbiter ran it"
+      - "arbiter re-ran the script: exit 0, one 429, line 'model_retry  emea-march-r1  429: waiting 15s (retry 1 of 3)', PASS, waits [15], model_retries 1, retry_wait_seconds 15, one model_retry event, 0.47 s total; meets verified_means item 2 and DoD verify item 2 (via main(), per P-5)"
+      - "verified_means item 1 (suite green on the commit) is proven on the working tree only; stays open until the orchestrator re-runs after committing"
+      - "verified_means item 3 / DoD verify item 3: real-model run not a merge condition; feature changes neither what the model sees nor how answers are judged"
+      - "edge: the scripted run shows only the pass-after-wait path; no-retry-on-permanent-error and failure-after-last-retry are proven by unit tests (TC-009, TC-014, TC-015) not by this run; the script lives in the scratchpad, not the repo"
     model: sonnet
     answered: null

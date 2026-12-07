@@ -75,3 +75,7 @@ All offline. The scripted session raises `ModelUnavailable(status=...)` for chos
 ## Source control
 
 Branch `feature/model-retry` from `main` (c83a5f4). Commits per task under SA-1.
+
+## Amendment approved at the T-003 checkpoint (2026-12-07, user: "Yes, add and verify")
+
+- **A1, extends R-006 and D8**: a retry is announced even in a quiet run. `Trace.notice` writes the event like `Trace.event` and, when echo is off, prints one line: the kind, the trace's label and the summary (`model_retry  emea-march-r2  429: waiting 15s (retry 1 of 3)`). `step_with_retries` calls it. Why: `harness eval` runs with echo off, so a wait of up to 105 s printed nothing and looked like a hang. Two of this feature's own tests change to match: the echo-off test in `tests/test_model_retry.py` and the printed lines in TC-019. Files: `harness/trace.py`, `harness/model_retry.py`, `README.md`, those two test files.

@@ -67,7 +67,7 @@ Change both under `[limits]` in `harness.toml`: `max_model_retries` is the numbe
 there are more retries than entries).
 
 Each retry writes a `model_retry` event to the trace (attempt, status, wait in seconds, reason), and
-`harness ask` prints a line such as `429: waiting 15s (retry 1 of 3)`. Each scorecard row has
+`harness ask` and `harness eval` print a line such as `429: waiting 15s (retry 1 of 3)`, so a wait does not look like a hang; in an eval the line names the run (`model_retry  emea-march-r2  429: ...`). Each scorecard row has
 `model_retries` (how many retries the run made) and `retry_wait_seconds` (the total it waited); both are 0
 for a run with none. A row's `seconds` is wall-clock time, so it includes the waits.
 
