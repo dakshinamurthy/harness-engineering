@@ -1,0 +1,56 @@
+feature: explanation-check
+created: 2026-12-07
+lane: full
+autonomy_mode: moderate
+request_verbatim:
+  - "Compare command,Check the explanation,Structure-aware SQL lints,Claude Code as a provider"
+  - "Compare, explanation, lints, Claude Code (Recommended)"
+  - "continue"
+definition_of_done: { source: .sdlc/definition-of-done.yaml, by: user, verbatim: "Yes, use it" }
+stacks:
+  backends:
+    - { name: backend, language: python, framework: none, test_framework: pytest, source_dirs: [harness], test_dir: tests }
+  frontends: []
+source_control: { branch: feature/explanation-check, base_branch: main, created_at: 2026-12-07 }
+phases:
+  spec: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, approve both", answers: { Q-A: "reject figures worked out in the head", Q-B: "hard gate", Q-C: "keep graded_on, add answer_checks, compare notices", Q-D: "check caveats too", Q-E: "state the rule in the prompt and tool description" } }, tokens: 167939, artifact: feature-spec.md, conversation_artifact: conversation-spec.md }
+  design: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, approve and skip" }, grill: { rounds: 1, decisions: 8, answered_by: arbiter }, dod: "all three design items met" }
+  security: { status: skipped, skipped_by: user, verbatim: "Yes, approve and skip" }
+  plan: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, start T-001", answers: { P-1: "hand-built results accepted (design amendment A1)" } }, tokens: 185331, dod: "both plan items reported met (4 tasks; every R, Q and D mapped)", drift_notes: ["spec R-006 reads a non-text answer as text; design D2 rejects it; design followed"] }
+  eval-plan: { status: skipped, skipped_by: user, verbatim: "Yes, start T-001" }
+  build: { status: in_progress, current_task: T-002, tasks: { T-001: { status: done, approval: { by: agent, mode: moderate, arbiter: edge }, tests: "355 passed (orchestrator and arbiter reruns)", tokens: 143398, committed: true, commit_basis: "SA-1", open_for_user: ["R-003(b) rounding match looser than its examples: proposed 5% cap", "four choices where the rules are silent"] } } }
+  verify: { status: pending }
+  review: { status: pending }
+autonomy_log:
+  - at: 2026-12-07
+    proposal: "Settle design decisions D1-D8 in the draft for the user's approval"
+    source: design grill
+    verdict: edge
+    goal: G-1
+    reasons: ["D2-D8 inside", "D1 edge: new module answer_figures.py is in no goal's module list; named in the design for the user to approve"]
+    model: sonnet
+    answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "Plan decisions P-2, P-3, P-5, P-6 (inside); P-4 append text_rejections to the ROW_FIELDS two tests compare against (edge); P-7 follow the design on non-text answers (edge)"
+    source: plan gate
+    verdict: edge
+    goal: G-3
+    reasons: ["P-4: assertion stays exact equality; R-005 'no assertion changed' has two readings", "P-7: spec and design disagree; design followed with a drift note"]
+    model: sonnet
+    answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "P-1 build the golden cases' query results by hand from golden-data.json rows, with a warehouse guard test"
+    source: plan gate
+    verdict: outside
+    goal: G-2
+    reasons: ["changes approved design decision D7 ('built from the test warehouse')"]
+    model: sonnet
+    answered: 2026-12-07
+  - at: 2026-12-07
+    proposal: "Mark T-001 done; commit it on feature/explanation-check under SA-1"
+    source: build per-task gate
+    verdict: edge
+    goal: G-1
+    reasons: ["24 golden cases as marked; 355 passed on arbiter rerun", "tokens 72% of budget", "R-003(b) implemented as approved but looser than its examples: for the user", "non-text input raises in this module; T-002's type check must guard it"]
+    model: sonnet
+    answered: null
