@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GOLDEN = ROOT / "evals/golden.toml"
 ROW_FIELDS = ["question_id", "repeat", "passed", "expected", "headline_value", "steps", "tool_calls", "warnings",
               "rejected_answers", "tool_errors", "recovered_tool_calls", "input_tokens", "output_tokens",
-              "seconds", "failure_reason", "trace"]
+              "seconds", "failure_reason", "trace", "model_retries", "retry_wait_seconds"]
 PROFILE_FIELDS = {"name", "provider", "model", "effort", "max_tokens", "fallbacks",
                   "recover_text_tool_calls", "base_url"}
 USAGE = {"input_tokens": 100, "output_tokens": 10}
@@ -258,3 +258,69 @@ def test_exit_code_is_zero_only_when_every_row_passed(monkeypatch, tmp_path, war
     script(monkeypatch, right_answer(con, "emea-march") if answer_right else wrong_answer())
     assert main() == exit_code
     assert len(list((tmp_path / "evals" / "results").iterdir())) == 1
+
+
+def busy():
+    return ModelUnavailable("Model server error 429: slow down", status=429)
+
+
+# model-retry TC-019
+def test_eval_row_of_a_retried_run_passes_and_records_the_retry(monkeypatch, tmp_path, warehouse_path, con, capsys,
+                                                                 no_real_waiting):
+    command_line(monkeypatch, tmp_path, warehouse_path)
+    script(monkeypatch, [busy(), *right_answer(con, "emea-march")])
+    assert main() == 0
+    (path,) = (tmp_path / "evals" / "results").iterdir()
+    (row,) = json.loads(path.read_text())["runs"]
+    assert row["passed"] and row["failure_reason"] == "" and row["steps"] == 2
+    assert (row["model_retries"], row["retry_wait_seconds"]) == (1, 15) and no_real_waiting == [15]
+    expected = con.execute(golden_sql("emea-march")).fetchone()[0]
+    # An eval run has echo off, so the retry adds no line and the row's line has no new column.
+    assert capsys.readouterr().out.splitlines() == [
+        "1 runs (1 questions x 1) with local (qwen2.5:14b)",
+        f"PASS  {'emea-march':<22} repeat 1/1  expected {expected:,.2f}  got {expected}  steps 2  calls 2  "
+        f"warnings 0  {row['trace']}",
+        "",
+        f"Scorecard: {path}",
+        "local (qwen2.5:14b): 1/1 passed"]
+
+
+# model-retry TC-020: the limits fixture leaves the retry settings at their defaults (3 retries; 15, 30, 60 s)
+def test_eval_row_of_a_run_that_gave_up_fails_with_the_reason_and_its_counts(monkeypatch, tmp_path, warehouse_path,
+                                                                              limits, no_real_waiting):
+    config = make_config(tmp_path, warehouse_path, limits)
+    opened = script(monkeypatch, [busy(), busy(), busy(), busy()])
+    run_evals(config, GOLDEN, "emea-march")
+    card = only_scorecard(config)
+    (row,) = card["runs"]
+    assert card["status"] == "complete" and not row["passed"] and row["headline_value"] is None
+    assert row["failure_reason"] == "Model server error 429: slow down (after 3 retries)"
+    assert row["failure_reason"].endswith(" (after 3 retries)")
+    assert (row["model_retries"], row["retry_wait_seconds"]) == (3, 105)
+    assert opened[0].turns == [] and no_real_waiting == [15, 30, 60]
+    assert card["summary"]["failure_reasons"] == {row["failure_reason"]: 1}
+
+
+# model-retry TC-021
+def test_retry_fields_are_last_default_to_zero_and_keep_schema_version_1(monkeypatch, tmp_path, warehouse_path, con,
+                                                                         limits):
+    config = make_config(tmp_path, warehouse_path, limits)
+    script(monkeypatch, right_answer(con, "emea-march"))
+    (row,) = run_evals(config, GOLDEN, "emea-march")
+    last_two = list(type(row).__dataclass_fields__.values())[-2:]
+    assert [(field.name, field.type, field.default) for field in last_two] == [
+        ("model_retries", int, 0), ("retry_wait_seconds", float, 0)]
+    card = only_scorecard(config)
+    assert card["schema_version"] == 1
+    assert list(card["runs"][0])[-2:] == ROW_FIELDS[-2:] == ["model_retries", "retry_wait_seconds"]
+    assert (card["runs"][0]["model_retries"], card["runs"][0]["retry_wait_seconds"]) == (0, 0)
+    assert "retries" not in json.dumps(card["summary"])
+
+
+# model-retry TC-022
+def test_readme_names_the_retried_statuses_both_settings_and_both_fields():
+    readme = (ROOT / "README.md").read_text()
+    for status in ("429", "500", "502", "503", "504", "529"):
+        assert status in readme
+    for name in ("max_model_retries", "model_retry_waits", "model_retries", "retry_wait_seconds"):
+        assert f"`{name}`" in readme

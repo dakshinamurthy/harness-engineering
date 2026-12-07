@@ -16,7 +16,7 @@ phases:
   security: { status: skipped, skipped_by: user, verbatim: "Yes, approve and skip" }
   plan: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes" } }
   eval-plan: { status: skipped, reason: "not AI-driven" }
-  build: { status: in_progress, current_task: T-003 }
+  build: { status: in_progress, current_task: null }
   verify: { status: pending }
   review: { status: pending }
 autonomy_log:
@@ -81,5 +81,22 @@ autonomy_log:
       - "I-6 kept: TC-017 shows the fake key absent from trace, printed output, event reasons and final reason"
       - "retry rule read against D3, D4, D8, D9, D12 and R-001..R-004, R-006, R-007: no defect found (count, last-entry repeat, cap on retry-after only, 429 then 401, zero retries, counts on the failure path all correct)"
       - "edge: tests/conftest.py is in no goal's module list (design D5/P-2 names it); RunResult counts are filled in run_agent, not run, where docs were silent"
+    model: sonnet
+    answered: null
+  - at: 2026-12-07
+    proposal: "Approve T-003 and commit it on feature/model-retry under SA-1 (README.md, harness/evals.py, harness/scorecard.py, tests/test_eval_scorecard.py, tasks.md/progress.yaml); do not start verify, review or merge"
+    source: build per-task gate T-003
+    verdict: edge
+    goal: G-3
+    reasons:
+      - "hard stops clear: no push/merge, no paid call, no key read, no prompt or tool text change, no new module, feature branch only, SA-1 covers it; evals/results/ and the gemini draft stay untracked; verify, review, merge wait for the user"
+      - "budgets: attempts 1/2, sandbox tokens 89953/200000 (45%, not over half)"
+      - "evidence: pytest 301 passed in 5.5 s (297 at HEAD); git diff tests/ removes one line, ROW_FIELDS, extended per approved P-3 (exact list comparison kept), so I-1 kept; tests offline with no_real_waiting (I-2); no dependency (I-5); compare.py, compare_read.py, compare_text.py unchanged"
+      - "I-3 kept: evals.py 103 lines, scorecard.py 148, additions are fields and a copy"
+      - "I-4 kept: schema_version 1 (TC-021), fields last with default 0; I-6, I-7 untouched by the diff"
+      - "README read against model_retry.py, config.py, trace.py: statuses, defaults 3 and 15/30/60, retry-after cap 120, 0 turns off, last wait repeats, event fields, row fields, ' (after 3 retries)' all match the code; no inaccuracy found"
+      - "edge: README says 'harness ask' prints the retry line, true (ask echo on, __main__.py:84). An eval run uses echo=False (evals.py:49), so it prints nothing during a wait of up to 105 s; the model_retry event is still written to the trace. This meets R-006 ('prints one line when echo is on') and Q-D; TC-019 asserts it. Observation for the user."
+      - "edge: tasks.md still shows T-003 todo; the commit must set it done. T-003 touches only G-3 modules; tests/test_eval_scorecard.py is in no goal module list (design D5/P-1)"
+      - "edge: sandbox choices where docs were silent (no new test imports, local busy() helper, TC-020/021 check the summary, README quotes default ' (after 3 retries)') are plain and within TC-019..TC-022"
     model: sonnet
     answered: null

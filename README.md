@@ -54,6 +54,26 @@ one row per run, and a summary (pass rates, averages, failure reasons). Scorecar
 no API key, so the ones worth keeping are safe to commit. A file with
 `"status": "incomplete"` is from an eval that was stopped before it finished.
 
+## When the model server is busy
+
+A model call that the server refuses with status 429, 500, 502, 503, 504 or 529 is made again after a wait,
+instead of failing the run. The step counts once. A 400, 401, 403 or 404, a server that cannot be reached
+and missing credentials are not retried: the run fails at once with the reason.
+
+By default a call is retried up to 3 times, after waits of 15, 30 and 60 seconds. If the server sends a
+`retry-after` that is longer than the scheduled wait, the harness waits that long instead, up to 120 seconds.
+Change both under `[limits]` in `harness.toml`: `max_model_retries` is the number of retries per model call
+(0 turns retrying off) and `model_retry_waits` lists the seconds before each retry (the last one repeats if
+there are more retries than entries).
+
+Each retry writes a `model_retry` event to the trace (attempt, status, wait in seconds, reason), and
+`harness ask` prints a line such as `429: waiting 15s (retry 1 of 3)`. Each scorecard row has
+`model_retries` (how many retries the run made) and `retry_wait_seconds` (the total it waited); both are 0
+for a run with none. A row's `seconds` is wall-clock time, so it includes the waits.
+
+A provider that keeps refusing, for example because a quota is used up, uses up the retries: the run then
+fails with the provider's reason followed by ` (after 3 retries)`.
+
 ## Compare two scorecards
 
 ```bash
@@ -84,6 +104,7 @@ Tests use a scripted fake model, so they need no API or server: `.venv/bin/pytho
 | Guardrails | `harness/sql_runner.py` | Read-only connection, single SELECT, timeout, row cap |
 | Verification | `harness/checks.py` | SQL lints from the catalog, result checks, evidence check on answers |
 | Loop and budgets | `harness/loop.py` | Step, error and submit budgets; nudges; the answer gate |
+| Model retries | `harness/model_retry.py` | Which refusals are temporary, how long to wait, when to give up |
 | Models | `harness/models/` | One adapter per provider, keeping native message history |
 | Trace | `harness/trace.py` | One JSON line per event in `runs/` |
 | Evals | `harness/evals.py`, `harness/scorecard.py`, `evals/golden.toml` | Golden questions graded on the headline number; one scorecard per eval in `evals/results/` |
