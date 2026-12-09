@@ -1,5 +1,6 @@
 # In force from 2026-12-09. Approved by the user: "Yes, approve and start". Same terms as sql-lints' contract, with goals and invariants for this feature.
 # Amended 2026-12-09, approved by the user ("Yes, approve"): harness/curated.py added to G-1 and G-2.
+# Amended 2026-12-09, approved by the user ("Amend I-6 and N-1"): I-6 allows the unedited build_warehouse's short-lived temp CSVs.
 feature: lakehouse-data
 
 goals:
@@ -26,7 +27,7 @@ invariants:
   - { id: I-3, rule: "Code limits hold: functions <= 40 lines, files <= 300, nesting <= 3, complexity <= 10, <= 4 parameters." }
   - { id: I-4, rule: "No edit to harness.toml, harness/catalog.py, harness/tools.py, harness/loop.py, harness/evals.py, evals/golden.toml, the prompt or any tool text (N-2)." }
   - { id: I-5, rule: No new dependency. }
-  - { id: I-6, rule: "The build writes only under data/lake/ or a folder a test passes in (N-1)." }
+  - { id: I-6, rule: "The build writes only under data/lake/ or a folder a test passes in (N-1), except the short-lived CSVs the unedited build_warehouse writes in the system temp folder and removes when it returns." }
   - { id: I-7, rule: "What init-data produces is unchanged; harness/warehouse.py may change only as far as the approved design says, to share its row logic (Q-E)." }
   - { id: I-8, rule: "The as-of date is parsed to a date before any use in SQL or a path (N-4)." }
 

@@ -65,7 +65,7 @@ The last refund arrives on 2026-05-14; 14 of 145 refunds arrive after 30 April.
 
 | ID | Rule | How it is checked |
 |---|---|---|
-| N-1 | The build never writes outside `data/lake/` (or the folder a test passes in). | Tests build into a temporary folder and assert nothing else changed; review reads every write path. |
+| N-1 | The build never writes outside `data/lake/` (or the folder a test passes in), except the short-lived CSVs the unedited `build_warehouse` writes in the system temp folder and removes when it returns (amended 2026-12-09, user: "Amend I-6 and N-1"). | Tests build into a temporary folder and assert nothing else changed; review reads every write path. |
 | N-2 | The agent's path to data is not changed: no edit to `harness.toml`, `harness/catalog.py`, `harness/tools.py`, `harness/loop.py`, `harness/evals.py` or `evals/golden.toml`. | `git diff --stat main` on the branch lists none of them. |
 | N-3 | No model call, paid or free, in code, tests or verification. | Tests run with no key set; review. |
 | N-4 | The "as of" date is never pasted into SQL or a path as raw text. | It is parsed to a date first; review reads each use. |
