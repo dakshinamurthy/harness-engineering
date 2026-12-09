@@ -76,3 +76,11 @@ autonomy_log:
     reasons: ["changes a user-approved invariant and spec rule; user's decision"]
     model: sonnet
     answered: 2026-12-09, user approved ("Amend I-6 and N-1")
+  - at: 2026-12-09
+    proposal: "Commit N-e atomic rebuild on fix/lake-atomic-rebuild as a review fix round; then ask user about merge"
+    source: review gate
+    verdict: edge
+    goal: G-1, G-2
+    reasons: ["D-1 and D-4 kept, only the order changes; deletes still only raw, clean, tmp", "SA-1 says 'on the feature branch'; this is a new branch off main, user approved the branch", "the arbiter's defect (a failed second rename lost the parked layer) fixed with a rollback and a test", "merge to main is the user's"]
+    model: sonnet
+    answered: 2026-12-09
