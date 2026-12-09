@@ -98,24 +98,46 @@ def build_layers(root: Path) -> Path:
     """Replace the raw and cleaned layers under `root` and return the cleaned folder."""
     root = root.resolve()
     _refuse_unsafe_layers(root)
-    for name in LAYERS:
-        if (root / name).exists():
-            shutil.rmtree(root / name)
     temporary = root / "tmp"
+    if temporary.exists():
+        shutil.rmtree(temporary)
     temporary.mkdir(parents=True)
     try:
-        # D-1: the old generator runs untouched, into a folder this build owns and removes.
-        source = build_warehouse(temporary / "warehouse.duckdb")
-        con = duckdb.connect()
-        try:
-            con.execute(f"ATTACH {sql_text(source)} AS source (READ_ONLY)")
-            _write_raw(con, root / "raw")
-            _write_clean(con, root)
-        finally:
-            con.close()
+        # The new layers are written whole in tmp/ first, so a build that fails partway
+        # leaves the old raw/ and clean/ in place and curated files still read (review N-e).
+        _write_layers(temporary)
+        _swap_in(temporary, root)
     finally:
         shutil.rmtree(temporary)
     return root / "clean"
+
+
+def _write_layers(temporary: Path) -> None:
+    # D-1: the old generator runs untouched, into a folder this build owns and removes.
+    source = build_warehouse(temporary / "warehouse.duckdb")
+    con = duckdb.connect()
+    try:
+        con.execute(f"ATTACH {sql_text(source)} AS source (READ_ONLY)")
+        _write_raw(con, temporary / "raw")
+        _write_clean(con, temporary)
+    finally:
+        con.close()
+
+
+def _swap_in(temporary: Path, root: Path) -> None:
+    # Renames within one folder are near-instant, so readers see the old layer or the new one;
+    # the old one is parked in tmp/ and removed with it.
+    for name in ("raw", "clean"):
+        parked = temporary / f"old_{name}"
+        if (root / name).exists():
+            (root / name).rename(parked)
+        try:
+            (temporary / name).rename(root / name)
+        except OSError:
+            # Put the old layer back before tmp/ (and the parked copy in it) is removed.
+            if parked.exists():
+                parked.rename(root / name)
+            raise
 
 
 def _refuse_unsafe_layers(root: Path) -> None:

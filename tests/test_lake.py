@@ -421,3 +421,37 @@ def test_the_command_prints_one_line_for_a_database_error(monkeypatch, tmp_path,
     assert main() == 1
     printed = capsys.readouterr()
     assert printed.err == "harness: error: IOException: could not write file\n"
+
+
+# Follow-up: a rebuild that fails keeps the layers it was replacing (code review N-e)
+
+def test_a_failed_rebuild_keeps_the_old_layers_and_curated_files_working(monkeypatch, tmp_path):
+    root = tmp_path / "lake"
+    curated = lake.build_lake(root, date(2026, 3, 31))
+    before = march_figures(curated)
+
+    def broken(con, root):
+        raise duckdb.IOException("disk gave up halfway")
+    monkeypatch.setattr(lake, "_write_clean", broken)
+    with pytest.raises(duckdb.IOException):
+        lake.build_layers(root)
+    assert sorted(entry.name for entry in root.iterdir()) == ["clean", "curated", "raw"]
+    assert march_figures(curated) == before
+    assert scalar(f"SELECT COUNT(*) FROM {raw_rows(root, 'orders')}") == 2292
+
+
+def test_a_failed_swap_puts_the_old_layer_back(monkeypatch, tmp_path):
+    root = tmp_path / "lake"
+    curated = lake.build_lake(root, date(2026, 3, 31))
+    before = march_figures(curated)
+    real_rename = Path.rename
+
+    def rename(self, target):
+        if Path(target) == root.resolve() / "clean" and self.parent.name == "tmp" and self.name == "clean":
+            raise OSError("rename refused")
+        return real_rename(self, target)
+    monkeypatch.setattr(Path, "rename", rename)
+    with pytest.raises(OSError, match="rename refused"):
+        lake.build_layers(root)
+    assert sorted(entry.name for entry in root.iterdir()) == ["clean", "curated", "raw"]
+    assert march_figures(curated) == before
