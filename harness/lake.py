@@ -1,0 +1,157 @@
+"""Builds the lake: raw Parquet stored by arrival day, a cleaned layer, then the curated file.
+
+Design: .sdlc/lakehouse-data/technical-design.md (D-1, D-2, D-4, D-5, D-6, D-8, D-10).
+"""
+
+import shutil
+from datetime import date
+from pathlib import Path
+
+import duckdb
+
+from harness.curated import sql_text, write_curated
+from harness.warehouse import START, build_warehouse
+
+# Characters DuckDB's read_parquet treats as a pattern; a root holding one would read the wrong files.
+GLOB_CHARACTERS = "*?[]{}"
+
+# The only names under the lake root that a build may delete (D-4, N-1).
+LAYERS = ("raw", "clean", "tmp")
+
+# D-2: the day each row arrived, derived from columns the old warehouse already has.
+ARRIVAL_SQL = {
+    "customers": f"SELECT *, DATE '{START.isoformat()}' AS arrived FROM source.customers",
+    "products": f"SELECT *, DATE '{START.isoformat()}' AS arrived FROM source.products",
+    "orders": "SELECT *, order_date AS arrived FROM source.orders",
+    "order_lines": ("SELECT order_lines.*, orders.order_date AS arrived "
+                    "FROM source.order_lines JOIN source.orders USING (order_id)"),
+    "refunds": "SELECT *, refund_date AS arrived FROM source.refunds",
+}
+
+
+class LakeError(Exception):
+    """A lake build that was refused; the message is one line for the command to print."""
+
+
+def parse_as_of(text: str) -> date:
+    """Turn the user's text into a date, so only a date object ever reaches SQL or a path (D-8, I-8)."""
+    try:
+        # The round trip refuses what fromisoformat or strptime alone let through:
+        # 20260301 and 2026-W13-2 (fromisoformat), 2026-3-1 (strptime).
+        as_of = date.fromisoformat(text)
+        if as_of.isoformat() != text:
+            raise ValueError(text)
+    except ValueError:
+        raise LakeError(f"{text!r} is not a date; use YYYY-MM-DD, {START.isoformat()} or later") from None
+    _refuse_early(as_of)
+    return as_of
+
+
+def build_lake(root: Path, as_of: date | None = None) -> Path:
+    """Build all three layers under `root`; return the curated file for `as_of` (default: the last arrival day)."""
+    if as_of is not None:
+        # D-10: checked here too, before anything is written, so it holds for any caller.
+        _refuse_bad_date(as_of)
+    root = _safe_root(root)
+    clean = build_layers(root)
+    if as_of is None:
+        as_of = _latest_arrival(root / "raw")
+    return write_curated(clean, root / "curated" / f"as_of={as_of.isoformat()}.duckdb", as_of)
+
+
+def _refuse_bad_date(as_of: date) -> None:
+    # A datetime is a date subclass but prints with a time, which would reach SQL and the file name (I-8).
+    if type(as_of) is not date:
+        raise LakeError(f"{as_of!r} is not a plain date; pass a datetime.date")
+    _refuse_early(as_of)
+
+
+def _safe_root(root: Path) -> Path:
+    """Refuse a lake root that would send writes or reads somewhere else (N-1); return it resolved."""
+    # Only the root itself: its parents may be links (macOS /tmp is one) and that is not ours to judge.
+    if root.is_symlink():
+        raise LakeError(f"{root} is a symlink; the lake root must be a real folder")
+    if root.exists() and not root.is_dir():
+        raise LakeError(f"{root} is not a folder; the lake root must be a real folder")
+    resolved = root.resolve()
+    found = sorted(set(GLOB_CHARACTERS) & set(str(resolved)))
+    if found:
+        raise LakeError(f"{resolved} holds the glob character(s) {''.join(found)}; choose a lake folder without them")
+    if (resolved / "curated").is_symlink():
+        raise LakeError(f"{resolved / 'curated'} is a symlink; the lake's curated folder must be a real folder")
+    return resolved
+
+
+def _refuse_early(as_of: date) -> None:
+    if as_of < START:
+        raise LakeError(f"{as_of.isoformat()} is before the first day of data; "
+                        f"use {START.isoformat()} or later")
+
+
+def _latest_arrival(raw: Path) -> date:
+    # D-5 names each raw folder arrived=YYYY-MM-DD, so the folders themselves give the last day.
+    days = [folder.name.removeprefix("arrived=") for folder in raw.glob("*/arrived=*")]
+    return date.fromisoformat(max(days))
+
+
+def build_layers(root: Path) -> Path:
+    """Replace the raw and cleaned layers under `root` and return the cleaned folder."""
+    root = root.resolve()
+    _refuse_unsafe_layers(root)
+    for name in LAYERS:
+        if (root / name).exists():
+            shutil.rmtree(root / name)
+    temporary = root / "tmp"
+    temporary.mkdir(parents=True)
+    try:
+        # D-1: the old generator runs untouched, into a folder this build owns and removes.
+        source = build_warehouse(temporary / "warehouse.duckdb")
+        con = duckdb.connect()
+        try:
+            con.execute(f"ATTACH {sql_text(source)} AS source (READ_ONLY)")
+            _write_raw(con, root / "raw")
+            _write_clean(con, root)
+        finally:
+            con.close()
+    finally:
+        shutil.rmtree(temporary)
+    return root / "clean"
+
+
+def _refuse_unsafe_layers(root: Path) -> None:
+    # Deleting or writing through a link would reach outside the lake root (N-1);
+    # a plain file is refused too, so the command prints one line, not a traceback (D-10).
+    for name in LAYERS:
+        layer = root / name
+        if layer.is_symlink():
+            raise LakeError(f"{layer} is a symlink; the lake's {name} folder must be a real folder")
+        if layer.exists() and not layer.is_dir():
+            raise LakeError(f"{layer} is a file; the lake's {name} folder must be a real folder")
+
+
+def _write_raw(con: duckdb.DuckDBPyConnection, raw: Path) -> None:
+    raw.mkdir()
+    for table, select in ARRIVAL_SQL.items():
+        con.execute(f"COPY ({select}) TO {sql_text(raw / table)} (FORMAT parquet, PARTITION_BY (arrived))")
+
+
+def _write_clean(con: duckdb.DuckDBPyConnection, root: Path) -> None:
+    for table in ARRIVAL_SQL:
+        folder = root / "clean" / table
+        folder.mkdir(parents=True)
+        con.execute(f"COPY ({_clean_select(root / 'raw', table)}) "
+                    f"TO {sql_text(folder / f'{table}.parquet')} (FORMAT parquet)")
+
+
+def _clean_select(raw: Path, table: str) -> str:
+    """D-6: cleaning is only the removal of test orders and their lines."""
+    real_orders = f"SELECT order_id FROM {_raw_rows(raw, 'orders')} WHERE status <> 'test'"
+    if table == "orders":
+        return f"SELECT * FROM {_raw_rows(raw, table)} WHERE status <> 'test'"
+    if table == "order_lines":
+        return f"SELECT * FROM {_raw_rows(raw, table)} WHERE order_id IN ({real_orders})"
+    return f"SELECT * FROM {_raw_rows(raw, table)}"
+
+
+def _raw_rows(raw: Path, table: str) -> str:
+    return f"read_parquet({sql_text(raw / table / '*' / '*.parquet')}, hive_partitioning=true)"

@@ -1,0 +1,65 @@
+# In force from 2026-12-09. Approved by the user: "Yes, approve and start". Same terms as sql-lints' contract, with goals and invariants for this feature.
+# Amended 2026-12-09, approved by the user ("Yes, approve"): harness/curated.py added to G-1 and G-2.
+# Amended 2026-12-09, approved by the user ("Amend I-6 and N-1"): I-6 allows the unedited build_warehouse's short-lived temp CSVs.
+feature: lakehouse-data
+
+goals:
+  - id: G-1
+    goal: One command builds raw, cleaned and curated layers from the same rows as today's warehouse.
+    checks: ["pytest green", "R-001, R-002, R-003, R-007, R-008 tests pass"]
+    modules: [harness/lake.py, harness/curated.py, harness/warehouse.py, harness/__main__.py]
+  - id: G-2
+    goal: The curated file shows the business as of a date, and history moves as refunds arrive.
+    checks: ["R-004 and R-006 tests pass", "March net revenue is 833,156.14 as of 2026-03-31 and 816,112.09 as of 2026-04-30"]
+    modules: [harness/lake.py, harness/curated.py, tests/test_lake.py]
+  - id: G-3
+    goal: The curated file cannot be written through the agent's connection.
+    checks: ["R-005 test passes"]
+    modules: [tests/test_lake.py]
+  - id: G-4
+    goal: Everything that exists today behaves as before.
+    checks: ["the 611 existing tests pass with no assertion changed", "init-data output has the same row counts as before"]
+    modules: [README.md]
+
+invariants:
+  - { id: I-1, rule: No existing test is deleted or has an assertion weakened. }
+  - { id: I-2, rule: "Tests stay offline (no model, server or network)." }
+  - { id: I-3, rule: "Code limits hold: functions <= 40 lines, files <= 300, nesting <= 3, complexity <= 10, <= 4 parameters." }
+  - { id: I-4, rule: "No edit to harness.toml, harness/catalog.py, harness/tools.py, harness/loop.py, harness/evals.py, evals/golden.toml, the prompt or any tool text (N-2)." }
+  - { id: I-5, rule: No new dependency. }
+  - { id: I-6, rule: "The build writes only under data/lake/ or a folder a test passes in (N-1), except the short-lived CSVs the unedited build_warehouse writes in the system temp folder and removes when it returns." }
+  - { id: I-7, rule: "What init-data produces is unchanged; harness/warehouse.py may change only as far as the approved design says, to share its row logic (Q-E)." }
+  - { id: I-8, rule: "The as-of date is parsed to a date before any use in SQL or a path (N-4)." }
+
+non_goals:
+  - metrics.toml, the metric tool, the metric request.
+  - Pointing the agent, catalog or evals at the curated file.
+  - Removing harness/warehouse.py or init-data.
+  - More days of business, changing customers or products, corrections to arrived rows, a real table format.
+
+hard_stops:
+  - Any merge, branch deletion, push or history rewrite.
+  - Any git commit not covered by standing_approvals below.
+  - Any call to a model API, paid or free (N-3).
+  - Reading, printing or storing a real API key, or reading the user's terminal when a key may be on screen.
+  - Any change to an approved requirement, design decision or plan decision, including creating, splitting or moving modules beyond the approved design.
+  - Deleting files outside the task, including data/warehouse.duckdb.
+  - Skipping the checkpoint after a task.
+
+standing_approvals:
+  - id: SA-1
+    allows: Committing a finished task, an approved amendment, or a review fix round, on the feature branch, then reporting at the checkpoint.
+    when: ["the arbiter ruled it inside or edge", "the whole suite is green", "the commit holds only that work's files and the feature's .sdlc records"]
+    never: ["main", "anything untracked that the work did not create", "evals/results/", "data/"]
+
+verified_means:
+  - The suite is green on the commit.
+  - "`harness init-lake` run from the command line for 2026-03-31 and 2026-04-30 gives the two March figures, and a write through the read-only connection is refused."
+  - "`harness init-lake --as-of 2025-12-31` exits 1 with a one-line message and writes nothing."
+
+instruction_check:
+  - If a direct user instruction would touch a hard stop, ask the arbiter once for a safer route before acting, and tell the user which route was taken.
+
+budgets:
+  attempts_per_task: 2
+  sandbox_tokens_per_task: 200000

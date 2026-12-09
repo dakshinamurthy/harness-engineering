@@ -1,14 +1,17 @@
-"""Command line: python -m harness init-data | ask "question" | eval [--repeat N] | compare <old> <new>"""
+"""Command line: python -m harness init-data | init-lake [--as-of DATE] | ask "question" | eval [--repeat N] | compare <old> <new>"""
 
 import argparse
 import sys
 from pathlib import Path
+
+import duckdb
 
 from harness.app import ask
 from harness.compare import CompareError, check_comparable, compare, read_scorecard
 from harness.compare_text import render
 from harness.config import ConfigError, load_config
 from harness.evals import run_evals
+from harness.lake import LakeError, build_lake, parse_as_of
 from harness.warehouse import build_warehouse
 
 
@@ -19,6 +22,9 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--model-id", default="", help="Override the profile's model string.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init-data", help="Build the sample warehouse.")
+    lake_parser = commands.add_parser("init-lake", help="Build the lake: raw, cleaned and curated layers.")
+    lake_parser.add_argument("--as-of", default="", metavar="DATE",
+                             help="Show the business as of this day (YYYY-MM-DD). Default: the last arrival day.")
     ask_parser = commands.add_parser("ask", help="Ask one question.")
     ask_parser.add_argument("question")
     eval_parser = commands.add_parser("eval", help="Run the golden questions.")
@@ -65,6 +71,24 @@ def _print_comparison(old_path: str, new_path: str) -> int:
     return 0
 
 
+def _init_lake(warehouse_path: Path, as_of_text: str) -> int:
+    try:
+        # Parsed before the build, so a bad date writes nothing (R-008, D-10).
+        as_of = parse_as_of(as_of_text) if as_of_text else None
+        # D-9: the lake sits beside the warehouse file, so harness.toml needs no new setting.
+        curated_file = build_lake(warehouse_path.parent / "lake", as_of)
+    except LakeError as error:
+        print(f"harness: error: {error}", file=sys.stderr)
+        return 1
+    except (OSError, duckdb.Error) as error:
+        # A full disk or an unreadable file still reads as one line; the type name keeps it
+        # distinguishable from a refused date. Anything else is a bug and keeps its traceback.
+        print(f"harness: error: {type(error).__name__}: {error}", file=sys.stderr)
+        return 1
+    print(f"Lake written to {curated_file}")
+    return 0
+
+
 def main() -> int:
     args = _parser().parse_args()
     if args.command == "compare":
@@ -80,6 +104,8 @@ def main() -> int:
     if args.command == "init-data":
         print(f"Warehouse written to {build_warehouse(config.warehouse_path)}")
         return 0
+    if args.command == "init-lake":
+        return _init_lake(config.warehouse_path, args.as_of)
     if args.command == "ask":
         result, trace_path = ask(config, args.question)
         _print_result(result, trace_path)
