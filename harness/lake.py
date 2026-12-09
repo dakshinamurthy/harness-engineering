@@ -1,0 +1,109 @@
+"""The lake's raw and cleaned layers: Parquet copies of the sample warehouse, stored by arrival day.
+
+Design: .sdlc/lakehouse-data/technical-design.md (D-1, D-2, D-4, D-5, D-6, D-8, D-10).
+"""
+
+import shutil
+from datetime import date
+from pathlib import Path
+
+import duckdb
+
+from harness.warehouse import START, build_warehouse
+
+# The only names under the lake root that a build may delete (D-4, N-1).
+LAYERS = ("raw", "clean", "tmp")
+
+# D-2: the day each row arrived, derived from columns the old warehouse already has.
+ARRIVAL_SQL = {
+    "customers": f"SELECT *, DATE '{START.isoformat()}' AS arrived FROM source.customers",
+    "products": f"SELECT *, DATE '{START.isoformat()}' AS arrived FROM source.products",
+    "orders": "SELECT *, order_date AS arrived FROM source.orders",
+    "order_lines": ("SELECT order_lines.*, orders.order_date AS arrived "
+                    "FROM source.order_lines JOIN source.orders USING (order_id)"),
+    "refunds": "SELECT *, refund_date AS arrived FROM source.refunds",
+}
+
+
+class LakeError(Exception):
+    """A lake build that was refused; the message is one line for the command to print."""
+
+
+def parse_as_of(text: str) -> date:
+    """Turn the user's text into a date, so only a date object ever reaches SQL or a path (D-8, I-8)."""
+    try:
+        as_of = date.fromisoformat(text)
+    except ValueError:
+        raise LakeError(f"{text!r} is not a date; use YYYY-MM-DD, {START.isoformat()} or later") from None
+    if as_of < START:
+        raise LakeError(f"{as_of.isoformat()} is before the first day of data; "
+                        f"use {START.isoformat()} or later")
+    return as_of
+
+
+def sql_text(path: Path) -> str:
+    """A path as a SQL string literal; DuckDB takes no bound parameter in COPY or a view (D-8)."""
+    return "'" + str(path).replace("'", "''") + "'"
+
+
+def build_layers(root: Path) -> Path:
+    """Replace the raw and cleaned layers under `root` and return the cleaned folder."""
+    root = root.resolve()
+    _refuse_unsafe_layers(root)
+    for name in LAYERS:
+        if (root / name).exists():
+            shutil.rmtree(root / name)
+    temporary = root / "tmp"
+    temporary.mkdir(parents=True)
+    try:
+        # D-1: the old generator runs untouched, into a folder this build owns and removes.
+        source = build_warehouse(temporary / "warehouse.duckdb")
+        con = duckdb.connect()
+        try:
+            con.execute(f"ATTACH {sql_text(source)} AS source (READ_ONLY)")
+            _write_raw(con, root / "raw")
+            _write_clean(con, root)
+        finally:
+            con.close()
+    finally:
+        shutil.rmtree(temporary)
+    return root / "clean"
+
+
+def _refuse_unsafe_layers(root: Path) -> None:
+    # Deleting or writing through a link would reach outside the lake root (N-1);
+    # a plain file is refused too, so the command prints one line, not a traceback (D-10).
+    for name in LAYERS:
+        layer = root / name
+        if layer.is_symlink():
+            raise LakeError(f"{layer} is a symlink; the lake's {name} folder must be a real folder")
+        if layer.exists() and not layer.is_dir():
+            raise LakeError(f"{layer} is a file; the lake's {name} folder must be a real folder")
+
+
+def _write_raw(con: duckdb.DuckDBPyConnection, raw: Path) -> None:
+    raw.mkdir()
+    for table, select in ARRIVAL_SQL.items():
+        con.execute(f"COPY ({select}) TO {sql_text(raw / table)} (FORMAT parquet, PARTITION_BY (arrived))")
+
+
+def _write_clean(con: duckdb.DuckDBPyConnection, root: Path) -> None:
+    for table in ARRIVAL_SQL:
+        folder = root / "clean" / table
+        folder.mkdir(parents=True)
+        con.execute(f"COPY ({_clean_select(root / 'raw', table)}) "
+                    f"TO {sql_text(folder / f'{table}.parquet')} (FORMAT parquet)")
+
+
+def _clean_select(raw: Path, table: str) -> str:
+    """D-6: cleaning is only the removal of test orders and their lines."""
+    real_orders = f"SELECT order_id FROM {_raw_rows(raw, 'orders')} WHERE status <> 'test'"
+    if table == "orders":
+        return f"SELECT * FROM {_raw_rows(raw, table)} WHERE status <> 'test'"
+    if table == "order_lines":
+        return f"SELECT * FROM {_raw_rows(raw, table)} WHERE order_id IN ({real_orders})"
+    return f"SELECT * FROM {_raw_rows(raw, table)}"
+
+
+def _raw_rows(raw: Path, table: str) -> str:
+    return f"read_parquet({sql_text(raw / table / '*' / '*.parquet')}, hive_partitioning=true)"
