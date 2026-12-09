@@ -13,12 +13,12 @@ source_control: { branch: feature/lakehouse-data, base_branch: main, created_at:
 phases:
   spec: { status: completed, completed_at: 2026-12-09, approval: { by: user, decision: approve, verbatim: "Yes, approve", answers: { Q-A: "same seed and row logic as today", Q-B: "new command init-lake --as-of DATE, default the last arrival day", Q-C: "customers and products all arrive on 2026-01-01", Q-D: "a month is complete when its last day is on or before the as-of date", Q-E: "may reuse the old generator's code; design picks how, init-data output unchanged" } }, artifact: feature-spec.md }
   design: { status: completed, completed_at: 2026-12-09, approval: { by: user, decision: approve, verbatim: "Yes, approve" }, artifact: technical-design.md, contract_amendment: "harness/curated.py added to G-1 and G-2" }
-  security: { status: deferred, reason: "user deferred until after build; offered again before the merge", at: 2026-12-09 }
+  security: { status: completed, completed_at: 2026-12-09, note: "run after build at the user's request", artifact: security-review.md }
   plan: { status: completed, completed_at: 2026-12-09, approval: { by: user, decision: approve, verbatim: "Yes, start T-001" }, artifact: tasks.md }
   eval-plan: { status: skipped, reason: "not AI-driven" }
   build: { status: completed, completed_at: 2026-12-09, tasks: { T-001: done, T-002: done, T-003: done } }
   verify: { status: completed, completed_at: 2026-12-09, means: "suite 651 green; init-lake --model local for 2026-03-31 and 2026-04-30 gave 833,156.14 and 816,112.09, writes refused; 2025-12-31 exits 1 with one line, writes nothing" }
-  review: { status: pending }
+  review: { status: completed, completed_at: 2026-12-09, code: "review.md, Opus, approve; S-1 (I-6) for the user", security: "security-review.md, Opus, approve; no Critical or High", fix_round: done }
 autonomy_log:
   - at: 2026-12-09
     proposal: "Design decisions D-1 to D-10"
@@ -60,3 +60,19 @@ autonomy_log:
     reasons: ["the three verified_means give the stated results", "I-6 reading from T-001 still unanswered by the user; this commit does not settle it", "N-2 files untouched per git diff --stat main", "test config copy now asserts its path replacement happened"]
     model: sonnet
     answered: 2026-12-09
+  - at: 2026-12-09
+    proposal: "Review fix round: date form, datetime, symlinked or file or glob lake root, one-line OS and DuckDB errors; commit under SA-1"
+    source: review gate
+    verdict: edge
+    goal: G-1, G-2
+    reasons: ["additive extensions of D-4 and D-10, no decision reversed", "root symlink checked on the root only, not its parents", "catches only OSError and duckdb.Error, type name printed"]
+    model: sonnet
+    answered: 2026-12-09
+  - at: 2026-12-09
+    proposal: "Amend I-6 (and spec N-1) to allow the unedited build_warehouse's short-lived system-temp CSVs"
+    source: review gate
+    verdict: outside
+    goal: G-4
+    reasons: ["changes a user-approved invariant and spec rule; user's decision"]
+    model: sonnet
+    answered: pending user

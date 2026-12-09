@@ -12,6 +12,9 @@ import duckdb
 from harness.curated import sql_text, write_curated
 from harness.warehouse import START, build_warehouse
 
+# Characters DuckDB's read_parquet treats as a pattern; a root holding one would read the wrong files.
+GLOB_CHARACTERS = "*?[]{}"
+
 # The only names under the lake root that a build may delete (D-4, N-1).
 LAYERS = ("raw", "clean", "tmp")
 
@@ -33,7 +36,11 @@ class LakeError(Exception):
 def parse_as_of(text: str) -> date:
     """Turn the user's text into a date, so only a date object ever reaches SQL or a path (D-8, I-8)."""
     try:
+        # The round trip refuses what fromisoformat or strptime alone let through:
+        # 20260301 and 2026-W13-2 (fromisoformat), 2026-3-1 (strptime).
         as_of = date.fromisoformat(text)
+        if as_of.isoformat() != text:
+            raise ValueError(text)
     except ValueError:
         raise LakeError(f"{text!r} is not a date; use YYYY-MM-DD, {START.isoformat()} or later") from None
     _refuse_early(as_of)
@@ -42,16 +49,37 @@ def parse_as_of(text: str) -> date:
 
 def build_lake(root: Path, as_of: date | None = None) -> Path:
     """Build all three layers under `root`; return the curated file for `as_of` (default: the last arrival day)."""
-    root = root.resolve()
     if as_of is not None:
         # D-10: checked here too, before anything is written, so it holds for any caller.
-        _refuse_early(as_of)
-    if (root / "curated").is_symlink():
-        raise LakeError(f"{root / 'curated'} is a symlink; the lake's curated folder must be a real folder")
+        _refuse_bad_date(as_of)
+    root = _safe_root(root)
     clean = build_layers(root)
     if as_of is None:
         as_of = _latest_arrival(root / "raw")
     return write_curated(clean, root / "curated" / f"as_of={as_of.isoformat()}.duckdb", as_of)
+
+
+def _refuse_bad_date(as_of: date) -> None:
+    # A datetime is a date subclass but prints with a time, which would reach SQL and the file name (I-8).
+    if type(as_of) is not date:
+        raise LakeError(f"{as_of!r} is not a plain date; pass a datetime.date")
+    _refuse_early(as_of)
+
+
+def _safe_root(root: Path) -> Path:
+    """Refuse a lake root that would send writes or reads somewhere else (N-1); return it resolved."""
+    # Only the root itself: its parents may be links (macOS /tmp is one) and that is not ours to judge.
+    if root.is_symlink():
+        raise LakeError(f"{root} is a symlink; the lake root must be a real folder")
+    if root.exists() and not root.is_dir():
+        raise LakeError(f"{root} is not a folder; the lake root must be a real folder")
+    resolved = root.resolve()
+    found = sorted(set(GLOB_CHARACTERS) & set(str(resolved)))
+    if found:
+        raise LakeError(f"{resolved} holds the glob character(s) {''.join(found)}; choose a lake folder without them")
+    if (resolved / "curated").is_symlink():
+        raise LakeError(f"{resolved / 'curated'} is a symlink; the lake's curated folder must be a real folder")
+    return resolved
 
 
 def _refuse_early(as_of: date) -> None:

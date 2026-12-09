@@ -4,6 +4,8 @@ import argparse
 import sys
 from pathlib import Path
 
+import duckdb
+
 from harness.app import ask
 from harness.compare import CompareError, check_comparable, compare, read_scorecard
 from harness.compare_text import render
@@ -77,6 +79,11 @@ def _init_lake(warehouse_path: Path, as_of_text: str) -> int:
         curated_file = build_lake(warehouse_path.parent / "lake", as_of)
     except LakeError as error:
         print(f"harness: error: {error}", file=sys.stderr)
+        return 1
+    except (OSError, duckdb.Error) as error:
+        # A full disk or an unreadable file still reads as one line; the type name keeps it
+        # distinguishable from a refused date. Anything else is a bug and keeps its traceback.
+        print(f"harness: error: {type(error).__name__}: {error}", file=sys.stderr)
         return 1
     print(f"Lake written to {curated_file}")
     return 0

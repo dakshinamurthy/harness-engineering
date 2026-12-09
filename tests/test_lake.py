@@ -1,6 +1,6 @@
 """The lake's raw and cleaned layers (lakehouse-data T-001, TC-01 to TC-04)."""
 
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import duckdb
@@ -363,3 +363,61 @@ def test_the_command_refuses_a_bad_date_in_one_line_and_writes_nothing(monkeypat
     assert printed.out == "" and printed.err.count("\n") == 1
     assert printed.err.startswith("harness: error: ") and "2026-01-01" in printed.err
     assert sorted(entry.name for entry in tmp_path.iterdir()) == ["harness.toml"]
+
+
+# Review fix round (security F-1, F-2, F-3, F-8; code review N-a, N-b, N-c, N-d, N-h)
+
+@pytest.mark.parametrize("text", ["20260301", "2026-W13-2", "2026-3-1"])
+def test_parse_as_of_accepts_only_the_dashed_form(text):
+    with pytest.raises(lake.LakeError, match="YYYY-MM-DD"):
+        lake.parse_as_of(text)
+
+
+def test_build_lake_refuses_a_datetime_and_writes_nothing(tmp_path):
+    with pytest.raises(lake.LakeError, match="date"):
+        lake.build_lake(tmp_path / "lake", datetime(2026, 3, 31, 12, 0))
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_symlinked_lake_root_is_refused(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (tmp_path / "lake").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(lake.LakeError, match="symlink"):
+        lake.build_lake(tmp_path / "lake", date(2026, 3, 31))
+    assert list(outside.iterdir()) == []
+
+
+@pytest.mark.parametrize("name", ["la*ke", "la?ke", "la[k]e", "la{k}e"])
+def test_a_lake_root_with_glob_characters_is_refused(tmp_path, name):
+    with pytest.raises(lake.LakeError, match="glob"):
+        lake.build_lake(tmp_path / name, date(2026, 3, 31))
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_lake_root_that_is_a_file_is_refused(tmp_path):
+    (tmp_path / "lake").write_text("not a folder")
+    with pytest.raises(lake.LakeError, match="not a folder"):
+        lake.build_lake(tmp_path / "lake", date(2026, 3, 31))
+    assert (tmp_path / "lake").read_text() == "not a folder"
+
+
+def test_the_command_prints_one_line_for_a_disk_error(monkeypatch, tmp_path, capsys):
+    def full_disk(root, as_of):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr("harness.__main__.build_lake", full_disk)
+    lake_command(monkeypatch, tmp_path, "--as-of", "2026-03-31")
+    assert main() == 1
+    printed = capsys.readouterr()
+    assert printed.out == "" and printed.err.count("\n") == 1
+    assert printed.err.startswith("harness: error: OSError: ") and "No space left" in printed.err
+
+
+def test_the_command_prints_one_line_for_a_database_error(monkeypatch, tmp_path, capsys):
+    def broken(root, as_of):
+        raise duckdb.IOException("could not write file")
+    monkeypatch.setattr("harness.__main__.build_lake", broken)
+    lake_command(monkeypatch, tmp_path, "--as-of", "2026-03-31")
+    assert main() == 1
+    printed = capsys.readouterr()
+    assert printed.err == "harness: error: IOException: could not write file\n"
