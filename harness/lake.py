@@ -1,4 +1,4 @@
-"""The lake's raw and cleaned layers: Parquet copies of the sample warehouse, stored by arrival day.
+"""Builds the lake: raw Parquet stored by arrival day, a cleaned layer, then the curated file.
 
 Design: .sdlc/lakehouse-data/technical-design.md (D-1, D-2, D-4, D-5, D-6, D-8, D-10).
 """
@@ -9,6 +9,7 @@ from pathlib import Path
 
 import duckdb
 
+from harness.curated import sql_text, write_curated
 from harness.warehouse import START, build_warehouse
 
 # The only names under the lake root that a build may delete (D-4, N-1).
@@ -35,15 +36,34 @@ def parse_as_of(text: str) -> date:
         as_of = date.fromisoformat(text)
     except ValueError:
         raise LakeError(f"{text!r} is not a date; use YYYY-MM-DD, {START.isoformat()} or later") from None
-    if as_of < START:
-        raise LakeError(f"{as_of.isoformat()} is before the first day of data; "
-                        f"use {START.isoformat()} or later")
+    _refuse_early(as_of)
     return as_of
 
 
-def sql_text(path: Path) -> str:
-    """A path as a SQL string literal; DuckDB takes no bound parameter in COPY or a view (D-8)."""
-    return "'" + str(path).replace("'", "''") + "'"
+def build_lake(root: Path, as_of: date | None = None) -> Path:
+    """Build all three layers under `root`; return the curated file for `as_of` (default: the last arrival day)."""
+    root = root.resolve()
+    if as_of is not None:
+        # D-10: checked here too, before anything is written, so it holds for any caller.
+        _refuse_early(as_of)
+    if (root / "curated").is_symlink():
+        raise LakeError(f"{root / 'curated'} is a symlink; the lake's curated folder must be a real folder")
+    clean = build_layers(root)
+    if as_of is None:
+        as_of = _latest_arrival(root / "raw")
+    return write_curated(clean, root / "curated" / f"as_of={as_of.isoformat()}.duckdb", as_of)
+
+
+def _refuse_early(as_of: date) -> None:
+    if as_of < START:
+        raise LakeError(f"{as_of.isoformat()} is before the first day of data; "
+                        f"use {START.isoformat()} or later")
+
+
+def _latest_arrival(raw: Path) -> date:
+    # D-5 names each raw folder arrived=YYYY-MM-DD, so the folders themselves give the last day.
+    days = [folder.name.removeprefix("arrived=") for folder in raw.glob("*/arrived=*")]
+    return date.fromisoformat(max(days))
 
 
 def build_layers(root: Path) -> Path:

@@ -7,6 +7,7 @@ import duckdb
 import pytest
 
 from harness import lake
+from harness.sql_runner import connect
 from harness.warehouse import build_warehouse
 
 TABLES = ["customers", "products", "orders", "order_lines", "refunds"]
@@ -152,3 +153,169 @@ def test_a_plain_file_in_place_of_a_layer_is_refused(tmp_path, name):
         lake.build_layers(root)
     assert (root / name).read_text() == "not a folder"
     assert sorted(entry.name for entry in root.iterdir()) == [name]
+
+
+# The curated file (T-002, TC-05 to TC-10)
+
+MARCH = "status = 'completed' AND order_date BETWEEN DATE '2026-03-01' AND DATE '2026-03-31'"
+
+
+@pytest.fixture(scope="module")
+def curated_files(tmp_path_factory):
+    root = tmp_path_factory.mktemp("curated_parent") / "lake"
+    days = [date(2026, 3, 31), date(2026, 4, 15), date(2026, 4, 30), date(2026, 5, 20)]
+    return {day: lake.build_lake(root, day) for day in days}
+
+
+def rows(path: Path, sql: str) -> list:
+    con = connect(path)
+    try:
+        return con.execute(sql).fetchall()
+    finally:
+        con.close()
+
+
+def march_figures(path: Path) -> tuple:
+    return rows(path, "SELECT ROUND(SUM(net_amount), 2), ROUND(SUM(gross_amount), 2), "
+                      f"ROUND(SUM(refunded_amount), 2) FROM fact_orders WHERE {MARCH}")[0]
+
+
+# TC-05 (D-8)
+
+def test_a_lake_root_with_a_single_quote_builds_and_reads(tmp_path):
+    path = lake.build_lake(tmp_path / "o'brien's lake", date(2026, 3, 31))
+    assert float(march_figures(path)[0]) == 833156.14
+    assert rows(path, "SELECT COUNT(*) FROM dim_date")[0][0] == 90
+
+
+# TC-06 (R-001)
+
+def test_curated_counts_equal_the_old_warehouse_less_test_orders(curated_files, warehouse_path):
+    old = warehouse_counts(warehouse_path)
+    old_con = duckdb.connect(str(warehouse_path), read_only=True)
+    try:
+        test_lines = old_con.execute("SELECT COUNT(*) FROM order_lines JOIN orders USING (order_id) "
+                                     "WHERE status = 'test'").fetchone()[0]
+    finally:
+        old_con.close()
+    views = {"dim_customer": old["customers"], "dim_product": old["products"],
+             "fact_orders": old["orders"] - 85, "fact_order_lines": old["order_lines"] - test_lines,
+             "fact_refunds": old["refunds"]}
+    path = curated_files[date(2026, 5, 20)]
+    assert test_lines > 0
+    assert {view: rows(path, f"SELECT COUNT(*) FROM {view}")[0][0] for view in views} == views
+
+
+def test_the_curated_file_holds_exactly_the_seven_views(curated_files):
+    names = rows(curated_files[date(2026, 5, 20)],
+                 "SELECT table_name, table_type FROM information_schema.tables ORDER BY 1")
+    assert names == [(name, "VIEW") for name in
+                     ["dim_customer", "dim_date", "dim_product", "fact_order_lines",
+                      "fact_orders", "fact_refunds", "freshness"]]
+
+
+# TC-07 (R-004)
+
+def test_march_net_revenue_moves_as_refunds_arrive(curated_files):
+    end_of_march = [float(figure) for figure in march_figures(curated_files[date(2026, 3, 31)])]
+    end_of_april = [float(figure) for figure in march_figures(curated_files[date(2026, 4, 30)])]
+    assert end_of_march == [833156.14, 869165.25, 36009.11]
+    assert end_of_april == [816112.09, 869165.25, 53053.16]
+
+
+def test_an_order_with_no_refund_has_zero_not_null(curated_files):
+    path = curated_files[date(2026, 3, 31)]
+    assert rows(path, "SELECT COUNT(*) FROM fact_orders WHERE refunded_amount IS NULL "
+                      "OR gross_amount IS NULL OR net_amount IS NULL")[0][0] == 0
+    assert rows(path, "SELECT COUNT(*) FROM fact_orders WHERE refunded_amount = 0")[0][0] > 0
+
+
+def test_line_revenue_is_quantity_times_unit_price(curated_files):
+    path = curated_files[date(2026, 3, 31)]
+    assert rows(path, "SELECT COUNT(*) FROM fact_order_lines "
+                      "WHERE line_revenue <> quantity * unit_price")[0][0] == 0
+
+
+# TC-08 (R-005)
+
+@pytest.mark.parametrize("write", ["CREATE TABLE scratch (i INTEGER)",
+                                   "INSERT INTO fact_refunds VALUES (1, 1, DATE '2026-01-01', 1)"])
+def test_a_write_through_the_agents_connection_is_refused(curated_files, write):
+    con = connect(curated_files[date(2026, 4, 30)])
+    try:
+        with pytest.raises(duckdb.Error):
+            con.execute(write)
+        assert con.execute("SELECT COUNT(*) FROM fact_orders").fetchone()[0] == 2207
+    finally:
+        con.close()
+
+
+# TC-09 (R-006)
+
+def test_april_is_complete_only_once_its_last_day_has_arrived(curated_files):
+    complete = "SELECT month, BOOL_AND(month_is_complete) FROM dim_date GROUP BY month ORDER BY month"
+    mid_april = dict(rows(curated_files[date(2026, 4, 15)], complete))
+    end_of_april = dict(rows(curated_files[date(2026, 4, 30)], complete))
+    assert mid_april[date(2026, 3, 1)] is True and mid_april[date(2026, 4, 1)] is False
+    assert end_of_april[date(2026, 4, 1)] is True
+
+
+def test_dim_date_runs_from_the_first_day_to_the_as_of_date(curated_files):
+    path = curated_files[date(2026, 4, 15)]
+    assert rows(path, "SELECT MIN(date), MAX(date), COUNT(*) FROM dim_date")[0] == (
+        date(2026, 1, 1), date(2026, 4, 15), 105)
+    assert rows(path, "SELECT week, month, quarter, year FROM dim_date WHERE date = DATE '2026-04-15'")[0] == (
+        date(2026, 4, 13), date(2026, 4, 1), 2, 2026)
+
+
+def test_freshness_shows_each_tables_latest_arrival_as_of_the_date(curated_files):
+    mid_april = {name: (latest, count) for name, latest, count
+                 in rows(curated_files[date(2026, 4, 15)], "SELECT * FROM freshness")}
+    full = {name: (latest, count) for name, latest, count
+            in rows(curated_files[date(2026, 5, 20)], "SELECT * FROM freshness")}
+    assert sorted(mid_april) == sorted(TABLES)
+    assert mid_april["refunds"][0] <= date(2026, 4, 15) and mid_april["refunds"][1] == 108
+    assert mid_april["orders"] == (date(2026, 4, 15), 1936)
+    assert full["refunds"] == (date(2026, 5, 14), 145)
+    assert full["customers"][0] == date(2026, 1, 1)
+
+
+# TC-10 (R-007, R-008)
+
+def test_building_twice_gives_the_same_file_and_figures(tmp_path):
+    first = lake.build_lake(tmp_path / "lake", date(2026, 4, 30))
+    figures = march_figures(first)
+    second = lake.build_lake(tmp_path / "lake", date(2026, 4, 30))
+    assert second == first
+    assert march_figures(second) == figures
+
+
+def test_with_no_date_the_lake_is_as_of_the_last_arrival_day(tmp_path):
+    path = lake.build_lake(tmp_path / "lake")
+    assert path == (tmp_path / "lake").resolve() / "curated" / "as_of=2026-05-14.duckdb"
+    assert rows(path, "SELECT COUNT(*) FROM fact_refunds")[0][0] == 145
+
+
+def test_a_build_leaves_curated_files_for_other_dates_alone(curated_files):
+    assert sorted(path.name for path in curated_files[date(2026, 3, 31)].parent.iterdir()) == [
+        "as_of=2026-03-31.duckdb", "as_of=2026-04-15.duckdb",
+        "as_of=2026-04-30.duckdb", "as_of=2026-05-20.duckdb"]
+
+
+def test_a_date_before_the_data_is_refused_and_nothing_is_written(tmp_path):
+    root = tmp_path / "lake"
+    with pytest.raises(lake.LakeError, match="2026-01-01"):
+        lake.build_lake(root, date(2025, 12, 31))
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_symlinked_curated_folder_is_refused(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    root = tmp_path / "lake"
+    root.mkdir()
+    (root / "curated").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(lake.LakeError, match="curated"):
+        lake.build_lake(root, date(2026, 3, 31))
+    assert list(outside.iterdir()) == []
+    assert sorted(entry.name for entry in root.iterdir()) == ["curated"]

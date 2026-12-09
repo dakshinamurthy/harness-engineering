@@ -16,7 +16,7 @@ phases:
   security: { status: deferred, reason: "user deferred until after build; offered again before the merge", at: 2026-12-09 }
   plan: { status: completed, completed_at: 2026-12-09, approval: { by: user, decision: approve, verbatim: "Yes, start T-001" }, artifact: tasks.md }
   eval-plan: { status: skipped, reason: "not AI-driven" }
-  build: { status: in_progress, current_task: T-002, tasks: { T-001: done, T-002: pending, T-003: pending } }
+  build: { status: in_progress, current_task: T-003, tasks: { T-001: done, T-002: done, T-003: pending } }
   verify: { status: pending }
   review: { status: pending }
 autonomy_log:
@@ -42,5 +42,13 @@ autonomy_log:
     verdict: edge
     goal: G-1
     reasons: ["evidence partial until T-002 and T-003", "public sql_text and build_layers go beyond design section 3; build_layers is named in tasks.md, sql_text is D-8's helper", "I-6 has two readings: the unedited build_warehouse writes short-lived CSVs in the system temp folder; lenient reading taken, user to confirm at the checkpoint", "plain file in place of a layer fixed before the commit (LakeError, 3 tests)"]
+    model: sonnet
+    answered: 2026-12-09
+  - at: 2026-12-09
+    proposal: "Approve T-002 (curated file as of a date) and commit it under SA-1"
+    source: task checkpoint
+    verdict: edge
+    goal: G-1, G-2
+    reasons: ["symlinked curated folder refused, beyond D-4's list but within its intent and N-1", "sql_text now public in curated.py, not in design section 3; avoids a circular import or a third module", "I-6 reading from T-001 still open for the user", "no hard stop, invariants kept, section 2 columns and section 3 signatures match"]
     model: sonnet
     answered: 2026-12-09

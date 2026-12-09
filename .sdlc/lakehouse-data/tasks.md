@@ -65,3 +65,4 @@ Verdict: inside (G-1 to G-4), no hard stop, no invariant broken, figures agree w
 | Task | Status | Files changed | Tests | Open points for review |
 |---|---|---|---|---|
 | T-001 | done 2026-12-09 | `harness/lake.py` (new), `tests/test_lake.py` (new) | 20 new (TC-01 to TC-04), suite 631 | I-6 reading: the unedited `build_warehouse` writes short-lived CSVs in the system temp folder (user to confirm). Known limits: glob characters in the lake root; a symlinked lake root is followed; `parse_as_of` also accepts compact dates. |
+| T-002 | done 2026-12-09 | `harness/curated.py` (new), `harness/lake.py`, `tests/test_lake.py` | 16 new (TC-05 to TC-10), suite 647 | `sql_text` moved to `curated.py` and is public there (not in design section 3). `build_lake` also refuses a symlinked `curated` folder (beyond D-4's list). A `datetime` passed to `build_lake` is not refused cleanly. I-6 reading still awaits the user. |
