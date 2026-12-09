@@ -1,0 +1,16 @@
+feature: metric-layer
+branch: feature/metric-layer   # cut from main 2544791 on 2026-12-09; worktree ../data-agent-harness-metric-layer
+lane: full                     # requested by the starting session: run bob from the spec phase
+source_design: docs/warehouse-and-metrics-design.md (approved 2026-12-09; untracked on main), sections 4-6
+stacks: [backend-python]
+autonomy: moderate
+phases:
+  spec:
+    status: completed
+    approved: "2026-12-09, user: Yes, approve"
+    definition_of_done: ".sdlc/definition-of-done.yaml phases.spec (approved with the spec)"
+    interview: "Q-1..Q-10 accepted as recommended 2026-12-09"
+    artifacts: [feature-spec.md, prompt.md, golden-data.md, golden-data.json]
+    ai_driven: true
+  design:
+    status: pending   # next session; DoD to collect from the user
