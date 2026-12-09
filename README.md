@@ -118,6 +118,40 @@ a difference can be chance, and the last line of the output says so.
 
 Tests use a scripted fake model, so they need no API or server: `.venv/bin/python -m pytest`.
 
+## The lake: the same data, as of a date
+
+`init-lake` builds the sample data a second way, as a small lakehouse under `data/lake/`.
+The agent, the catalog and the evals do not read it yet; they still use `data/warehouse.duckdb`.
+
+```bash
+.venv/bin/python -m harness --model local init-lake --as-of 2026-03-31
+```
+
+| Layer | Where | What it holds |
+|---|---|---|
+| Raw | `data/lake/raw/<table>/arrived=YYYY-MM-DD/` | Every row as it arrived, test orders included, in Parquet, one folder per arrival day |
+| Cleaned | `data/lake/clean/<table>/<table>.parquet` | The same rows without test orders and their lines; cancelled orders are kept |
+| Curated | `data/lake/curated/as_of=YYYY-MM-DD.duckdb` | Seven read-only views: `fact_orders`, `fact_order_lines`, `fact_refunds`, `dim_customer`, `dim_product`, `dim_date`, `freshness` |
+
+"As of" a date means only rows that had arrived by that day. An order and its lines arrive on the
+order date and a refund on its refund date, so a past month's net revenue keeps moving while its
+refunds come in. March 2026, completed orders, all regions:
+
+| | As of 2026-03-31 | As of 2026-04-30 |
+|---|---|---|
+| Gross revenue | 869,165.25 | 869,165.25 |
+| Refunds arrived | 36,009.11 | 53,053.16 |
+| Net revenue | 833,156.14 | 816,112.09 |
+
+- Without `--as-of` the date is the last arrival day, 2026-05-14. A later date is allowed and shows the full data.
+- A date before 2026-01-01, or text that is not a date, prints one error line, exits 1 and writes nothing.
+- Each run replaces the raw and cleaned layers and the curated file for that date; curated files for other dates stay.
+- `dim_date.month_is_complete` is true once the month's last day has arrived. April is complete as of 30 April
+  although its refunds are still coming in; `freshness` shows each table's latest arrival day.
+- The seven curated "tables" are views that hold the absolute path of the cleaned files. If `data/` is moved,
+  run `init-lake` again.
+- Like `init-data`, the command loads the model profile first, so use a profile that needs no key, such as `local`.
+
 ## Where each harness layer lives
 
 | Layer | File | What it does |

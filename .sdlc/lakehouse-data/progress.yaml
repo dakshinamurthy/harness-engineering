@@ -16,8 +16,8 @@ phases:
   security: { status: deferred, reason: "user deferred until after build; offered again before the merge", at: 2026-12-09 }
   plan: { status: completed, completed_at: 2026-12-09, approval: { by: user, decision: approve, verbatim: "Yes, start T-001" }, artifact: tasks.md }
   eval-plan: { status: skipped, reason: "not AI-driven" }
-  build: { status: in_progress, current_task: T-003, tasks: { T-001: done, T-002: done, T-003: pending } }
-  verify: { status: pending }
+  build: { status: completed, completed_at: 2026-12-09, tasks: { T-001: done, T-002: done, T-003: done } }
+  verify: { status: completed, completed_at: 2026-12-09, means: "suite 651 green; init-lake --model local for 2026-03-31 and 2026-04-30 gave 833,156.14 and 816,112.09, writes refused; 2025-12-31 exits 1 with one line, writes nothing" }
   review: { status: pending }
 autonomy_log:
   - at: 2026-12-09
@@ -50,5 +50,13 @@ autonomy_log:
     verdict: edge
     goal: G-1, G-2
     reasons: ["symlinked curated folder refused, beyond D-4's list but within its intent and N-1", "sql_text now public in curated.py, not in design section 3; avoids a circular import or a third module", "I-6 reading from T-001 still open for the user", "no hard stop, invariants kept, section 2 columns and section 3 signatures match"]
+    model: sonnet
+    answered: 2026-12-09
+  - at: 2026-12-09
+    proposal: "Approve T-003 (init-lake command and README) and commit it under SA-1; build phase complete"
+    source: task checkpoint
+    verdict: edge
+    goal: G-1, G-2, G-3, G-4
+    reasons: ["the three verified_means give the stated results", "I-6 reading from T-001 still unanswered by the user; this commit does not settle it", "N-2 files untouched per git diff --stat main", "test config copy now asserts its path replacement happened"]
     model: sonnet
     answered: 2026-12-09

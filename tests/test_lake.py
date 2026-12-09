@@ -7,6 +7,7 @@ import duckdb
 import pytest
 
 from harness import lake
+from harness.__main__ import main
 from harness.sql_runner import connect
 from harness.warehouse import build_warehouse
 
@@ -319,3 +320,46 @@ def test_a_symlinked_curated_folder_is_refused(tmp_path):
         lake.build_lake(root, date(2026, 3, 31))
     assert list(outside.iterdir()) == []
     assert sorted(entry.name for entry in root.iterdir()) == ["curated"]
+
+
+# The command (T-003, TC-11 and TC-12)
+
+def lake_command(monkeypatch, tmp_path, *arguments) -> None:
+    """Point `harness init-lake` at a config whose warehouse sits in tmp_path/data, with a profile that needs no key."""
+    shipped = (Path(__file__).resolve().parent.parent / "harness.toml").read_text()
+    # Without this check a changed harness.toml would send the test's build into the real data/ folder.
+    assert 'path = "data/warehouse.duckdb"' in shipped
+    config_file = tmp_path / "harness.toml"
+    config_file.write_text(shipped.replace('path = "data/warehouse.duckdb"', f'path = "{tmp_path}/data/warehouse.duckdb"'))
+    monkeypatch.setattr("sys.argv", ["harness", "--config", str(config_file), "--model", "local",
+                                     "init-lake", *arguments])
+
+
+# TC-11 (R-007)
+
+def test_the_command_builds_the_lake_and_prints_the_curated_file(monkeypatch, tmp_path, capsys):
+    lake_command(monkeypatch, tmp_path, "--as-of", "2026-03-31")
+    assert main() == 0
+    printed = capsys.readouterr()
+    curated = tmp_path.resolve() / "data" / "lake" / "curated" / "as_of=2026-03-31.duckdb"
+    assert printed.out == f"Lake written to {curated}\n" and printed.err == ""
+    assert float(march_figures(curated)[0]) == 833156.14
+    assert sorted(entry.name for entry in (tmp_path / "data").iterdir()) == ["lake"]
+
+
+def test_the_command_with_no_date_uses_the_last_arrival_day(monkeypatch, tmp_path, capsys):
+    lake_command(monkeypatch, tmp_path)
+    assert main() == 0
+    assert capsys.readouterr().out.strip().endswith("as_of=2026-05-14.duckdb")
+
+
+# TC-12 (R-008)
+
+@pytest.mark.parametrize("text", ["2025-12-31", "not-a-date"])
+def test_the_command_refuses_a_bad_date_in_one_line_and_writes_nothing(monkeypatch, tmp_path, capsys, text):
+    lake_command(monkeypatch, tmp_path, "--as-of", text)
+    assert main() == 1
+    printed = capsys.readouterr()
+    assert printed.out == "" and printed.err.count("\n") == 1
+    assert printed.err.startswith("harness: error: ") and "2026-01-01" in printed.err
+    assert sorted(entry.name for entry in tmp_path.iterdir()) == ["harness.toml"]
