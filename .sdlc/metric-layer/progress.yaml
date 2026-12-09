@@ -15,3 +15,20 @@ phases:
   design:
     status: pending
     definition_of_done: ".sdlc/definition-of-done.yaml phases.design (user: Yes, reuse it, 2026-12-09)"
+autonomy_log:
+  - at: 2026-12-09
+    proposal: "Start the design phase in a new session, own worktree from feature/metric-layer, user's hard stops in the brief"
+    source: new-session rule
+    verdict: outside
+    goal: null
+    reasons: ["no goal-contract.yaml yet"]
+    model: sonnet
+    answered: "2026-12-09, user added the new-session rule to bob-arbiter"
+  - at: 2026-12-09
+    proposal: "Same, re-judged under the new-session rule"
+    source: new-session rule
+    verdict: inside
+    goal: null
+    reasons: ["new task in a new session", "brief keeps all hard stops and commits only on its own branch"]
+    model: sonnet
+    answered: null
