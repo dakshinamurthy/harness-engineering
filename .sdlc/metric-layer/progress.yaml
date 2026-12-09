@@ -13,4 +13,5 @@ phases:
     artifacts: [feature-spec.md, prompt.md, golden-data.md, golden-data.json]
     ai_driven: true
   design:
-    status: pending   # next session; DoD to collect from the user
+    status: pending
+    definition_of_done: ".sdlc/definition-of-done.yaml phases.design (user: Yes, reuse it, 2026-12-09)"
