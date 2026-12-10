@@ -51,11 +51,11 @@ hard_stops:
   - Opening evals/results/ or runs/.
   - Any change to an approved requirement, design decision or plan decision, including creating, splitting or moving modules beyond the approved design.
   - Deleting files outside the task, including data/.
-  - Skipping the checkpoint after a task.
+  - Skipping the checkpoint report after a task. (Amended 2026-12-10, user "Yes, change it": after the report the build continues to the next frontier task in a new session once the arbiter rules the start inside or edge; it stops for the user on an outside ruling, a failing suite, an I-1 test change, or any other hard stop.)
 
 standing_approvals:
   - id: SA-1
-    allows: Committing a finished task, an approved amendment, or a review fix round, on feature/metric-layer, then reporting at the checkpoint.
+    allows: Committing a finished task, an approved amendment, or a review fix round, on feature/metric-layer, then reporting at the checkpoint and continuing to the next frontier task.
     when: ["the arbiter ruled it inside or edge", "the whole suite is green", "the commit holds only that work's files and the feature's .sdlc records"]
     never: ["main", "anything untracked that the work did not create", "evals/results/", "runs/", "data/"]
 

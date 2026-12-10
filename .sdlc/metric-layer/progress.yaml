@@ -182,3 +182,12 @@ autonomy_log:
     reasons: ["D-3 and query_metric column order kept", "design silent on period type, rounding, zero denominator", "evidence partial: TC-020..023 not yet green", "I-1 kept for golden values (2 dp match)"]
     model: fable
     answered: null
+  - at: 2026-12-10
+    phase: build
+    proposal: "Amend hard stop 'Skipping the checkpoint after a task': report at each checkpoint, then continue to the next frontier task unless something needs the user"
+    source: user question
+    verdict: user decision
+    goal: G-1
+    reasons: ["hard stops are the user's to change, not the arbiter's"]
+    model: none
+    answered: "2026-12-10, user: Yes, change it"
