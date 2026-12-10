@@ -40,7 +40,8 @@ phases:
       T-004: {status: done, at: 2026-12-10, suite: "817 passed offline", tests_added: 15, tests_removed: 1, attempts: 1, golden_cases_added: ["explanation-check GD-041"]}
     next: review
   review:
-    status: in_progress
+    status: completed
+    approved: "2026-12-10, user: Accept them as-is (CR-3..CR-14 accepted); verdict Approve after fix round 1"
     code: "review-code.md, Fable 5.2 (user's choice 2026-12-10), Request Changes: 0 Critical, 1 Major (CR-1), 8 Minor, 5 Nit"
     fix_round_1: "CR-1, CR-2 fixed (user: Fix CR-1 and CR-2); suite 821 passed; CR-3..CR-9 Minors and Nits open for the user"
 autonomy_log:

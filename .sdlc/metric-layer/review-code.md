@@ -87,3 +87,7 @@ One PR for T-001..T-004 on `feature/metric-layer`, plus a fix-round commit if th
 - **CR-1 fixed.** `tests/golden_metric_data.py` (new) reads `.sdlc/metric-layer/golden-data.json`; TC-040 and the GD-001..006 tests in `tests/test_config_and_evals.py`, `tests/test_agent_as_of.py`, `tests/test_metric_query.py`, `tests/test_metric_query_periods.py` take their figures and dates from it. Same values, same comparisons.
 - **CR-2 fixed.** `harness/evals.py`: `EvalSetupError` (a `ValueError`) names the question for a refused expected request, a pick naming no column of the result, a pick matching other than one row, and an empty pick cell. `harness/__main__.py` `_eval`: those exit 1 and a bad `metrics.toml` (`ConfigError`) exits 2, each with one `harness: error:` line. Tests: four new cases in `tests/test_eval_cli.py` (no scorecard, trace or session in any).
 - Suite: 821 passed offline. Minor CR-3..CR-9 and the Nits remain open for the user's decision.
+
+## User decision (2026-12-10): "Accept them as-is"
+
+Minor CR-3..CR-9 and Nits CR-10..CR-14 are accepted as they are. With CR-1 fixed and no Critical or Major open, the review's verdict is **Approve** (definition of done, review: each minor fixed or listed with the user's decision).
