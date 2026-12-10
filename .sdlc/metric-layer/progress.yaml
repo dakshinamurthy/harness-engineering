@@ -28,9 +28,14 @@ phases:
   plan:
     status: completed
     approved: "2026-12-10, user: approve the plan and commit (relayed by the starting session; includes the 50-item where cap)"
-    next: build T-001 (not started)
+    next: build
     artifacts: [user-flows.md, test-plan.md, tasks.md]
     definition_of_done: ".sdlc/definition-of-done.yaml phases.plan"
+  build:
+    status: in_progress
+    tasks:
+      T-001: {status: done, at: 2026-12-10, suite: "760 passed offline", tests_added: 95}
+    next: "checkpoint, then T-002"
 autonomy_log:
   - at: 2026-12-09
     proposal: "Start the design phase in a new session, own worktree from feature/metric-layer, user's hard stops in the brief"
@@ -118,5 +123,13 @@ autonomy_log:
     verdict: edge
     goal: G-1
     reasons: ["all map to a task and a test", "TC-013/TC-014/TC-SEC-04 reassigned", "no approved decision changes"]
+    model: sonnet
+    answered: null
+  - at: 2026-12-10
+    proposal: "Commit T-001 on feature/metric-layer under SA-1, then stop at the checkpoint"
+    source: bob-build
+    verdict: inside
+    goal: G-1
+    reasons: ["suite green (760)", "footprint clean, I-1 kept", "every/share/ratio refusal is the planned T-002 boundary", "run_metric 5 params carries limit: comment", "no guard script or linter config: report at checkpoint"]
     model: sonnet
     answered: null

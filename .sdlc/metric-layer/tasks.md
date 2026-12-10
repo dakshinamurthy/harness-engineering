@@ -46,7 +46,7 @@ graph LR
 
 | ID | Title | Blocked by | Wave | Complexity | Stacks | Status |
 |----|-------|-----------|------|-----------|--------|--------|
-| T-001 | A metric request gives a single figure from the curated file, safely | None | 1 | M | backend-python | pending |
+| T-001 | A metric request gives a single figure from the curated file, safely | None | 1 | M | backend-python | done |
 | T-002 | Metric requests by period, with compare, share and ratios | T-001 | 2 | M | backend-python | pending |
 | T-003 | The agent answers through query_metric as of a date | T-001 | 2 | M | backend-python | pending |
 | T-004 | Evals, scorecards and compare work as of a date; docs | T-002, T-003 | 3 | M | backend-python | pending |
@@ -60,7 +60,7 @@ graph LR
 | Field | Value |
 |:------|:------|
 | **Blocked by** | None |
-| **Status** | pending |
+| **Status** | done |
 | **Complexity** | M |
 | **Stacks** | backend-python |
 | **Test Cases** | TC-001, TC-002, TC-003, TC-010, TC-011, TC-012, TC-013, TC-014, TC-041, TC-SEC-04, TC-SEC-07, TC-SEC-08 |
@@ -73,13 +73,13 @@ graph LR
 **What it delivers:** `run_metric(con, request, metrics, as_of, limits)` turns a checked request (metric, `slice_by`, `where`, `from`, `to`) into one parameterised SELECT on the curated file and returns a `QueryResult`. EMEA March net revenue is 399,970.56 as of 2026-05-14; March is 816,112.09 as of 2026-04-30. Every bad request gets the design's one-line error with nothing executed.
 
 **Acceptance Criteria:**
-- [ ] `metrics.toml` holds the 11 metrics of Appendix A, every field spelled out; `load_metrics` checks D-13 with anchored fullmatch patterns and one-line descriptions of at most 200 characters (F-6), raising `ConfigError` naming the metric.
-- [ ] `check_request` checks every field's type (F-2): strings for `metric`/`from`/`to`/`every`/`compare`, a unique-string list for `slice_by`, a string or a non-empty list of at most 50 strings per `where` value, a boolean `share_of_total`; messages name the expected type. It returns every error row of the design's table, including the `every`/`compare`/`share_of_total` refusals.
-- [ ] Only names from `metrics.toml`, the slice map and the closed enums are interpolated; all values and dates go in as `?` parameters (N-2, I-4, F-5); dates parsed with `lake.parse_as_of`'s strict round trip.
-- [ ] `sql_runner.run_query` takes optional `params`; existing callers unchanged.
-- [ ] Curated: `fact_order_lines` gains `order_date`, `status`, `channel`, `customer_id`; `dim_date` ends at `min(as_of, last arrival day)`; a stale `.wal` is removed before writing (R-013); existing `test_lake.py` passes unchanged (N-5 as read in D-10).
-- [ ] `metrics.py` and `metric_query.py` stay within code limits (I-3); no new dependency (I-5).
-- [ ] Whole suite green offline (N-1, I-2); tests write only to `tmp_path` (I-8).
+- [x] `metrics.toml` holds the 11 metrics of Appendix A, every field spelled out; `load_metrics` checks D-13 with anchored fullmatch patterns and one-line descriptions of at most 200 characters (F-6), raising `ConfigError` naming the metric.
+- [x] `check_request` checks every field's type (F-2): strings for `metric`/`from`/`to`/`every`/`compare`, a unique-string list for `slice_by`, a string or a non-empty list of at most 50 strings per `where` value, a boolean `share_of_total`; messages name the expected type. It returns every error row of the design's table, including the `every`/`compare`/`share_of_total` refusals.
+- [x] Only names from `metrics.toml`, the slice map and the closed enums are interpolated; all values and dates go in as `?` parameters (N-2, I-4, F-5); dates parsed with `lake.parse_as_of`'s strict round trip.
+- [x] `sql_runner.run_query` takes optional `params`; existing callers unchanged.
+- [x] Curated: `fact_order_lines` gains `order_date`, `status`, `channel`, `customer_id`; `dim_date` ends at `min(as_of, last arrival day)`; a stale `.wal` is removed before writing (R-013); existing `test_lake.py` passes unchanged (N-5 as read in D-10).
+- [x] `metrics.py` and `metric_query.py` stay within code limits (I-3); no new dependency (I-5).
+- [x] Whole suite green offline (N-1, I-2); tests write only to `tmp_path` (I-8).
 
 **Likely files:**
 - `metrics.toml` - new
@@ -88,7 +88,18 @@ graph LR
 - `harness/sql_runner.py` - `run_query(..., params=None)`
 - `harness/curated.py` - line columns, `dim_date` end, `.wal` removal
 
-**Files changed:** *(filled in by the build phase)*
+**Files changed:**
+- `metrics.toml` (new)
+- `harness/metrics.py` (new)
+- `harness/metric_query.py` (new)
+- `harness/sql_runner.py` (modified: `run_query(..., params=None)`)
+- `harness/curated.py` (modified: line columns, `dim_date` end, `.wal` removal)
+- `tests/conftest.py` (modified: `curated_lake` fixture)
+- `tests/test_metrics.py` (new)
+- `tests/test_metric_query.py` (new)
+- `tests/test_lake.py` (three cases appended)
+
+**Build notes (2026-12-10):** `build_sql` refuses `every`, `share_of_total` and ratio metrics with "not supported yet" until T-002 builds them; `check_request` already checks them in full. `run_metric` keeps the design's five parameters (`limit:` comment). The `.wal` test checks the file is gone when DuckDB opens the target, because DuckDB 2.0.1 discards a foreign `.wal` on its own.
 
 ### T-002: Metric requests by period, with compare, share and ratios
 

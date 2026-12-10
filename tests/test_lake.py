@@ -455,3 +455,42 @@ def test_a_failed_swap_puts_the_old_layer_back(monkeypatch, tmp_path):
         lake.build_layers(root)
     assert sorted(entry.name for entry in root.iterdir()) == ["clean", "curated", "raw"]
     assert march_figures(curated) == before
+
+
+# metric-layer TC-041 (R-006, R-013, D-10)
+
+def test_order_lines_carry_their_orders_date_status_channel_and_customer(curated_files):
+    path = curated_files[date(2026, 4, 30)]
+    columns = [name for name, *_ in rows(path, "DESCRIBE fact_order_lines")]
+    assert columns[-4:] == ["order_date", "status", "channel", "customer_id"]
+    mismatched = rows(path, "SELECT COUNT(*) FROM fact_order_lines l JOIN fact_orders o USING (order_id) "
+                            "WHERE l.order_date <> o.order_date OR l.status <> o.status "
+                            "OR l.channel <> o.channel OR l.customer_id <> o.customer_id")
+    unmatched = rows(path, "SELECT COUNT(*) FROM fact_order_lines WHERE order_id NOT IN "
+                           "(SELECT order_id FROM fact_orders)")
+    assert mismatched[0][0] == 0 and unmatched[0][0] == 0
+
+
+def test_dim_date_stops_at_the_last_arrival_day_for_a_later_as_of(tmp_path):
+    path = lake.build_lake(tmp_path / "lake", date(2030, 1, 1))
+    assert rows(path, "SELECT MIN(date), MAX(date) FROM dim_date")[0] == (date(2026, 1, 1), date(2026, 5, 14))
+
+
+def test_a_stale_wal_beside_the_curated_file_is_removed_before_writing(tmp_path, monkeypatch):
+    # DuckDB 2.0.1 drops a foreign .wal by itself, so the check is on order: gone before the file opens.
+    root = tmp_path / "lake"
+    path = lake.build_lake(root, date(2026, 4, 30))
+    wal = path.with_name(path.name + ".wal")
+    wal.write_bytes(b"not a real write-ahead log")
+    seen_at_open = []
+    real_connect = duckdb.connect
+
+    def watching_connect(database=":memory:", *arguments, **options):
+        if str(database) == str(path):
+            seen_at_open.append(wal.exists())
+        return real_connect(database, *arguments, **options)
+
+    monkeypatch.setattr("harness.curated.duckdb.connect", watching_connect)
+    assert lake.build_lake(root, date(2026, 4, 30)) == path
+    assert seen_at_open == [False]
+    assert float(march_figures(path)[0]) == 816112.09

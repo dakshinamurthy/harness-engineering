@@ -1,6 +1,9 @@
+from datetime import date
+
 import pytest
 
 from harness.config import Limits
+from harness.lake import build_lake
 from harness.sql_runner import connect
 from harness.warehouse import build_warehouse
 
@@ -8,6 +11,13 @@ from harness.warehouse import build_warehouse
 @pytest.fixture(scope="session")
 def warehouse_path(tmp_path_factory):
     return build_warehouse(tmp_path_factory.mktemp("data") / "warehouse.duckdb")
+
+
+@pytest.fixture(scope="session")
+def curated_lake(tmp_path_factory):
+    """Curated files as of 2026-05-14 and 2026-04-30 in one temporary lake (metric-layer testing approach)."""
+    root = tmp_path_factory.mktemp("metric_lake_parent") / "lake"
+    return {day: build_lake(root, day) for day in (date(2026, 5, 14), date(2026, 4, 30))}
 
 
 @pytest.fixture

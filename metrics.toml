@@ -1,0 +1,102 @@
+# The business metrics the agent asks for through query_metric (ADR 0002, design D-1, D-13).
+# Every field is spelled out; the harness checks this file at start and writes the SQL itself.
+
+[net_revenue]
+description = "Gross revenue of completed orders minus their refunds, by order date"
+table = "fact_orders"
+measure = "SUM(net_amount)"
+filter = "status = 'completed'"
+time = "order_date"
+slice_by = ["region", "country", "segment", "channel"]
+unit = "currency"
+good_when = "up"
+
+[gross_revenue]
+description = "Revenue of completed orders before refunds, by order date"
+table = "fact_orders"
+measure = "SUM(gross_amount)"
+filter = "status = 'completed'"
+time = "order_date"
+slice_by = ["region", "country", "segment", "channel"]
+unit = "currency"
+good_when = "up"
+
+[refund_amount]
+description = "Amount refunded on completed orders, by the original order date"
+table = "fact_orders"
+measure = "SUM(refunded_amount)"
+filter = "status = 'completed'"
+time = "order_date"
+slice_by = ["region", "country", "segment", "channel"]
+unit = "currency"
+good_when = "down"
+
+[completed_orders]
+description = "Number of completed orders, by order date"
+table = "fact_orders"
+measure = "COUNT(*)"
+filter = "status = 'completed'"
+time = "order_date"
+slice_by = ["region", "country", "segment", "channel"]
+unit = "count"
+good_when = "up"
+
+[cancelled_orders]
+description = "Number of cancelled orders, by order date"
+table = "fact_orders"
+measure = "COUNT(*)"
+filter = "status = 'cancelled'"
+time = "order_date"
+slice_by = ["region", "country", "segment", "channel"]
+unit = "count"
+good_when = "down"
+
+[all_orders]
+description = "Number of orders of any status, by order date"
+table = "fact_orders"
+measure = "COUNT(*)"
+time = "order_date"
+slice_by = ["region", "country", "segment", "channel"]
+unit = "count"
+good_when = "up"
+
+[active_customers]
+description = "Number of distinct customers with a completed order, by order date"
+table = "fact_orders"
+measure = "COUNT(DISTINCT customer_id)"
+filter = "status = 'completed'"
+time = "order_date"
+slice_by = ["region", "country", "segment", "channel"]
+unit = "count"
+good_when = "up"
+
+[units_sold]
+description = "Units sold on completed orders, by order date"
+table = "fact_order_lines"
+measure = "SUM(quantity)"
+filter = "status = 'completed'"
+time = "order_date"
+slice_by = ["region", "country", "segment", "channel", "category"]
+unit = "count"
+good_when = "up"
+
+[refund_rate]
+description = "Refunded amount as a share of gross revenue"
+numerator = "refund_amount"
+denominator = "gross_revenue"
+unit = "percent"
+good_when = "down"
+
+[cancellation_rate]
+description = "Cancelled orders as a share of all orders"
+numerator = "cancelled_orders"
+denominator = "all_orders"
+unit = "percent"
+good_when = "down"
+
+[average_order_value]
+description = "Gross revenue per completed order"
+numerator = "gross_revenue"
+denominator = "completed_orders"
+unit = "currency"
+good_when = "up"
