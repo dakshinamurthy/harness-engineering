@@ -1,4 +1,4 @@
-"""The agent's tools: what it can see and do in the warehouse.
+"""The agent's tools: what it can see and do in the curated file.
 
 Tool specs are provider-neutral JSON Schema; each model adapter converts them.
 Results are shaped for a context window: a preview and a row count, never a
@@ -7,12 +7,15 @@ full dump. Every successful query is stored under an id so an answer can cite it
 
 import json
 from dataclasses import dataclass
+from datetime import date
 
 import duckdb
 
 from harness import checks
-from harness.catalog import METRICS, TABLES
+from harness.catalog import TABLES
 from harness.config import Limits
+from harness.metric_query import PERIODS, run_metric
+from harness.metrics import Metric
 from harness.sql_runner import QueryRejected, QueryResult, run_query
 
 SUBMIT_ANSWER = "submit_answer"
@@ -28,9 +31,19 @@ TOOL_SPECS = [
     {"name": "describe_table",
      "description": "Columns, types, grain, notes and 3 sample rows for one table.",
      "input_schema": _schema({"table": {"type": "string"}}, ["table"])},
-    {"name": "get_metric_definition",
-     "description": "The agreed SQL for a business metric such as net_revenue. Wrap it rather than rewriting it.",
-     "input_schema": _schema({"metric": {"type": "string"}}, ["metric"])},
+    {"name": "query_metric",
+     "description": "Get a defined metric. The harness writes the SQL. Returns a query_id, columns, a preview and warnings.",
+     "input_schema": _schema({
+         "metric": {"type": "string"},
+         "from": {"type": "string"},
+         "to": {"type": "string"},
+         "slice_by": {"type": "array", "items": {"type": "string"}},
+         "where": {"type": "object", "additionalProperties": {
+             "anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]}},
+         "every": {"type": "string", "enum": list(PERIODS)},
+         "compare": {"type": "string", "enum": ["previous"]},
+         "share_of_total": {"type": "boolean"}},
+         ["metric", "from", "to"])},
     {"name": "run_sql",
      "description": "Run one read-only DuckDB SELECT. Returns a query_id, a preview of rows and warnings. "
                     "Aggregate in SQL; do arithmetic such as percent change in SQL too.",
@@ -81,16 +94,22 @@ def _preview(result: QueryResult, limit: int) -> list:
 class Toolbox:
     """Holds the read-only connection and the queries run so far in one agent run."""
 
-    def __init__(self, con: duckdb.DuckDBPyConnection, limits: Limits):
+    def __init__(self, con: duckdb.DuckDBPyConnection, limits: Limits, metrics: dict[str, Metric], as_of: date):
         self.con = con
         self.limits = limits
+        self.metrics = metrics
+        self.as_of = as_of
         self.queries: dict = {}
+        self.metric_query_ids: set = set()
 
     def call(self, name: str, arguments: dict) -> ToolOutcome:
         handlers = {"list_tables": self.list_tables, "describe_table": self.describe_table,
-                    "get_metric_definition": self.get_metric_definition, "run_sql": self.run_sql}
+                    "query_metric": self.query_metric, "run_sql": self.run_sql}
         if name not in handlers:
             return ToolOutcome(f"Unknown tool '{name}'. Tools: {', '.join(handlers)}, {SUBMIT_ANSWER}.", True)
+        if name == "query_metric":
+            # The request is passed whole: "from" is a Python keyword, and check_request reports its fields.
+            return self.query_metric(arguments)
         problem = argument_problem(name, arguments)
         if problem:
             return ToolOutcome(problem, True)
@@ -111,10 +130,18 @@ class Toolbox:
                                   "columns": [{"name": c[0], "type": c[1]} for c in columns],
                                   "sample_rows": sample}))
 
-    def get_metric_definition(self, metric: str) -> ToolOutcome:
-        if metric not in METRICS:
-            return ToolOutcome(f"No metric '{metric}'. Metrics: {', '.join(METRICS)}.", True)
-        return ToolOutcome(_json({"metric": metric, **METRICS[metric]}))
+    def query_metric(self, request) -> ToolOutcome:
+        try:
+            result = run_metric(self.con, request, self.metrics, self.as_of, self.limits)
+        except QueryRejected as error:
+            return ToolOutcome(str(error), True)
+        except Exception as error:  # noqa: BLE001 - F-2: never raises past call; the loop traces and counts it
+            return ToolOutcome(f"query_metric failed: {type(error).__name__}: {str(error)[:200]}", True)
+        # Warnings from the result only: the harness wrote this SQL, so SQL lints do not apply (design, tool contract).
+        result.warnings = checks.check_result(result)
+        query_id = self._store(result)
+        self.metric_query_ids.add(query_id)
+        return self._outcome(query_id, result, metric=request["metric"])
 
     def run_sql(self, sql: str, purpose: str) -> ToolOutcome:
         try:
@@ -122,10 +149,16 @@ class Toolbox:
         except QueryRejected as error:
             return ToolOutcome(str(error), True)
         result.warnings = checks.lint_sql(sql) + checks.check_result(result)
+        return self._outcome(self._store(result), result, purpose=purpose)
+
+    def _store(self, result: QueryResult) -> str:
         query_id = f"q{len(self.queries) + 1}"
         self.queries[query_id] = result
+        return query_id
+
+    def _outcome(self, query_id: str, result: QueryResult, **labels) -> ToolOutcome:
         return ToolOutcome(_json({
-            "query_id": query_id, "purpose": purpose, "columns": result.columns,
+            "query_id": query_id, **labels, "columns": result.columns,
             "row_count": len(result.rows), "truncated": result.truncated,
             "preview": _preview(result, self.limits.preview_rows), "warnings": result.warnings,
             "seconds": round(result.seconds, 3)}), warnings=tuple(result.warnings))

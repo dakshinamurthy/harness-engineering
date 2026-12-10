@@ -13,7 +13,7 @@ from harness.loop import run_agent
 from harness.models import ModelUnavailable
 from harness.models.anthropic_model import AnthropicSession
 from harness.models.openai_compatible_model import OpenAICompatibleSession
-from harness.tools import Toolbox
+from tests.conftest import warehouse_toolbox
 from harness.trace import Trace
 from tests.test_api_key_env import FAKE_KEY, write_config
 from tests.test_loop import ScriptedSession
@@ -33,7 +33,7 @@ def test_an_interrupt_during_the_wait_carries_no_provider_error(con, limits, tmp
     monkeypatch.setattr("harness.model_retry.wait", interrupted)
     session = OpenAICompatibleSession(LOCAL, "system", [], "question")
     with pytest.raises(KeyboardInterrupt) as stopped:
-        run_agent(session, Toolbox(con, limits), limits, Trace(tmp_path, "test", echo=False))
+        run_agent(session, warehouse_toolbox(con, limits), limits, Trace(tmp_path, "test", echo=False))
     assert stopped.value.__context__ is None and stopped.value.__cause__ is None
     assert FAKE_KEY not in "".join(traceback.format_exception(stopped.value))
 
@@ -117,5 +117,5 @@ def test_giving_up_after_one_retry_says_1_retry(con, limits, tmp_path):
     from dataclasses import replace
     one = replace(limits, max_model_retries=1)
     session = ScriptedSession([busy(), busy()])
-    result = run_agent(session, Toolbox(con, one), one, Trace(tmp_path, "test", echo=False))
+    result = run_agent(session, warehouse_toolbox(con, one), one, Trace(tmp_path, "test", echo=False))
     assert result.reason == "Model server error 429: slow down (after 1 retry)"

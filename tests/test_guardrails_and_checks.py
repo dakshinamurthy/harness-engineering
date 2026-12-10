@@ -5,9 +5,12 @@ import duckdb
 import pytest
 
 from harness import checks
-from harness.catalog import METRICS
 from harness.sql_runner import QueryRejected, QueryResult, run_query
-from harness.tools import Toolbox
+from tests.conftest import warehouse_toolbox
+from tests.legacy_metric_sql import METRICS
+
+# These tests pin the warehouse's lints and tools through the test-only table map (D-9).
+pytestmark = pytest.mark.usefixtures("warehouse_tables")
 
 
 @pytest.mark.parametrize("sql", [
@@ -65,7 +68,7 @@ def test_evidence_counts_decimal_results(con, limits):
 
 
 def test_run_sql_result_is_a_preview_with_warnings(con, limits):
-    toolbox = Toolbox(con, limits)
+    toolbox = warehouse_toolbox(con, limits)
     outcome = toolbox.run_sql("SELECT order_id FROM orders", "all orders")
     payload = json.loads(outcome.content)
     assert payload["query_id"] == "q1"
@@ -75,5 +78,5 @@ def test_run_sql_result_is_a_preview_with_warnings(con, limits):
 
 
 def test_bad_tool_arguments_are_reported(con, limits):
-    outcome = Toolbox(con, limits).call("run_sql", {"query": "SELECT 1"})
+    outcome = warehouse_toolbox(con, limits).call("run_sql", {"query": "SELECT 1"})
     assert outcome.is_error and "missing ['sql', 'purpose']" in outcome.content

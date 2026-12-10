@@ -11,7 +11,11 @@ from harness.evals import expected_value, load_questions, run_evals
 from harness.models import ModelUnavailable
 from tests.test_eval_scorecard import (GOLDEN, ROW_FIELDS, USAGE, golden_sql, make_config, only_scorecard,
                                        results, right_answer, wrong_answer)
+from tests.conftest import warehouse_as_lake
 from tests.test_loop import ScriptedSession, call, submit
+
+# Scripted runs that call list_tables use the old warehouse's tables (D-9 test-only map).
+pytestmark = pytest.mark.usefixtures("warehouse_tables")
 
 STEP_BUDGET = "Step budget of 8 used up without an accepted answer."
 AVERAGES = {"avg_steps": "steps", "avg_input_tokens": "input_tokens", "avg_output_tokens": "output_tokens",
@@ -44,6 +48,7 @@ def script_by_question(monkeypatch, con):
 
 
 def command_line(monkeypatch, tmp_path, warehouse_path, *eval_arguments):
+    warehouse_as_lake(tmp_path, warehouse_path)
     config_file = tmp_path / "harness.toml"
     config_file.write_text(f'default_model = "local"\n[warehouse]\npath = "{warehouse_path}"\n'
                            '[models.local]\nprovider = "openai_compatible"\nmodel = "qwen2.5:14b"\n'

@@ -31,6 +31,9 @@ class QueryResult:
 
 def connect(path: Path) -> duckdb.DuckDBPyConnection:
     if not path.exists():
+        # A curated file comes from init-lake, the old warehouse from init-data (metric-layer D-5).
+        if path.parent.name == "curated":
+            raise FileNotFoundError(f"No curated file at {path}. Run: python -m harness init-lake --as-of DATE")
         raise FileNotFoundError(f"No warehouse at {path}. Run: python -m harness init-data")
     return duckdb.connect(str(path), read_only=True)
 

@@ -49,6 +49,8 @@ class Config:
     warehouse_path: Path
     limits: Limits
     model: ModelProfile
+    # Default None keeps four-field Configs working; ask then uses root / data/lake, as load_config does (D-5).
+    lake_root: Path | None = None
 
 
 PROVIDERS = {"anthropic", "openai_compatible"}
@@ -78,6 +80,7 @@ def load_config(path: Path, model_name: str = "", model_id: str = "") -> Config:
         warehouse_path=root / raw.get("warehouse", {}).get("path", "data/warehouse.duckdb"),
         limits=limits,
         model=profile,
+        lake_root=root / raw.get("lake", {}).get("root", "data/lake"),
     )
 
 

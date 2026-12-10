@@ -20,7 +20,11 @@ def _squash(text: str) -> str:
 
 
 def uses_metric_sql(sql: str) -> bool:
-    """True when the query wraps a catalog metric verbatim, which is already correct."""
+    """True when the query wraps a catalog metric verbatim, which is already correct.
+
+    Goes with catalog.METRICS in T-004 (plan amendment 2026-12-10): the old lint test still pins it,
+    and the warehouse SQL it matches never names a curated view, so it cannot quiet a curated lint.
+    """
     query = _squash(sql)
     return any(_squash(metric["sql"]) in query for metric in METRICS.values())
 
@@ -45,7 +49,7 @@ def lint_sql(sql: str) -> list:
             warnings.append(
                 f"Possible fan-out: {left} ({TABLES[left]['grain']}) and {right} "
                 f"({TABLES[right]['grain']}) in one query. Aggregate each to the same grain "
-                "before joining, or use get_metric_definition('net_revenue')."
+                "before joining, or use query_metric."
             )
     return warnings
 

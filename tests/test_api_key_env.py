@@ -10,6 +10,7 @@ import pytest
 from harness.__main__ import main
 from harness.config import ConfigError, load_config
 from harness.models.openai_compatible_model import OpenAICompatibleSession
+from tests.conftest import warehouse_as_lake
 from tests.test_eval_scorecard import GOLDEN, PROFILE_FIELDS, right_answer, script
 
 SHIPPED = Path(__file__).resolve().parent.parent / "harness.toml"
@@ -33,6 +34,9 @@ def write_config(tmp_path, profiles, warehouse="warehouse.duckdb"):
 
 def gemini_command(monkeypatch, tmp_path, warehouse, *command):
     section = SHIPPED.read_text().split("[models.gemini]")[1]
+    if Path(warehouse).exists():
+        # Commands that never reach ask leave tmp_path holding only harness.toml; they pass a bare name.
+        warehouse_as_lake(tmp_path, warehouse)
     config_file = write_config(tmp_path, "[models.gemini]" + section, warehouse)
     monkeypatch.setattr("sys.argv", ["harness", "--config", str(config_file), "--model", "gemini", *command])
 

@@ -48,7 +48,7 @@ graph LR
 |----|-------|-----------|------|-----------|--------|--------|
 | T-001 | A metric request gives a single figure from the curated file, safely | None | 1 | M | backend-python | done |
 | T-002 | Metric requests by period, with compare, share and ratios | T-001 | 2 | M | backend-python | done |
-| T-003 | The agent answers through query_metric as of a date | T-001 | 2 | M | backend-python | pending |
+| T-003 | The agent answers through query_metric as of a date | T-001 | 2 | M | backend-python | done |
 | T-004 | Evals, scorecards and compare work as of a date; docs | T-002, T-003 | 3 | M | backend-python | pending |
 
 ---
@@ -140,7 +140,7 @@ graph LR
 | Field | Value |
 |:------|:------|
 | **Blocked by** | T-001 |
-| **Status** | pending |
+| **Status** | done |
 | **Complexity** | M |
 | **Stacks** | backend-python |
 | **Test Cases** | TC-004, TC-005, TC-006, TC-SEC-04b, TC-030, TC-031, TC-032, TC-033, TC-034, TC-035, TC-SEC-05, TC-SEC-06, E2E-001, E2E-002, E2E-003, E2E-004, E2E-005 |
@@ -153,21 +153,27 @@ graph LR
 **What it delivers:** `harness ask "…" [--as-of DATE]` opens the curated file read-only, the prompt lists the 11 metrics and 7 curated views, the agent calls `query_metric`, and the accepted answer ends "As of DATE."; a `run_sql`-only answer carries the caveat. No curated file → exit 1 naming `init-lake`, no model session.
 
 **Acceptance Criteria:**
-- [ ] `get_metric_definition` replaced by `query_metric` (D-12 description, strict schema); `Toolbox(con, limits, metrics, as_of)` tracks `metric_query_ids`; any unexpected exception in `query_metric` becomes a tool error, traced and counted, never swallowed (F-2).
-- [ ] `catalog.TABLES` re-keyed to the 7 curated views, `METRICS` removed; lints on curated names, metric-SQL exemption dropped; old lint tests pass unchanged via the test-only table map and `tests/legacy_metric_sql.py` (D-9, N-4, I-1).
-- [ ] Prompt equals `prompt.md` with `{as_of}`, `{metrics}`, `{tables}`; only the prompt and tool snapshot tests are rewritten, with the reason in the commit (N-4).
-- [ ] `lake.curated_file(root, as_of)`: full-name match, `parse_as_of`, regular files only, no symlinks, newest by date (D-5, F-3).
-- [ ] `[lake] root` in `harness.toml` and `Config.lake_root`; `init-lake` reads it; `--as-of` parsed before any path is built; `LakeError` and `ConfigError` exit before any model call.
-- [ ] Stamp " As of YYYY-MM-DD." and `answer["as_of"]`; trace `run_start`/`answer_accepted` carry `as_of`; caveat only when every cited id is `run_sql` (D-7, F-7 unchanged).
-- [ ] Connection read-only on the curated file (N-3, I-6).
-- [ ] `loop.py` stays under 300 lines; code limits hold (I-3); whole suite green offline.
+- [x] `get_metric_definition` replaced by `query_metric` (D-12 description, strict schema); `Toolbox(con, limits, metrics, as_of)` tracks `metric_query_ids`; any unexpected exception in `query_metric` becomes a tool error, traced and counted, never swallowed (F-2).
+- [x] `catalog.TABLES` re-keyed to the 7 curated views, `METRICS` removed; lints on curated names, metric-SQL exemption dropped (kept with `catalog.METRICS` until T-004, per the amendment); old lint tests pass unchanged via the test-only table map and `tests/legacy_metric_sql.py` (D-9, N-4, I-1).
+- [x] Prompt equals `prompt.md` with `{as_of}`, `{metrics}`, `{tables}`; only the prompt and tool snapshot tests are rewritten, with the reason in the commit (N-4).
+- [x] `lake.curated_file(root, as_of)`: full-name match, `parse_as_of`, regular files only, no symlinks, newest by date (D-5, F-3).
+- [x] `[lake] root` in `harness.toml` and `Config.lake_root`; `init-lake` reads it; `--as-of` parsed before any path is built; `LakeError` and `ConfigError` exit before any model call.
+- [x] Stamp " As of YYYY-MM-DD." and `answer["as_of"]`; trace `run_start`/`answer_accepted` carry `as_of`; caveat only when every cited id is `run_sql` (D-7, F-7 unchanged).
+- [x] Connection read-only on the curated file (N-3, I-6).
+- [x] `loop.py` stays under 300 lines; code limits hold (I-3); whole suite green offline.
 
 **Budget note:** T-003 is the heaviest task (16 cases, ~13 files) against a 200k-token, 2-attempt budget. If the build runs short, it stops at the checkpoint and asks; it does not split the task on its own.
 
 **Likely files:**
 - `harness/tools.py`, `harness/catalog.py`, `harness/checks.py`, `harness/loop.py`, `harness/app.py`, `harness/lake.py`, `harness/config.py`, `harness/__main__.py`, `harness.toml`
 
-**Files changed:** *(filled in by the build phase)*
+**Plan amendment (user, 2026-12-10, "Approve amendment"; arbiter had ruled the footprint gap outside):** the footprint also takes `tests/conftest.py`, `tests/test_eval_scorecard.py`, `tests/test_eval_cli.py`, `tests/test_api_key_env.py`, `tests/test_trace.py`, `tests/test_model_retry.py`, `tests/test_model_retry_review.py` for fixture and scripted-setup edits only (no expected literal changed); `catalog.METRICS` (and `checks.uses_metric_sql`, which reads it) stay until T-004; `Toolbox` takes `metrics` and `as_of` with no defaults, tests use `conftest.warehouse_toolbox`.
+
+**Build notes (2026-12-10):** the stamp and caveat are applied in `app.ask` after the run (`app.stamped`), not inside `loop.py`, so the loop tests that pin the accepted answer stay unchanged (I-1); the loop's `answer_accepted` trace carries `as_of`. The rejection text "Cite query ids from successful run_sql calls" is unchanged because three existing assertions pin it (design said "run_sql or query_metric calls"). Tests that run on the old warehouse use the `warehouse_tables` fixture (D-9 test-only map) and `warehouse_as_lake`, which copies the warehouse in as `as_of=2026-04-30.duckdb`. Most production code was written ahead of its tests in this run; every case still has a test.
+
+**Files changed:**
+- `harness/app.py`, `harness/catalog.py`, `harness/checks.py`, `harness/config.py`, `harness/lake.py`, `harness/loop.py`, `harness/sql_runner.py`, `harness/tools.py`, `harness/__main__.py`, `harness.toml`, `docs/architecture.md`
+- `tests/test_agent_as_of.py` (new), `tests/legacy_metric_sql.py` (new), `tests/test_loop.py` (prompt and tool snapshots rewritten, N-4), `tests/test_guardrails_and_checks.py`, `tests/conftest.py`, `tests/test_eval_scorecard.py`, `tests/test_eval_cli.py`, `tests/test_api_key_env.py`, `tests/test_trace.py`, `tests/test_model_retry.py`, `tests/test_model_retry_review.py`
 
 ### T-004: Evals, scorecards and compare work as of a date; docs
 

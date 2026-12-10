@@ -59,6 +59,33 @@ def build_lake(root: Path, as_of: date | None = None) -> Path:
     return write_curated(clean, root / "curated" / f"as_of={as_of.isoformat()}.duckdb", as_of)
 
 
+def curated_file(root: Path, as_of: date | None) -> tuple[Path, date]:
+    """The curated file the agent reads: exactly `as_of=YYYY-MM-DD.duckdb`, the newest when no date is given (D-5).
+
+    Only regular files count, never a link (F-3): a link could point the agent outside the lake.
+    """
+    found = {}
+    folder = root / "curated"
+    for path in folder.glob("as_of=*.duckdb") if folder.is_dir() else []:
+        day = _file_date(path.name)
+        if day is not None and path.is_file() and not path.is_symlink():
+            found[day] = path
+    wanted = as_of if as_of is not None else max(found, default=None)
+    if wanted is None or wanted not in found:
+        shown = wanted.isoformat() if wanted is not None else "DATE"
+        raise LakeError(f"No curated file for {shown} in {folder}. Run: python -m harness init-lake --as-of {shown}")
+    return found[wanted], wanted
+
+
+def _file_date(name: str) -> date | None:
+    text = name.removeprefix("as_of=").removesuffix(".duckdb")
+    try:
+        day = date.fromisoformat(text)
+    except ValueError:
+        return None
+    return day if day.isoformat() == text else None
+
+
 def _refuse_bad_date(as_of: date) -> None:
     # A datetime is a date subclass but prints with a time, which would reach SQL and the file name (I-8).
     if type(as_of) is not date:

@@ -13,6 +13,7 @@ from harness.catalog import METRICS
 from harness.config import Config, ModelProfile
 from harness.evals import load_questions, run_evals
 from harness.models import ModelTurn, ModelUnavailable
+from tests.conftest import warehouse_as_lake
 from tests.test_loop import ScriptedSession, call, submit
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,6 +29,7 @@ USAGE = {"input_tokens": 100, "output_tokens": 10}
 def make_config(tmp_path, warehouse_path, limits, **profile_fields):
     fields = {"name": "local", "provider": "openai_compatible", "model": "qwen2.5:14b",
               "api_key": "sk-test-SECRET", **profile_fields}
+    warehouse_as_lake(tmp_path, warehouse_path)
     return Config(tmp_path, warehouse_path, limits, ModelProfile(**fields))
 
 
@@ -224,6 +226,7 @@ def test_questions_sharing_their_first_40_characters_get_their_own_traces(monkey
 
 
 def command_line(monkeypatch, tmp_path, warehouse_path):
+    warehouse_as_lake(tmp_path, warehouse_path)
     config_file = tmp_path / "harness.toml"
     config_file.write_text(f'default_model = "local"\n[warehouse]\npath = "{warehouse_path}"\n'
                            '[models.local]\nprovider = "openai_compatible"\nmodel = "qwen2.5:14b"\n'

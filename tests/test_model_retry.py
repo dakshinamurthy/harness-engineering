@@ -10,7 +10,7 @@ import pytest
 from harness.loop import run_agent
 from harness.models import ModelUnavailable
 from harness.models.openai_compatible_model import OpenAICompatibleSession
-from harness.tools import Toolbox
+from tests.conftest import warehouse_toolbox
 from harness.trace import Trace
 from tests.test_api_key_env import FAKE_KEY
 from tests.test_loop import EMEA_MARCH, ScriptedSession, call, march_total, run, submit
@@ -120,7 +120,7 @@ def test_a_429_then_a_401_fails_with_the_401s_own_reason(con, limits, tmp_path, 
 # TC-016
 def test_each_retry_writes_a_trace_event_and_prints_a_line(con, limits, tmp_path, capsys):
     session = ScriptedSession([busy(), busy(503, retry_after=40.0), *good_turns(con)])
-    result = run_agent(session, Toolbox(con, limits), limits, Trace(tmp_path, "test", echo=True))
+    result = run_agent(session, warehouse_toolbox(con, limits), limits, Trace(tmp_path, "test", echo=True))
     assert result.status == "answered"
     first, second = retry_events(tmp_path)
     assert {key: first[key] for key in ("attempt", "status", "wait_seconds", "reason")} == {
@@ -143,7 +143,7 @@ def test_a_quiet_run_prints_only_the_retry_line(con, limits, tmp_path, capsys):
 def test_a_quiet_labelled_run_names_itself_in_the_retry_line(con, limits, tmp_path, capsys):
     session = ScriptedSession([busy(), *good_turns(con)])
     trace = Trace(tmp_path, "test", echo=False, label="emea-march-r2")
-    run_agent(session, Toolbox(con, limits), limits, trace)
+    run_agent(session, warehouse_toolbox(con, limits), limits, trace)
     assert capsys.readouterr().out == "model_retry  emea-march-r2  429: waiting 15s (retry 1 of 3)\n"
 
 
@@ -154,7 +154,7 @@ def test_a_refusal_that_echoes_the_key_is_only_ever_seen_cleaned(con, limits, tm
 
     monkeypatch.setattr("openai.resources.chat.completions.Completions.create", refuse)
     session = OpenAICompatibleSession(LOCAL, "system", [], "question")
-    result = run_agent(session, Toolbox(con, limits), limits, Trace(tmp_path, "test", echo=True))
+    result = run_agent(session, warehouse_toolbox(con, limits), limits, Trace(tmp_path, "test", echo=True))
     cleaned = "Model server error 429: quota for [key removed] used up"
     assert result.status == "failed" and result.reason == cleaned + " (after 3 retries)"
     events = retry_events(tmp_path)

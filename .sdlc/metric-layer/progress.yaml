@@ -36,7 +36,8 @@ phases:
     tasks:
       T-001: {status: done, at: 2026-12-10, suite: "760 passed offline", tests_added: 95}
       T-002: {status: done, at: 2026-12-10, suite: "774 passed offline", tests_added: 17, tests_removed: 3}
-    next: "checkpoint, then T-003"
+      T-003: {status: done, at: 2026-12-10, suite: "803 passed offline", tests_added: 29, snapshots_rewritten: ["prompt", "tool schemas", "tool descriptions"]}
+    next: "checkpoint, then T-004"
 autonomy_log:
   - at: 2026-12-09
     proposal: "Start the design phase in a new session, own worktree from feature/metric-layer, user's hard stops in the brief"
@@ -191,3 +192,43 @@ autonomy_log:
     reasons: ["hard stops are the user's to change, not the arbiter's"]
     model: none
     answered: "2026-12-10, user: Yes, change it"
+  - at: 2026-12-10
+    phase: build
+    task: T-003
+    proposal: "Start T-003 in a new session in this worktree (no new worktree, single writer), brief carries hard stops, budget note, I-1 and the continue rule"
+    source: new-session rule
+    verdict: inside
+    goal: G-2
+    reasons: ["new-session rule: brief keeps all hard stops", "T-003 blocked only by T-001 (done); suite 774 green at 879ed0c; worktree clean", "budgets unspent 0/2; budget note carried (stop and ask, never split)", "user's real-model baseline on main is still due before T-003 merges: put in checkpoint report"]
+    model: fable
+    answered: null
+  - at: 2026-12-10
+    phase: build
+    task: T-003
+    proposal: "Widen T-003 footprint: Toolbox defaults, evals.py keeps old metric SQL until T-004, edit fixtures/scripted turns of 9 out-of-footprint test files"
+    source: build loop
+    verdict: outside
+    goal: G-2
+    reasons: ["hard stop: changes approved plan footprint and T-003/T-004 split", "D-9: old SQL only in tests/legacy_metric_sql.py; only snapshot tests rewritten", "I-1 test change goes to the user", "budget note: stop and ask", "SA-1 not met", "no in-footprint route keeps suite green"]
+    model: fable
+    answered: "2026-12-10, user: Approve amendment (footprint gains the out-of-footprint test files and tests/conftest.py for fixture and scripted-SQL edits only, no expected literal changed; catalog.METRICS kept until T-004; Toolbox takes metrics and as_of)"
+  - at: 2026-12-10
+    phase: build
+    task: T-003
+    proposal: "P-A: commit T-003 under SA-1 (24 files: T-003 code/tests, docs/architecture.md row, .sdlc records)"
+    source: build loop
+    verdict: edge
+    goal: G-2
+    reasons: ["suite green (803, re-run by arbiter)", "I-1 kept: only prompt/tool snapshot asserts removed; other test edits are fixture/setup per amendment", "D-7 kept; stamp in app.stamped not loop._stamp, citation text and list_tables description unchanged: design Backend table vs I-1, report at checkpoint", "uses_metric_sql kept until T-004 per amendment", "docs/architecture.md in no goal's modules", "I-3 kept: app.ask limit: comment"]
+    model: fable
+    answered: null
+  - at: 2026-12-10
+    phase: build
+    task: T-004
+    proposal: "P-B: start T-004 in a new session in this worktree (single writer), brief carries hard stops, budget note, I-1, continue rule and T-003 deviations"
+    source: new-session rule
+    verdict: inside
+    goal: G-3
+    reasons: ["new-session rule: brief keeps all hard stops", "T-004 blockers T-002, T-003 done once P-A is committed, suite green, worktree clean", "brief carries removal of catalog.METRICS and uses_metric_sql; citation-text change stays the user's call (I-1)", "user's real-model baseline on main due before T-003 merges: in checkpoint report"]
+    model: fable
+    answered: null
