@@ -16,8 +16,15 @@ phases:
     status: completed
     approved: "2026-12-10, user: Approve and commit"
     artifacts: [technical-design.md, goal-contract.yaml, conversation-design.md, docs/adr/0002-metrics-are-data.md, docs/adr/0003-agent-reads-the-curated-file-as-of-a-date.md, docs/architecture.md]
-    next: security (not started; separate session)
+    next: security
     definition_of_done: ".sdlc/definition-of-done.yaml phases.design (user: Yes, reuse it, 2026-12-09)"
+  security:
+    status: completed
+    approved: "2026-12-10, user: We can log it as a ticket and move on (relayed by the starting session)"
+    artifacts: [security-review.md, docs/issues/0001-run-sql-connection-reaches-outside-the-lake.md]
+    verdict: approve
+    deferred: ["F-1 -> docs/issues/0001 (GD-010, GD-011 not added)"]
+    next: plan (not started)
 autonomy_log:
   - at: 2026-12-09
     proposal: "Start the design phase in a new session, own worktree from feature/metric-layer, user's hard stops in the brief"
@@ -34,7 +41,7 @@ autonomy_log:
     goal: null
     reasons: ["new task in a new session", "brief keeps all hard stops and commits only on its own branch"]
     model: sonnet
-    answered: null
+    answered: "2026-12-10, user: We can log it as a ticket and move on (F-1 deferred; F-2..F-4 kept as hand-off constraints)"
   - at: 2026-12-10
     proposal: "Design decisions P-1..P-23 (grill round 1, Q1-Q12)"
     source: bob-design grill
@@ -43,3 +50,11 @@ autonomy_log:
     reasons: ["no goal-contract.yaml yet", "against the spec: 13 consistent, 9 edge (P-2 reconstructed metrics.toml, P-6, P-7, P-8, P-12, P-13, P-14, P-18, P-21), 1 settled by Q10 (N-5 reading)", "missing decisions raised: N-5 reading, eval --as-of, latest-file naming, hand-computed tests, lint test coverage; all put to the user"]
     model: sonnet
     answered: "2026-12-10, user: Accept Q1-Q12"
+  - at: 2026-12-10
+    proposal: "Security findings P-1 (confine run_sql connection to lake root), P-2 (strict tool-argument types), P-3 (GD-010, GD-011), P-4 (latest-file pick hardening)"
+    source: bob-security
+    verdict: outside
+    goal: G-1
+    reasons: ["P-1 outside: changes an approved security control", "P-2 edge: trace and count caught errors", "P-3 GD-011 edge, GD-010 outside until P-1", "P-4 edge: refines D-5"]
+    model: sonnet
+    answered: "2026-12-10, user: We can log it as a ticket and move on (F-1 deferred; F-2..F-4 kept as hand-off constraints)"
