@@ -39,6 +39,11 @@ phases:
       T-003: {status: done, at: 2026-12-10, suite: "803 passed offline", tests_added: 29, snapshots_rewritten: ["prompt", "tool schemas", "tool descriptions"]}
       T-004: {status: done, at: 2026-12-10, suite: "817 passed offline", tests_added: 15, tests_removed: 1, attempts: 1, golden_cases_added: ["explanation-check GD-041"]}
     next: review
+  feature:
+    status: merged
+    merged: "2026-12-11, eae793b on main (--no-ff, local; no push), user: merge feature/metric-layer into main"
+    suite_on_main: "821 passed offline"
+    sign_off: ".sdlc/sign-off.md; open: real-model before/after run (user will run it towards the end), F-1"
   review:
     status: completed
     approved: "2026-12-10, user: Accept them as-is (CR-3..CR-14 accepted); verdict Approve after fix round 1"
@@ -267,3 +272,12 @@ autonomy_log:
     reasons: ["SA-1 covers a review fix round; suite 821 passed offline (arbiter's own run)", "commit holds only the ten listed paths; nothing under evals/results/, runs/ or data/", "I-1 kept: GD values and as-of map from golden-data.json equal the removed literals; no comparison changed", "I-1 kept: EvalSetupError subclasses ValueError, existing pytest.raises holds", "I-2, I-3, I-4, I-5, I-6, I-7, I-8 kept", "exit 2 for a bad metrics.toml is the design's Failure row and D-13", "budget attempts 1/2", "CR-3..CR-9 and the Nits stay open for the user"]
     model: fable
     answered: null
+  - at: 2026-12-11
+    phase: feature
+    proposal: "P-F: on the user's direct instruction, merge feature/metric-layer (117f493) into main (2544791) with --no-ff in the main checkout; move the identical untracked docs/warehouse-and-metrics-design.md aside first; suite before and after; no push, no branch deletion"
+    source: "instruction_check (user: merge feature/metric-layer into main)"
+    verdict: edge
+    goal: "feature DoD: merged to main (G-1..G-6 delivered)"
+    reasons: ["hard stop 'Any merge' hit; cleared only by the user's direct instruction, route asked once per instruction_check", "SA-1 never main; instruction covers the merge commit only", "main 2544791 ancestor of 117f493; merged tree equals the branch tree (checked)", "untracked doc byte-identical (blob 2354f3a4), moved not deleted", "edge: real-model baseline before merge has no record; still obtainable from 2544791", "evals/results/ and runs/ not opened; no model call"]
+    model: fable
+    answered: "2026-12-11: merged as eae793b; suite 821 passed on main. User then asked to update the sign-off todo and record the merge (this commit)."
