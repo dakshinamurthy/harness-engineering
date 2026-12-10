@@ -24,7 +24,13 @@ phases:
     artifacts: [security-review.md, docs/issues/0001-run-sql-connection-reaches-outside-the-lake.md]
     verdict: approve
     deferred: ["F-1 -> docs/issues/0001 (GD-010, GD-011 not added)"]
-    next: plan (not started)
+    next: plan
+  plan:
+    status: completed
+    approved: "2026-12-10, user: approve the plan and commit (relayed by the starting session; includes the 50-item where cap)"
+    next: build T-001 (not started)
+    artifacts: [user-flows.md, test-plan.md, tasks.md]
+    definition_of_done: ".sdlc/definition-of-done.yaml phases.plan"
 autonomy_log:
   - at: 2026-12-09
     proposal: "Start the design phase in a new session, own worktree from feature/metric-layer, user's hard stops in the brief"
@@ -58,3 +64,59 @@ autonomy_log:
     reasons: ["P-1 outside: changes an approved security control", "P-2 edge: trace and count caught errors", "P-3 GD-011 edge, GD-010 outside until P-1", "P-4 edge: refines D-5"]
     model: sonnet
     answered: "2026-12-10, user: We can log it as a ticket and move on (F-1 deferred; F-2..F-4 kept as hand-off constraints)"
+  - at: 2026-12-10
+    proposal: "P-1 four tasks T-001..T-004, waves 1/2/3"
+    source: bob-plan
+    verdict: edge
+    goal: G-1
+    reasons: ["within DoD 2-5; goal modules only", "test-to-task mismatches fixed (P-7)", "T-003 heavy for budget: note added", "T-002/T-003 run in sequence: shared worktree"]
+    model: sonnet
+    answered: null
+  - at: 2026-12-10
+    proposal: "P-2 first task is a library-level slice; CLI path in T-003"
+    source: bob-plan
+    verdict: inside
+    goal: G-1
+    reasons: ["G-1 checks are library-level", "no contract rule requires a CLI-first tracer"]
+    model: sonnet
+    answered: null
+  - at: 2026-12-10
+    proposal: "P-3 offline expected_value is the eval harness; real-model runs are the user's"
+    source: bob-plan
+    verdict: inside
+    goal: G-4
+    reasons: ["spec 8, verified_means", "N-1 kept"]
+    model: sonnet
+    answered: null
+  - at: 2026-12-10
+    proposal: "P-4 R-013 lake follow-ups in T-001"
+    source: bob-plan
+    verdict: inside
+    goal: G-5
+    reasons: ["one footprint curated.py", "I-7 via D-10"]
+    model: sonnet
+    answered: null
+  - at: 2026-12-10
+    proposal: "P-5 E2E as CLI pytest with a scripted model"
+    source: bob-plan
+    verdict: inside
+    goal: G-2
+    reasons: ["I-2 offline", "no UI"]
+    model: sonnet
+    answered: null
+  - at: 2026-12-10
+    proposal: "P-6 F-1 excluded; F-2 type checks with 50-item where cap in T-001"
+    source: bob-plan
+    verdict: edge
+    goal: G-2
+    reasons: ["F-1 deferral is the user's decision", "50-item cap listed for the user"]
+    model: sonnet
+    answered: "2026-12-10, user: approve the plan and commit"
+  - at: 2026-12-10
+    proposal: "P-7 coverage R-001..R-015, D-1..D-13"
+    source: bob-plan
+    verdict: edge
+    goal: G-1
+    reasons: ["all map to a task and a test", "TC-013/TC-014/TC-SEC-04 reassigned", "no approved decision changes"]
+    model: sonnet
+    answered: null
