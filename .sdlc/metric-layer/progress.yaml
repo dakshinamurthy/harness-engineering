@@ -35,7 +35,8 @@ phases:
     status: in_progress
     tasks:
       T-001: {status: done, at: 2026-12-10, suite: "760 passed offline", tests_added: 95}
-    next: "checkpoint, then T-002"
+      T-002: {status: done, at: 2026-12-10, suite: "774 passed offline", tests_added: 17, tests_removed: 3}
+    next: "checkpoint, then T-003"
 autonomy_log:
   - at: 2026-12-09
     proposal: "Start the design phase in a new session, own worktree from feature/metric-layer, user's hard stops in the brief"
@@ -132,4 +133,52 @@ autonomy_log:
     goal: G-1
     reasons: ["suite green (760)", "footprint clean, I-1 kept", "every/share/ratio refusal is the planned T-002 boundary", "run_metric 5 params carries limit: comment", "no guard script or linter config: report at checkpoint"]
     model: sonnet
+    answered: null
+  - at: 2026-12-10
+    proposal: "Start T-002 in a new session in this worktree (no new worktree), hard stops kept, checkpoint after T-002"
+    source: new-session rule
+    verdict: inside
+    goal: G-1
+    reasons: ["new task in a new session, brief keeps hard stops", "T-002 blocked only by T-001 (done, d484bfb)", "worktree clean, single writer"]
+    model: fable
+    answered: "2026-12-10, user: start T-002"
+  - at: 2026-12-10
+    phase: build
+    task: T-002
+    proposal: "P-1: delete T-001 'not supported yet' tests (periods/shares, ratio) from tests/test_metric_query.py"
+    source: build loop
+    verdict: outside
+    goal: G-1
+    reasons: ["I-1 broken: deletes existing non-snapshot tests", "tasks.md Arbiter watch item: other changed assertions go to the user", "file outside T-002 footprint"]
+    model: fable
+    answered: "2026-12-10, user: delete them"
+  - at: 2026-12-10
+    phase: build
+    task: T-002
+    proposal: "P-2: compare takes LAG value only when lagged period is exactly one period earlier, else null"
+    source: build loop
+    verdict: edge
+    goal: G-1
+    reasons: ["D-3 LAG and columns kept", "two readings of 'no earlier data' for a missing period (null vs 0)", "I-4 kept: no request value in SQL", "needs a pinned test"]
+    model: fable
+    answered: null
+  - at: 2026-12-10
+    phase: build
+    task: T-002
+    proposal: "P-3: leave merging metrics.ALLOWED_SLICES and metric_query.SLICES for later"
+    source: build loop
+    verdict: inside
+    goal: G-1
+    reasons: ["footprint kept: metrics.py untouched", "hard stop on moving modules clear", "existing test keeps the lists in step"]
+    model: fable
+    answered: null
+  - at: 2026-12-10
+    phase: build
+    task: T-002
+    proposal: "P-4: period = first day as DATE; percent_change and share_of_total unrounded; ratios join numerator/denominator on period and slices, x100 for percent, null on zero denominator"
+    source: build loop
+    verdict: edge
+    goal: G-1
+    reasons: ["D-3 and query_metric column order kept", "design silent on period type, rounding, zero denominator", "evidence partial: TC-020..023 not yet green", "I-1 kept for golden values (2 dp match)"]
+    model: fable
     answered: null

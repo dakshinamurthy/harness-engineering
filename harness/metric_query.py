@@ -43,7 +43,7 @@ def run_metric(con: duckdb.DuckDBPyConnection, request, metrics: dict[str, Metri
     problem = check_request(request, metrics, as_of)
     if problem:
         raise QueryRejected(problem)
-    sql, params = build_sql(request, metrics[request["metric"]])
+    sql, params = build_sql(request, metrics[request["metric"]], metrics)
     return run_query(con, sql, limits, params)
 
 
@@ -55,26 +55,85 @@ def check_request(request, metrics: dict[str, Metric], as_of: date) -> str:
             or _date_problem(request, as_of) or _option_problem(request, metrics[request["metric"]]))
 
 
-def build_sql(request: dict, metric: Metric) -> tuple[str, list]:
-    """One SELECT and its parameters for a checked request."""
-    _refuse_unbuilt(request, metric)
-    slices = request.get("slice_by", [])
-    where = request.get("where", {})
-    conditions, params = _conditions(request, metric)
-    dimensions = sorted({SLICES[name][0] for name in [*slices, *where]} - {"fact"})
-    selected = [f"{SLICES[name][1]} AS {name}" for name in slices] + [f"{_measure(metric)} AS value"]
-    positions = ", ".join(str(position) for position in range(1, len(slices) + 1))
-    grouped = f" GROUP BY {positions}" if slices else ""
-    ordered = f" ORDER BY {positions}" if slices else ""
+def build_sql(request: dict, metric: Metric, metrics: dict[str, Metric] | None = None) -> tuple[str, list]:
+    """One SELECT and its parameters for a checked request; a ratio needs `metrics` for its parts."""
+    every, slices = request.get("every"), request.get("slice_by", [])
+    keys = (["period"] if every else []) + slices
+    start = _day(request["from"])
+    if request.get("compare"):
+        # D-3: start one period early so the first asked-for period has a previous value.
+        start = _period_start(start - timedelta(days=1), every)
+    if metric.is_ratio:
+        body, params = _ratio_sql(request, metric, metrics or {}, start)
+        columns = ["value", "numerator", "denominator"]
+    else:
+        body, params = _part_sql(request, metric, start)
+        columns = ["value"]
+    selected = keys + columns + _extra_columns(request, keys)
+    sql = f"WITH body AS ({body}) SELECT {', '.join(selected)} FROM ({_window_sql(request, keys)}) AS shaped"
+    if request.get("compare"):
+        sql += " WHERE period >= ?"
+        params.append(_day(request["from"]))
+    return sql + (f" ORDER BY {', '.join(keys)}" if keys else ""), params
+
+
+def _part_sql(request: dict, metric: Metric, start: date) -> tuple[str, list]:
+    """One base metric grouped by period and slices."""
+    every, slices = request.get("every"), request.get("slice_by", [])
+    conditions, params = _conditions(request, metric, start)
+    dimensions = sorted({SLICES[name][0] for name in [*slices, *request.get("where", {})]} - {"fact"})
+    period = [f"date_trunc('{every}', f.{metric.time})::DATE AS period"] if every else []
+    selected = period + [f"{SLICES[name][1]} AS {name}" for name in slices] + [f"{_measure(metric)} AS value"]
+    positions = ", ".join(str(position) for position in range(1, len(selected)))
+    grouped = f" GROUP BY {positions}" if positions else ""
     # HAVING keeps an empty selection at zero rows instead of one row of NULL (GD-009).
     sql = (f"SELECT {', '.join(selected)} FROM {metric.table} AS f "
            + "".join(f"{JOINS[dimension]} " for dimension in dimensions)
-           + f"WHERE {' AND '.join(conditions)}{grouped} HAVING COUNT(*) > 0{ordered}")
+           + f"WHERE {' AND '.join(conditions)}{grouped} HAVING COUNT(*) > 0")
     return sql, params
 
 
-def _conditions(request: dict, metric: Metric) -> tuple[list, list]:
-    conditions, params = [f"f.{metric.time} BETWEEN ? AND ?"], [_day(request["from"]), _day(request["to"])]
+def _ratio_sql(request: dict, metric: Metric, metrics: dict[str, Metric], start: date) -> tuple[str, list]:
+    # D-3: a ratio is its parts, each grouped alike; a missing numerator group counts as zero.
+    top, top_params = _part_sql(request, metrics[metric.numerator], start)
+    bottom, bottom_params = _part_sql(request, metrics[metric.denominator], start)
+    keys = (["period"] if request.get("every") else []) + request.get("slice_by", [])
+    joined = f"USING ({', '.join(keys)})" if keys else "ON TRUE"
+    scale = "100.0 * " if metric.unit == "percent" else ""
+    sql = (f"SELECT {''.join(f'd.{key}, ' for key in keys)}"
+           f"CASE WHEN d.value = 0 THEN NULL ELSE {scale}COALESCE(n.value, 0) / d.value END AS value, "
+           "COALESCE(n.value, 0) AS numerator, d.value AS denominator "
+           f"FROM ({bottom}) AS d LEFT JOIN ({top}) AS n {joined}")
+    return sql, bottom_params + top_params
+
+
+def _window_sql(request: dict, keys: list) -> str:
+    """compare and share_of_total over the grouped body, before the early period is dropped."""
+    added = []
+    if request.get("compare"):
+        slices = request.get("slice_by", [])
+        window = (f"PARTITION BY {', '.join(slices)} " if slices else "") + "ORDER BY period"
+        # Only the period exactly one before counts as previous; a gap gives null (arbiter P-2, edge).
+        added.append(f"CASE WHEN LAG(period) OVER ({window}) = period - INTERVAL 1 {request['every']} "
+                     f"THEN LAG(value) OVER ({window}) END AS previous_value")
+    if request.get("share_of_total"):
+        total = "PARTITION BY period" if "period" in keys else ""
+        added.append(f"100.0 * value / SUM(value) OVER ({total}) AS share_of_total")
+    return f"SELECT *{''.join(', ' + column for column in added)} FROM body"
+
+
+def _extra_columns(request: dict, keys: list) -> list:
+    columns = []
+    if request.get("compare"):
+        columns += ["previous_value", "value - previous_value AS change",
+                    "100.0 * (value - previous_value) / NULLIF(previous_value, 0) AS percent_change"]
+    if request.get("share_of_total"):
+        columns.append("share_of_total")
+    return columns
+
+
+def _conditions(request: dict, metric: Metric, start: date) -> tuple[list, list]:
+    conditions, params = [f"f.{metric.time} BETWEEN ? AND ?"], [start, _day(request["to"])]
     if metric.filter:
         column, value = FILTER.fullmatch(metric.filter).groups()
         conditions.append(f"f.{column} = ?")
@@ -84,15 +143,6 @@ def _conditions(request: dict, metric: Metric) -> tuple[list, list]:
         conditions.append(f"{SLICES[key][1]} IN ({', '.join('?' for _ in values)})")
         params.extend(values)
     return conditions, params
-
-
-def _refuse_unbuilt(request: dict, metric: Metric) -> None:
-    # Periods, compare, share and ratios are D-2/D-3's next slice (T-002); refuse them plainly until then.
-    if metric.is_ratio:
-        raise QueryRejected(f"{metric.name} is a ratio; ratios are not supported yet.")
-    for option in ("every", "share_of_total"):
-        if request.get(option):
-            raise QueryRejected(f"{option} is not supported yet; ask for one range without it.")
 
 
 def _measure(metric: Metric) -> str:

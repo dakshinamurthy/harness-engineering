@@ -319,21 +319,6 @@ def test_a_request_that_is_not_an_object_is_refused():
     assert check_request(["net_revenue"], METRICS, MAY_14) == "A metric request must be an object."
 
 
-# Parts of D-2/D-3 built by T-002 are refused plainly until then
-
-@pytest.mark.parametrize("change", [
-    {"every": "month"}, {"share_of_total": True},
-])
-def test_periods_and_shares_are_not_run_by_this_slice(curated, change):
-    with pytest.raises(QueryRejected, match="not supported yet"):
-        figure(curated, {"metric": "net_revenue", **MARCH, **change})
-
-
-def test_a_ratio_is_not_run_by_this_slice(curated):
-    with pytest.raises(QueryRejected, match="not supported yet"):
-        figure(curated, {"metric": "refund_rate", **MARCH})
-
-
 # run_query takes bound parameters; callers without them are unchanged
 
 def test_run_query_binds_parameters(curated):

@@ -47,7 +47,7 @@ graph LR
 | ID | Title | Blocked by | Wave | Complexity | Stacks | Status |
 |----|-------|-----------|------|-----------|--------|--------|
 | T-001 | A metric request gives a single figure from the curated file, safely | None | 1 | M | backend-python | done |
-| T-002 | Metric requests by period, with compare, share and ratios | T-001 | 2 | M | backend-python | pending |
+| T-002 | Metric requests by period, with compare, share and ratios | T-001 | 2 | M | backend-python | done |
 | T-003 | The agent answers through query_metric as of a date | T-001 | 2 | M | backend-python | pending |
 | T-004 | Evals, scorecards and compare work as of a date; docs | T-002, T-003 | 3 | M | backend-python | pending |
 
@@ -106,7 +106,7 @@ graph LR
 | Field | Value |
 |:------|:------|
 | **Blocked by** | T-001 |
-| **Status** | pending |
+| **Status** | done |
 | **Complexity** | M |
 | **Stacks** | backend-python |
 | **Test Cases** | TC-020, TC-021, TC-022, TC-023 |
@@ -119,16 +119,21 @@ graph LR
 **What it delivers:** a request with `every` returns one row per period and slice; `compare: "previous"` adds `previous_value`, `change`, `percent_change` (EMEA Feb→Mar -35.75 %; DE wholesale -271,854.93); `share_of_total` adds each slice's share (online April 8.95 %); ratios return `value`, `numerator`, `denominator` from their parts.
 
 **Acceptance Criteria:**
-- [ ] Each case equals hand-written SQL on the same curated file, not only the builder's own output (D-6).
-- [ ] `compare` starts the query one period early and returns nulls where no earlier data exists.
-- [ ] Ratios: percent unit ×100; `share_of_total` refused on a ratio (already in T-001's checks).
-- [ ] N-2 holds: still no request value in SQL text (TC-003 stays green).
-- [ ] `metric_query.py` within 300 lines and other limits (I-3); whole suite green offline.
+- [x] Each case equals hand-written SQL on the same curated file, not only the builder's own output (D-6).
+- [x] `compare` starts the query one period early and returns nulls where no earlier data exists.
+- [x] Ratios: percent unit ×100; `share_of_total` refused on a ratio (already in T-001's checks).
+- [x] N-2 holds: still no request value in SQL text (TC-003 stays green).
+- [x] `metric_query.py` within 300 lines and other limits (I-3); whole suite green offline.
 
 **Likely files:**
 - `harness/metric_query.py` - period, LAG and share expressions in small functions, `curated.py` style
 
-**Files changed:** *(filled in by the build phase)*
+**Files changed:**
+- `harness/metric_query.py` (modified: `build_sql` gains periods, compare, share and ratios; `_refuse_unbuilt` removed)
+- `tests/test_metric_query_periods.py` (new)
+- `tests/test_metric_query.py` (two T-001 placeholder tests removed; user's decision 2026-12-10, arbiter ruled outside)
+
+**Build notes (2026-12-10):** `build_sql(request, metric, metrics=None)`: a ratio needs `metrics` for its parts. `period` is the period's first day (DATE). compare takes the lagged value only when it is exactly one period earlier, else null (arbiter edge). percent_change and share_of_total are unrounded; a zero denominator gives a null ratio; a missing numerator group counts as zero. `ALLOWED_SLICES`/`SLICES` left as two lists (metrics.py outside the footprint).
 
 ### T-003: The agent answers through query_metric as of a date
 
