@@ -38,7 +38,11 @@ phases:
       T-002: {status: done, at: 2026-12-10, suite: "774 passed offline", tests_added: 17, tests_removed: 3}
       T-003: {status: done, at: 2026-12-10, suite: "803 passed offline", tests_added: 29, snapshots_rewritten: ["prompt", "tool schemas", "tool descriptions"]}
       T-004: {status: done, at: 2026-12-10, suite: "817 passed offline", tests_added: 15, tests_removed: 1, attempts: 1, golden_cases_added: ["explanation-check GD-041"]}
-    next: "checkpoint; last task, stop for the user (real-model after-run, then review)"
+    next: review
+  review:
+    status: in_progress
+    code: "review-code.md, Fable 5.2 (user's choice 2026-12-10), Request Changes: 0 Critical, 1 Major (CR-1), 8 Minor, 5 Nit"
+    fix_round_1: "CR-1, CR-2 fixed (user: Fix CR-1 and CR-2); suite 821 passed; CR-3..CR-9 Minors and Nits open for the user"
 autonomy_log:
   - at: 2026-12-09
     proposal: "Start the design phase in a new session, own worktree from feature/metric-layer, user's hard stops in the brief"
@@ -251,5 +255,14 @@ autonomy_log:
     verdict: edge
     goal: G-4
     reasons: ["suite green (817, re-run by arbiter); no untracked files; nothing under data/, evals/results/, runs/", "verified_means re-run by arbiter: init-lake 2026-05-14 and 2026-04-30 into a temp root, six expected values equal golden-data.md", "I-1 kept: changed assertions match the user's answer to P-C; accept-case assertion in test_answer_figures no longer narrowed (GD-041)", "edge: tests/test_loop.py count 17->18 and rename follow from user-approved GD-041 (18 accepts) but the file was not confirmed in the approved amendment: report at checkpoint", "edge: .sdlc/explanation-check/golden-data.json is in no goal's modules (user approved GD-041 by name)", "I-3 kept: only run_evals has 5 parameters, limit: comment at harness/evals.py:132", "I-2, I-4, I-5, I-6, I-7, I-8 kept; no non-goal served", "budget attempts 1/2; T-004 token spend not recorded", "tasks.md amendment said test_loop.py takes METRICS from the test-only copy; corrected before commit"]
+    model: fable
+    answered: null
+  - at: 2026-12-10
+    phase: review
+    proposal: "P-E: commit review fix round 1 (CR-1 golden values read from golden-data.json; CR-2 eval setup errors end in one line) on feature/metric-layer under SA-1"
+    source: "review fix round (user: Fix CR-1 and CR-2)"
+    verdict: inside
+    goal: G-4
+    reasons: ["SA-1 covers a review fix round; suite 821 passed offline (arbiter's own run)", "commit holds only the ten listed paths; nothing under evals/results/, runs/ or data/", "I-1 kept: GD values and as-of map from golden-data.json equal the removed literals; no comparison changed", "I-1 kept: EvalSetupError subclasses ValueError, existing pytest.raises holds", "I-2, I-3, I-4, I-5, I-6, I-7, I-8 kept", "exit 2 for a bad metrics.toml is the design's Failure row and D-13", "budget attempts 1/2", "CR-3..CR-9 and the Nits stay open for the user"]
     model: fable
     answered: null

@@ -15,7 +15,11 @@ from harness.loop import RunResult
 from harness.metric_query import run_metric
 from harness.metrics import load_metrics
 from harness.scorecard import RunRow, claim, finish, scorecard_path, setup_record
-from harness.sql_runner import connect
+from harness.sql_runner import QueryRejected, connect
+
+
+class EvalSetupError(ValueError):
+    """A golden question that cannot be graded; the message is one line naming it (review CR-2)."""
 
 
 def load_questions(path: Path) -> list:
@@ -64,9 +68,12 @@ def expected_value(config: Config, question: dict) -> float:
     as_of = question["as_of"] if isinstance(question.get("as_of"), date) else _own_as_of(question)
     path, as_of = curated_file(_lake_root(config), as_of)
     request = {key: value for key, value in question["expected"].items() if key != "pick"}
+    metrics = load_metrics(config.root / "metrics.toml")
     con = connect(path)
     try:
-        result = run_metric(con, request, load_metrics(config.root / "metrics.toml"), as_of, config.limits)
+        result = run_metric(con, request, metrics, as_of, config.limits)
+    except QueryRejected as refused:
+        raise EvalSetupError(f"Question '{question['id']}': its expected request was refused: {refused}") from None
     finally:
         con.close()
     return _picked(question, result.columns, result.rows)
@@ -74,11 +81,19 @@ def expected_value(config: Config, question: dict) -> float:
 
 def _picked(question: dict, columns: list, rows: list) -> float:
     pick = question["expected"].get("pick", {})
-    wanted = pick.get("row", {})
+    wanted, column = pick.get("row", {}), pick.get("column", "value")
+    unknown = [name for name in [*wanted, column] if name not in columns]
+    if unknown:
+        raise EvalSetupError(f"Question '{question['id']}': its pick names {', '.join(unknown)}, "
+                             f"not a column of the result ({', '.join(columns)}); nothing was run.")
     matching = [row for row in rows if all(row[columns.index(name)] == value for name, value in wanted.items())]
     if len(matching) != 1:
-        raise ValueError(f"Question '{question['id']}': its pick matches {len(matching)} rows, not 1; nothing was run.")
-    return float(matching[0][columns.index(pick.get("column", "value"))])
+        raise EvalSetupError(f"Question '{question['id']}': its pick matches {len(matching)} rows, not 1; "
+                             "nothing was run.")
+    cell = matching[0][columns.index(column)]
+    if cell is None:
+        raise EvalSetupError(f"Question '{question['id']}': its pick cell {column} is empty; nothing was run.")
+    return float(cell)
 
 
 def is_match(expected: float, got: float, question: dict) -> bool:

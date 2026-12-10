@@ -10,7 +10,7 @@ from harness.app import ask
 from harness.compare import CompareError, check_comparable, compare, read_scorecard
 from harness.compare_text import render
 from harness.config import ConfigError, load_config
-from harness.evals import run_evals
+from harness.evals import EvalSetupError, run_evals
 from harness.lake import LakeError, build_lake, parse_as_of
 from harness.warehouse import build_warehouse
 
@@ -136,9 +136,13 @@ def _eval(config, args) -> int:
         # Parsed before any path is built; a missing curated file stops before a scorecard is claimed (E2E-007).
         as_of = parse_as_of(args.as_of) if args.as_of else None
         rows = run_evals(config, args.questions, args.only, args.repeat, as_of)
-    except LakeError as error:
+    except (LakeError, EvalSetupError) as error:
         print(f"harness: error: {error}", file=sys.stderr)
         return 1
+    except ConfigError as error:
+        # A bad metrics.toml reads as one line, as it does for ask (UF-007, review CR-2).
+        print(f"harness: error: {error}", file=sys.stderr)
+        return 2
     return 0 if rows and all(row.passed for row in rows) else 1
 
 

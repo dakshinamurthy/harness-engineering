@@ -264,3 +264,46 @@ def test_eval_with_a_curated_file_missing_exits_1_naming_init_lake(monkeypatch, 
     assert printed.err.startswith("harness: error: No curated file for 2026-04-30 ")
     assert printed.err.endswith("Run: python -m harness init-lake --as-of 2026-04-30\n")
     assert opened == [] and not (tmp_path / "evals").exists() and not (tmp_path / "runs").exists()
+
+
+# Review CR-2: an eval that cannot be set up stops with one line, before any scorecard, trace or session.
+REQUEST = '[question.expected]\nmetric = "net_revenue"\nfrom = "2026-03-01"\nto = "2026-03-31"\n'
+BAD_SETUPS = {
+    "refused request": (REQUEST.replace('to = "2026-03-31"', 'to = "2026-06-30"'), 1,
+                        "harness: error: Question 'q': its expected request was refused: to 2026-06-30 is after "
+                        "the as-of date 2026-05-14"),
+    "unknown pick column": (REQUEST + 'pick = { column = "percent_change" }\n', 1,
+                            "harness: error: Question 'q': its pick names percent_change, not a column of the "
+                            "result (value); nothing was run."),
+    "empty pick cell": (REQUEST.replace('from = "2026-03-01"', 'from = "2026-01-01"').replace(
+                            'to = "2026-03-31"', 'to = "2026-01-31"\nevery = "month"\ncompare = "previous"')
+                        + 'pick = { column = "percent_change" }\n', 1,
+                        "harness: error: Question 'q': its pick cell percent_change is empty; nothing was run."),
+}
+
+
+@pytest.mark.parametrize("name", list(BAD_SETUPS))
+def test_an_eval_question_that_cannot_be_graded_stops_with_one_line(monkeypatch, tmp_path, warehouse_path, capsys,
+                                                                     name):
+    expected, code, message = BAD_SETUPS[name]
+    questions = tmp_path / "bad.toml"
+    questions.write_text(f'[[question]]\nid = "q"\nquestion = "Q?"\nas_of = "2026-05-14"\ntolerance = 0.01\n{expected}')
+    command_line(monkeypatch, tmp_path, warehouse_path)
+    monkeypatch.setattr("sys.argv", ["harness", "--config", str(tmp_path / "harness.toml"), "eval",
+                                     "--questions", str(questions)])
+    opened = script_runs(monkeypatch, [])
+    assert main() == code
+    printed = capsys.readouterr()
+    assert printed.out == "" and printed.err.count("\n") == 1 and printed.err.startswith(message)
+    assert opened == [] and not (tmp_path / "evals").exists() and not (tmp_path / "runs").exists()
+
+
+def test_eval_with_a_bad_metrics_file_exits_2_with_one_line(monkeypatch, tmp_path, warehouse_path, capsys):
+    command_line(monkeypatch, tmp_path, warehouse_path, "--only", "emea-march")
+    (tmp_path / "metrics.toml").write_text('[net_revenue]\ntable = "nowhere"\n')
+    opened = script_runs(monkeypatch, [])
+    assert main() == 2
+    printed = capsys.readouterr()
+    assert printed.out == "" and printed.err.startswith("harness: error: ") and printed.err.count("\n") == 1
+    assert "metrics.toml" in printed.err
+    assert opened == [] and not (tmp_path / "evals").exists() and not (tmp_path / "runs").exists()

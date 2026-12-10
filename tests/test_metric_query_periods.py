@@ -13,6 +13,7 @@ from harness.config import Limits
 from harness.metric_query import build_sql, run_metric
 from harness.metrics import load_metrics
 from harness.sql_runner import connect
+from tests.golden_metric_data import GOLDEN
 
 METRICS = load_metrics(Path(__file__).resolve().parents[1] / "metrics.toml")
 MAY_14 = date(2026, 5, 14)
@@ -53,7 +54,7 @@ def test_every_month_labels_each_period_and_compares_with_the_one_before(lake):
     assert january["percent_change"] is None
     assert march["previous_value"] == february["value"] == expected[1][1]
     assert march["change"] == expected[2][1] - expected[1][1]
-    assert cents(march["percent_change"]) == -35.75
+    assert cents(march["percent_change"]) == GOLDEN["GD-002"]
 
 
 def test_compare_on_one_month_starts_the_query_a_month_early(lake):
@@ -62,7 +63,7 @@ def test_compare_on_one_month_starts_the_query_a_month_early(lake):
     february = lake.execute(EMEA_MONTHLY).fetchall()[1][1]
     assert [row["period"] for row in rows] == [date(2026, 3, 1)]
     assert rows[0]["previous_value"] == february
-    assert cents(rows[0]["percent_change"]) == -35.75
+    assert cents(rows[0]["percent_change"]) == GOLDEN["GD-002"]
 
 
 @pytest.mark.parametrize("every, start, end, first_periods", [
@@ -108,7 +109,7 @@ def test_country_and_channel_compare_finds_the_de_wholesale_drop(lake):
         GROUP BY 1, 2""").fetchall())
     changes = {(row["country"], row["channel"]): row["change"] for row in rows}
     assert changes == by_hand
-    assert cents(changes[("DE", "wholesale")]) == -271854.93
+    assert cents(changes[("DE", "wholesale")]) == GOLDEN["GD-003"]
     assert min(changes.values()) == changes[("DE", "wholesale")]
 
 
@@ -119,7 +120,7 @@ def test_online_share_of_april_net_revenue(lake):
                                "from": "2026-04-01", "to": "2026-04-30"})
     assert columns == ["channel", "value", "share_of_total"]
     shares = {row["channel"]: row["share_of_total"] for row in rows}
-    assert cents(shares["online"]) == 8.95
+    assert cents(shares["online"]) == GOLDEN["GD-005"]
     assert round(sum(float(share) for share in shares.values()), 6) == 100
 
 

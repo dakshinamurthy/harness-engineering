@@ -7,6 +7,7 @@ from harness.config import load_config
 from harness.evals import expected_value, is_match, load_questions
 from harness.models.openai_compatible_model import _function_spec, _parse_call, calls_from_text
 from harness.tools import TOOL_SPECS
+from tests.golden_metric_data import CASES, GOLDEN, QUESTION_BY_CASE
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -37,15 +38,14 @@ def test_golden_expected_values_compute(curated_lake):
 
 
 # TC-040 / GD-001..GD-006: the figures the user accepted in golden-data.md, to the cent.
-GOLDEN_DATA = {"emea-march": 399970.56, "emea-change": -35.75, "emea-driver": -271854.93,
-               "completed-orders-jan": 568, "online-share-april": 8.95, "march-as-of-april": 816112.09}
+GOLDEN_DATA = {question_id: GOLDEN[case_id] for case_id, question_id in QUESTION_BY_CASE.items()}
 
 
 def test_all_six_expected_values_equal_golden_data_to_the_cent(curated_lake):
     config = lake_config(curated_lake)
     questions = load_questions(ROOT / "evals/golden.toml")
     assert {q["id"]: q["as_of"] for q in questions} == {
-        **dict.fromkeys(GOLDEN_DATA, "2026-05-14"), "march-as-of-april": "2026-04-30"}
+        question_id: CASES[case_id]["as_of"] for case_id, question_id in QUESTION_BY_CASE.items()}
     assert all("expected_sql" not in q for q in questions)
     assert {q["id"]: round(expected_value(config, q), 2) for q in questions} == GOLDEN_DATA
 

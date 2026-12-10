@@ -22,6 +22,7 @@ from harness.tools import Toolbox
 from harness.trace import Trace
 from tests.legacy_metric_sql import PROJECT_METRICS
 from tests.test_loop import ScriptedSession, call
+from tests.golden_metric_data import GOLDEN
 
 MAY_14, APRIL_30 = date(2026, 5, 14), date(2026, 4, 30)
 
@@ -79,7 +80,7 @@ def test_lake_root_comes_from_the_lake_section_and_defaults_to_data_lake(tmp_pat
 
 # ---- The agent on a curated file: tools, loop, stamp and command line (T-003) ----
 
-GD_001_VALUE = 399970.56  # golden-data.md GD-001, EMEA March 2026 net revenue as of 2026-05-14
+GD_001_VALUE = GOLDEN["GD-001"]  # EMEA March 2026 net revenue as of 2026-05-14
 EMEA_MARCH = {"metric": "net_revenue", "where": {"region": "EMEA"}, "from": "2026-03-01", "to": "2026-03-31"}
 CATEGORY_SQL = ("SELECT p.category, SUM(l.line_revenue) AS revenue FROM fact_order_lines l "
                 "JOIN dim_product p USING (product_id) WHERE l.status = 'completed' "

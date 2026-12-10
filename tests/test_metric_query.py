@@ -13,6 +13,7 @@ from harness.config import Limits
 from harness.metric_query import SLICES, build_sql, check_request, run_metric
 from harness.metrics import ALLOWED_SLICES, load_metrics
 from harness.sql_runner import QueryRejected, connect, run_query
+from tests.golden_metric_data import GOLDEN
 
 METRICS = load_metrics(Path(__file__).resolve().parents[1] / "metrics.toml")
 MAY_14 = date(2026, 5, 14)
@@ -68,17 +69,17 @@ def refused(request: dict, as_of: date = MAY_14) -> str:
 def test_emea_march_net_revenue_as_of_may_14(curated):
     result = figure(curated, {"metric": "net_revenue", "where": {"region": "EMEA"}, **MARCH})
     assert result.columns == ["value"]
-    assert [(round(float(result.rows[0][0]), 2))] == [399970.56]
+    assert [(round(float(result.rows[0][0]), 2))] == [GOLDEN["GD-001"]]
 
 
 def test_completed_orders_in_january(curated):
     result = figure(curated, {"metric": "completed_orders", "from": "2026-01-01", "to": "2026-01-31"})
-    assert result.rows == [(568,)]
+    assert result.rows == [(GOLDEN["GD-004"],)]
 
 
 def test_march_net_revenue_as_of_april_30(curated):
     result = figure(curated, {"metric": "net_revenue", **MARCH}, APRIL_30)
-    assert round(float(result.rows[0][0]), 2) == 816112.09
+    assert round(float(result.rows[0][0]), 2) == GOLDEN["GD-006"]
 
 
 # TC-013: the 8 non-ratio metrics against hand-written SQL on the same file
