@@ -8,6 +8,7 @@ import pytest
 from harness.app import ask
 from harness.config import Config, ModelProfile, public_profile
 from harness.trace import Trace
+from tests.conftest import warehouse_as_lake
 from tests.test_loop import EMEA_MARCH, ScriptedSession, call, march_total, submit
 
 PUBLIC_FIELDS = {"name", "provider", "model", "effort", "max_tokens", "fallbacks",
@@ -55,6 +56,7 @@ def scripted_ask(monkeypatch, tmp_path, warehouse_path, con, limits, **options):
     turns = [call("run_sql", sql=EMEA_MARCH, purpose="march"), submit(march_total(con))]
     monkeypatch.setattr("harness.app.open_session", lambda *args: ScriptedSession(turns))
     secret_url = "https://u:p@api.example.com/v1?key=sk-test-SECRET"
+    warehouse_as_lake(tmp_path, warehouse_path)
     config = Config(tmp_path, warehouse_path, limits, profile(secret_url))
     return ask(config, "EMEA March net revenue?", echo=False, **options)
 

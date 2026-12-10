@@ -5,9 +5,11 @@ import duckdb
 import pytest
 
 from harness import checks
-from harness.catalog import METRICS
 from harness.sql_runner import QueryRejected, QueryResult, run_query
-from harness.tools import Toolbox
+from tests.conftest import warehouse_toolbox
+
+# These tests pin the warehouse's lints and tools through the test-only table map (D-9).
+pytestmark = pytest.mark.usefixtures("warehouse_tables")
 
 
 @pytest.mark.parametrize("sql", [
@@ -45,11 +47,6 @@ def test_lint_flags_missing_status_filter_and_fan_out():
     assert any("fan-out" in w for w in warnings)
 
 
-def test_lint_trusts_wrapped_metric_sql():
-    sql = f"SELECT region, SUM(net_revenue) FROM ({METRICS['net_revenue']['sql']}) GROUP BY region"
-    assert checks.lint_sql(sql) == []
-
-
 def test_evidence_matches_within_tolerance():
     result = QueryResult("x", ["v"], [(1000.0,)], False, 0.0)
     assert checks.find_evidence(1004.0, [result])
@@ -65,7 +62,7 @@ def test_evidence_counts_decimal_results(con, limits):
 
 
 def test_run_sql_result_is_a_preview_with_warnings(con, limits):
-    toolbox = Toolbox(con, limits)
+    toolbox = warehouse_toolbox(con, limits)
     outcome = toolbox.run_sql("SELECT order_id FROM orders", "all orders")
     payload = json.loads(outcome.content)
     assert payload["query_id"] == "q1"
@@ -75,5 +72,5 @@ def test_run_sql_result_is_a_preview_with_warnings(con, limits):
 
 
 def test_bad_tool_arguments_are_reported(con, limits):
-    outcome = Toolbox(con, limits).call("run_sql", {"query": "SELECT 1"})
+    outcome = warehouse_toolbox(con, limits).call("run_sql", {"query": "SELECT 1"})
     assert outcome.is_error and "missing ['sql', 'purpose']" in outcome.content

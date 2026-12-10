@@ -4,6 +4,10 @@ default_model = "claude"
 [warehouse]
 path = "data/warehouse.duckdb"
 
+[lake]
+# Where init-lake writes and where ask reads curated/as_of=YYYY-MM-DD.duckdb (metric-layer D-5).
+root = "data/lake"
+
 [limits]
 max_steps = 20             # model turns per question
 max_tool_errors = 6        # failed tool calls before the run is stopped

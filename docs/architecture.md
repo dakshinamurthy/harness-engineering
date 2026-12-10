@@ -1,0 +1,33 @@
+# Architecture
+
+How the data agent harness fits together, as the metric-layer design leaves it (2026-12-10). Decisions: `docs/adr/`.
+
+## Modules
+
+| Module | Role | May depend on |
+|---|---|---|
+| `harness/__main__.py` | Command line: init-data, init-lake, ask, eval, compare | everything below |
+| `harness/app.py` | Wires one question: curated file, metrics, tools, model, trace, loop; stamps the accepted answer with the as-of date and the free-SQL caveat | config, lake, metrics, loop, tools, models, trace, sql_runner |
+| `harness/loop.py` | Agent loop; gates answers (headline and text checks) | checks, answer_figures, tools, metrics, catalog, models, trace |
+| `harness/tools.py` | Tools: list_tables, describe_table, query_metric, run_sql, submit_answer | catalog, checks, metric_query, sql_runner |
+| `harness/metrics.py` | Loads and checks `metrics.toml` | — |
+| `harness/metric_query.py` | Checks a metric request and builds parameterised SQL | metrics, sql_runner |
+| `harness/catalog.py` | Curated table grains and notes | — |
+| `harness/checks.py`, `answer_figures.py` | Lints, result checks, evidence checks | catalog, sql_runner |
+| `harness/sql_runner.py` | Read-only connection, one SELECT, timeout, row cap | config |
+| `harness/lake.py`, `harness/curated.py` | Build the lake; find the curated file for a date | warehouse |
+| `harness/warehouse.py` | Generates the sample business (kept for init-data and the lake build) | — |
+| `harness/evals.py`, `scorecard.py`, `compare*.py` | Golden evals, scorecards, comparing them | app, metric_query, lake |
+| `harness/config.py`, `models.py`, `model_retry.py`, `trace.py` | Settings, model adapters, retries, trace log | — |
+
+## Data stores
+
+- `data/lake/` — raw, clean and curated layers; written only by `init-lake` (lake.py, curated.py).
+- `data/lake/curated/as_of=YYYY-MM-DD.duckdb` — the only data the agent reads, read-only (ADR 0003).
+- `data/warehouse.duckdb` — old warehouse, kept, not read by the agent.
+- `metrics.toml` — metric definitions (ADR 0002).
+- `evals/results/`, `runs/` — scorecards and traces.
+
+## Boundaries
+
+Model text reaches SQL only through `run_sql` on a read-only connection, or as bound parameters in `metric_query` (ADR 0002).

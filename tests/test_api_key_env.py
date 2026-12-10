@@ -10,7 +10,8 @@ import pytest
 from harness.__main__ import main
 from harness.config import ConfigError, load_config
 from harness.models.openai_compatible_model import OpenAICompatibleSession
-from tests.test_eval_scorecard import GOLDEN, PROFILE_FIELDS, right_answer, script
+from tests.conftest import warehouse_as_lake
+from tests.test_eval_scorecard import GOLDEN, PROFILE_FIELDS, curated_files, curated_project, right_answer, script
 
 SHIPPED = Path(__file__).resolve().parent.parent / "harness.toml"
 FAKE_KEY = "sk-test-SECRET"
@@ -33,6 +34,11 @@ def write_config(tmp_path, profiles, warehouse="warehouse.duckdb"):
 
 def gemini_command(monkeypatch, tmp_path, warehouse, *command):
     section = SHIPPED.read_text().split("[models.gemini]")[1]
+    if Path(warehouse).exists():
+        # Commands that never reach ask leave tmp_path holding only harness.toml; they pass a bare name.
+        warehouse_as_lake(tmp_path, warehouse)
+        # metric-layer T-004: eval reads each question's curated file, not the warehouse copy.
+        curated_project(tmp_path)
     config_file = write_config(tmp_path, "[models.gemini]" + section, warehouse)
     monkeypatch.setattr("sys.argv", ["harness", "--config", str(config_file), "--model", "gemini", *command])
 
@@ -181,7 +187,7 @@ def test_unknown_profile_still_raises(monkeypatch, tmp_path):
 def test_passing_gemini_eval_records_no_key(monkeypatch, tmp_path, warehouse_path, con, capsys):
     monkeypatch.setenv("GEMINI_API_KEY", FAKE_KEY)
     gemini_command(monkeypatch, tmp_path, warehouse_path, "eval", "--only", "emea-march", "--questions", str(GOLDEN))
-    opened = script(monkeypatch, right_answer(con, "emea-march"))
+    opened = script(monkeypatch, right_answer("emea-march"))
     assert main() == 0
     (scorecard,) = (tmp_path / "evals" / "results").iterdir()
     (trace,) = (tmp_path / "runs").iterdir()

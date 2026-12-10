@@ -31,6 +31,9 @@ class QueryResult:
 
 def connect(path: Path) -> duckdb.DuckDBPyConnection:
     if not path.exists():
+        # A curated file comes from init-lake, the old warehouse from init-data (metric-layer D-5).
+        if path.parent.name == "curated":
+            raise FileNotFoundError(f"No curated file at {path}. Run: python -m harness init-lake --as-of DATE")
         raise FileNotFoundError(f"No warehouse at {path}. Run: python -m harness init-data")
     return duckdb.connect(str(path), read_only=True)
 
@@ -47,13 +50,14 @@ def check_statement(sql: str) -> None:
         raise QueryRejected(f"Only SELECT queries are allowed; got {statements[0].type.name}.")
 
 
-def run_query(con: duckdb.DuckDBPyConnection, sql: str, limits: Limits) -> QueryResult:
+def run_query(con: duckdb.DuckDBPyConnection, sql: str, limits: Limits, params: list | None = None) -> QueryResult:
+    """Run one SELECT; `params` bind the `?` in SQL the harness wrote (metric-layer D-11)."""
     check_statement(sql)
     timer = threading.Timer(limits.query_timeout_seconds, con.interrupt)
     started = time.monotonic()
     timer.start()
     try:
-        cursor = con.execute(sql)
+        cursor = con.execute(sql) if params is None else con.execute(sql, params)
         rows = cursor.fetchmany(limits.max_rows_fetched + 1)
         columns = [description[0] for description in cursor.description]
     except duckdb.InterruptException as error:

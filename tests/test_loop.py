@@ -2,22 +2,29 @@
 
 import itertools
 import json
+from datetime import date
+from pathlib import Path
 
 import pytest
 
-from harness.catalog import METRICS
-from harness.catalog import describe_catalog
 from harness import loop as loop_module
+from harness.catalog import describe_tables
 from harness.loop import AgentRun
 from harness.loop import run_agent
 from harness.loop import system_prompt
+from harness.metrics import describe_metrics, load_metrics
 from harness.models import ModelTurn, ModelUnavailable, ToolCall
 from harness.models.openai_compatible_model import _function_spec
-from harness.tools import Toolbox
 from harness.tools import TOOL_SPECS
 from harness.trace import Trace
+from tests.conftest import warehouse_toolbox
+from tests.legacy_metric_sql import METRICS, PROJECT_METRICS
+
 from tests.test_answer_figures import (CASE_BY_ID, GOLDEN_CASES, GOLDEN_FILE, expected_unbacked, golden_results,
                                        result_of)
+
+# These scripted runs use the old warehouse and its tables through the test-only map (D-9).
+pytestmark = pytest.mark.usefixtures("warehouse_tables")
 
 EMEA_MARCH = (f"SELECT SUM(net_revenue) AS net FROM ({METRICS['net_revenue']['sql']}) "
               "WHERE region = 'EMEA' AND month(order_date) = 3")
@@ -53,7 +60,7 @@ def submit(value, ids=("q1",)):
 
 def run(con, limits, tmp_path, turns):
     session = ScriptedSession(turns)
-    result = run_agent(session, Toolbox(con, limits), limits, Trace(tmp_path, "test", echo=False))
+    result = run_agent(session, warehouse_toolbox(con, limits), limits, Trace(tmp_path, "test", echo=False))
     return result, session
 
 
@@ -180,7 +187,7 @@ def submit_golden(case):
 def run_with_results(con, limits, tmp_path, turns, results):
     """Like run(), with query results already stored, as if run_sql had returned them."""
     session = ScriptedSession(turns)
-    toolbox = Toolbox(con, limits)
+    toolbox = warehouse_toolbox(con, limits)
     toolbox.queries.update(results)
     result = run_agent(session, toolbox, limits, Trace(tmp_path, "test", echo=False))
     return result, session
@@ -241,9 +248,10 @@ def test_the_loop_docstring_names_the_headline_check_and_the_text_check():
     assert "the headline check and the text check" in described and "every figure in its text" in described
 
 
-def test_the_golden_cases_at_loop_level_are_17_accepts_and_9_rejects():
+def test_the_golden_cases_at_loop_level_are_18_accepts_and_9_rejects():
+    # 18 since metric-layer T-004 added GD-041 for march-as-of-april (user, 2026-12-10).
     decisions = [case["expected_output_contract"]["decision"] for case in GOLDEN_CASES]
-    assert decisions.count("accept") == 17 and decisions.count("reject") == 9
+    assert decisions.count("accept") == 18 and decisions.count("reject") == 9
 
 
 # TC-010: an unbacked figure is sent back, then the fixed answer is accepted.
@@ -264,7 +272,7 @@ def test_unbacked_figure_is_sent_back_then_fixed(con, limits, tmp_path):
 
 def test_trace_summary_of_a_text_rejection_is_the_reason(con, limits, tmp_path, capsys):
     session = ScriptedSession([submit_text("Up 12.4%."), submit_text("Fine.")])
-    toolbox = Toolbox(con, limits)
+    toolbox = warehouse_toolbox(con, limits)
     toolbox.queries.update(MARCH_RESULT)
     run_agent(session, toolbox, limits, Trace(tmp_path, "test", echo=True))
     assert f"not in the results of ['q1']: 12.4%. {FIGURES_FIX}" in capsys.readouterr().out
@@ -417,17 +425,17 @@ def test_a_caveat_is_checked_like_the_answer(con, limits, tmp_path):
 # the "today" literals were captured from the code before rule 6 was added.
 PROMPT_FILE = GOLDEN_FILE.parent / "prompt.md"
 
-RULES_1_TO_5 = """You are a data analyst agent working in a DuckDB warehouse.
+# metric-layer T-003 rewrote the prompt and tool snapshots (N-4, D-9, D-12): the old ones pinned
+# get_metric_definition and the warehouse catalog, which the agent no longer sees.
+METRIC_PROMPT_FILE = Path(__file__).resolve().parents[1] / ".sdlc/metric-layer/prompt.md"
+QUERY_METRIC_DESCRIPTION = ("Get a defined metric. The harness writes the SQL. "
+                            "Returns a query_id, columns, a preview and warnings.")
 
-How to work:
-1. Use the business definitions below. For revenue, start from get_metric_definition('net_revenue') and wrap its SQL.
-2. Look before you query: describe_table shows columns, grain and pitfalls.
-3. Do aggregation and arithmetic (sums, differences, percent changes) in SQL, not in your head.
-4. Read the warnings on every run_sql result and fix the query if one applies.
-5. Finish by calling submit_answer. headline_value must be copied from a result of a query you cite.
-"""
 
-RULE_6 = "6. Every other figure you write in answer or caveats must also come from a result of a query you cite. You may round it to within 5% (399,970.56 as about 400,000 or 400k; -35.75 as a drop of 36%). If you need a figure no query returned (a difference, a share, a percent change), compute it with run_sql and cite that query. Dates, years, query ids and whole numbers up to 100 are not checked."
+def prompt_md_text():
+    """The fenced prompt in .sdlc/metric-layer/prompt.md, placeholders and all."""
+    return METRIC_PROMPT_FILE.read_text(encoding="utf-8").split("```\n")[1].removesuffix("\n")
+
 
 SUBMIT_DESCRIPTION = "Finish with the answer. headline_value must be a number copied from a result of one of evidence_query_ids. Every other figure in answer and caveats must come from those results too; rounding is fine. The harness re-checks both and may send the answer back."
 ANSWER_DESCRIPTION = "Plain-language answer, two to five sentences. Quote only figures the cited queries returned."
@@ -439,9 +447,17 @@ SCHEMAS_WITHOUT_DESCRIPTIONS = [
     {"name": "describe_table",
      "input_schema": {"type": "object", "properties": {"table": {"type": "string"}},
                       "required": ["table"], "additionalProperties": False}},
-    {"name": "get_metric_definition",
-     "input_schema": {"type": "object", "properties": {"metric": {"type": "string"}},
-                      "required": ["metric"], "additionalProperties": False}},
+    {"name": "query_metric",
+     "input_schema": {"type": "object",
+                      "properties": {"metric": {"type": "string"}, "from": {"type": "string"},
+                                     "to": {"type": "string"},
+                                     "slice_by": {"type": "array", "items": {"type": "string"}},
+                                     "where": {"type": "object", "additionalProperties": {"anyOf": [
+                                         {"type": "string"}, {"type": "array", "items": {"type": "string"}}]}},
+                                     "every": {"type": "string", "enum": ["day", "week", "month", "quarter"]},
+                                     "compare": {"type": "string", "enum": ["previous"]},
+                                     "share_of_total": {"type": "boolean"}},
+                      "required": ["metric", "from", "to"], "additionalProperties": False}},
     {"name": "run_sql",
      "input_schema": {"type": "object", "properties": {"sql": {"type": "string"}, "purpose": {"type": "string"}},
                       "required": ["sql", "purpose"], "additionalProperties": False}},
@@ -458,8 +474,7 @@ SCHEMAS_WITHOUT_DESCRIPTIONS = [
 UNCHANGED_DESCRIPTIONS = {
     "list_tables": "List warehouse tables with their grain and row count.",
     "describe_table": "Columns, types, grain, notes and 3 sample rows for one table.",
-    "get_metric_definition":
-        "The agreed SQL for a business metric such as net_revenue. Wrap it rather than rewriting it.",
+    "query_metric": QUERY_METRIC_DESCRIPTION,
     "run_sql": "Run one read-only DuckDB SELECT. Returns a query_id, a preview of rows and warnings. "
                "Aggregate in SQL; do arithmetic such as percent change in SQL too.",
 }
@@ -484,9 +499,15 @@ def descriptions_in(node):
     return []
 
 
-def test_system_prompt_keeps_rules_1_to_5_then_rule_6_then_the_catalog():
-    assert system_prompt() == f"{RULES_1_TO_5}{RULE_6}\n\n{describe_catalog()}"
-    assert RULE_6 in PROMPT_FILE.read_text(encoding="utf-8").splitlines()
+# TC-004 (R-010, D-12)
+def test_system_prompt_equals_prompt_md_with_date_metrics_and_curated_tables():
+    metrics = load_metrics(PROJECT_METRICS)
+    expected = prompt_md_text().format(as_of="2026-05-14", metrics=describe_metrics(metrics),
+                                       tables=describe_tables())
+    assert system_prompt(metrics, date(2026, 5, 14)) == expected
+    assert "- net_revenue (currency, up is good): " in expected
+    assert "- fact_order_lines: one row per order line" in expected
+    assert "get_metric_definition" not in expected
 
 
 def test_submit_answer_descriptions_equal_prompt_md():
@@ -508,7 +529,7 @@ def test_no_other_description_changes():
     for name, description in UNCHANGED_DESCRIPTIONS.items():
         assert spec_named(name)["description"] == description
     assert descriptions_in(spec_named("run_sql")["input_schema"]) == ["What this query checks, in a few words."]
-    for name in ("list_tables", "describe_table", "get_metric_definition"):
+    for name in ("list_tables", "describe_table", "query_metric"):
         assert descriptions_in(spec_named(name)["input_schema"]) == []
     submit_properties = spec_named("submit_answer")["input_schema"]["properties"]
     assert submit_properties["headline_value"]["description"] == "The single most important number in the answer."

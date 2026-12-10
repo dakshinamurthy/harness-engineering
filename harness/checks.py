@@ -8,21 +8,11 @@ The evidence check is a hard gate: an answer that fails it is sent back.
 import re
 from decimal import Decimal
 
-from harness.catalog import FAN_OUT_PAIRS, METRICS, TABLES
+from harness.catalog import FAN_OUT_PAIRS, TABLES
 from harness.sql_runner import QueryResult
 
 # A submitted number must be within this fraction of a value its evidence returned.
 EVIDENCE_TOLERANCE = 0.005
-
-
-def _squash(text: str) -> str:
-    return re.sub(r"\s+", " ", text).strip().lower()
-
-
-def uses_metric_sql(sql: str) -> bool:
-    """True when the query wraps a catalog metric verbatim, which is already correct."""
-    query = _squash(sql)
-    return any(_squash(metric["sql"]) in query for metric in METRICS.values())
 
 
 def tables_in(sql: str) -> set:
@@ -32,8 +22,6 @@ def tables_in(sql: str) -> set:
 
 def lint_sql(sql: str) -> list:
     """Warn about known traps, using what the catalog says about each table."""
-    if uses_metric_sql(sql):
-        return []
     warnings = []
     used = tables_in(sql)
     for name in used:
@@ -45,7 +33,7 @@ def lint_sql(sql: str) -> list:
             warnings.append(
                 f"Possible fan-out: {left} ({TABLES[left]['grain']}) and {right} "
                 f"({TABLES[right]['grain']}) in one query. Aggregate each to the same grain "
-                "before joining, or use get_metric_definition('net_revenue')."
+                "before joining, or use query_metric."
             )
     return warnings
 

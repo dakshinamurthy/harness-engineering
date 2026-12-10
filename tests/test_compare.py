@@ -938,3 +938,52 @@ def test_a_hand_edited_answer_checks_is_a_notice_with_cleaned_text_never_a_refus
     assert printed.err == "" and "\x1b" not in printed.out
     assert block(printed.out, "Notices") == ["Notices", f"  answer_checks differs: headline_value → {shown}"]
     assert "1/2" in line_of(printed.out, "emea-march")
+
+
+# metric-layer TC-007 (D-8): scorecards answered from different data are never compared.
+def with_data(path, **setup):
+    card = read_scorecard(path)
+    card["setup"].update(setup)
+    return card
+
+
+def test_scorecards_from_the_warehouse_and_the_curated_files_are_refused(tmp_path):
+    old, new = pair(tmp_path)
+    dates = {"emea-march": "2026-05-14", "completed-orders-jan": "2026-05-14"}
+    curated = with_data(new, data_source="curated", as_of=dates)
+    with pytest.raises(CompareError) as refused:
+        check_comparable(read_scorecard(old), curated)
+    assert str(refused.value) == "the two scorecards read different data (data_source: warehouse vs curated)"
+    with pytest.raises(CompareError, match=r"\(data_source: curated vs warehouse\)"):
+        check_comparable(curated, with_data(old, data_source="warehouse"))
+
+
+def test_a_question_answered_as_of_another_date_is_refused(tmp_path):
+    old, new = pair(tmp_path)
+    may = {"emea-march": "2026-05-14", "completed-orders-jan": "2026-05-14"}
+    april = {**may, "completed-orders-jan": "2026-04-30"}
+    with pytest.raises(CompareError) as refused:
+        check_comparable(with_data(old, data_source="curated", as_of=may),
+                         with_data(new, data_source="curated", as_of=april))
+    assert str(refused.value) == ("question 'completed-orders-jan' was answered as of a different date in each "
+                                  "scorecard (2026-05-14 vs 2026-04-30)")
+    with pytest.raises(CompareError, match=r"\(none vs 2026-05-14\)"):
+        check_comparable(with_data(old, data_source="curated", as_of={}),
+                         with_data(new, data_source="curated", as_of=may))
+
+
+def test_scorecards_on_the_same_data_and_dates_are_accepted(tmp_path):
+    old, new = pair(tmp_path)
+    may = {"emea-march": "2026-05-14", "completed-orders-jan": "2026-05-14"}
+    assert check_comparable(with_data(old, data_source="curated", as_of=may),
+                            with_data(new, data_source="curated", as_of=dict(may))) is None
+    assert check_comparable(read_scorecard(old), with_data(new, data_source="warehouse")) is None
+
+
+def test_a_scorecard_whose_as_of_is_not_an_object_is_refused_on_reading(tmp_path):
+    old, _ = pair(tmp_path)
+    card = json.loads(old.read_text())
+    card["setup"]["as_of"] = "2026-05-14"
+    old.write_text(json.dumps(card))
+    with pytest.raises(CompareError, match="setup.as_of"):
+        read_scorecard(old)

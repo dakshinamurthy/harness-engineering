@@ -1,0 +1,89 @@
+[
+ {
+  "id": "GD-001",
+  "category": "happy",
+  "as_of": "2026-05-14",
+  "expected": 399970.56,
+  "requirements": [
+   "R-011"
+  ]
+ },
+ {
+  "id": "GD-002",
+  "category": "happy",
+  "as_of": "2026-05-14",
+  "expected": -35.75,
+  "requirements": [
+   "R-011"
+  ]
+ },
+ {
+  "id": "GD-003",
+  "category": "happy",
+  "as_of": "2026-05-14",
+  "expected": -271854.93,
+  "requirements": [
+   "R-011"
+  ]
+ },
+ {
+  "id": "GD-004",
+  "category": "happy",
+  "as_of": "2026-05-14",
+  "expected": 568,
+  "requirements": [
+   "R-011"
+  ]
+ },
+ {
+  "id": "GD-005",
+  "category": "happy",
+  "as_of": "2026-05-14",
+  "expected": 8.95,
+  "requirements": [
+   "R-011"
+  ]
+ },
+ {
+  "id": "GD-006",
+  "category": "regression",
+  "as_of": "2026-04-30",
+  "expected": 816112.09,
+  "requirements": [
+   "R-011"
+  ]
+ },
+ {
+  "id": "GD-007",
+  "category": "edge",
+  "as_of": "2026-05-14",
+  "expected": "query_metric refused naming slices region, country, segment, channel; accepted answer cites only run_sql and carries the caveat 'This answer uses the agent's own SQL, not a defined metric.'; headline not graded (offline loop test)",
+  "requirements": [
+   "R-003",
+   "R-009",
+   "N-2"
+  ]
+ },
+ {
+  "id": "GD-008",
+  "category": "negative",
+  "as_of": "2026-05-14",
+  "expected": "query_metric refused: 'to 2026-06-30 is after the as-of date 2026-05-14; the data stops there.'; no query runs (offline test)",
+  "requirements": [
+   "R-003",
+   "R-009",
+   "N-2"
+  ]
+ },
+ {
+  "id": "GD-009",
+  "category": "adversarial",
+  "as_of": "2026-05-14",
+  "expected": "offline test only",
+  "requirements": [
+   "R-003",
+   "R-009",
+   "N-2"
+  ]
+ }
+]

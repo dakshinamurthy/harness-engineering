@@ -12,7 +12,7 @@ from harness.models import ModelUnavailable, retry_after_seconds
 from harness.models.anthropic_model import AnthropicSession
 from harness.models.openai_compatible_model import OpenAICompatibleSession
 from tests.test_api_key_env import FAKE_KEY, SHIPPED, write_config
-from tests.test_eval_scorecard import GOLDEN, make_config, only_scorecard, right_answer, script
+from tests.test_eval_scorecard import GOLDEN, curated_files, make_config, only_scorecard, right_answer, script
 
 CLAUDE = '[models.claude]\nprovider = "anthropic"\nmodel = "c"\n'
 LOCAL = ModelProfile("local", "openai_compatible", "m", base_url="http://user:pw@localhost:1/v1", api_key=FAKE_KEY)
@@ -188,7 +188,7 @@ def test_a_bad_retry_setting_stops_the_command_with_one_line(monkeypatch, tmp_pa
 def test_a_scorecard_records_both_retry_settings(monkeypatch, tmp_path, warehouse_path, con, limits):
     assert (limits.max_model_retries, limits.model_retry_waits) == (3, [15, 30, 60])
     config = make_config(tmp_path, warehouse_path, limits)
-    script(monkeypatch, right_answer(con, "emea-march"))
+    script(monkeypatch, right_answer("emea-march"))
     run_evals(config, GOLDEN, "emea-march")
     recorded = only_scorecard(config)["setup"]["limits"]
     assert (recorded["max_model_retries"], recorded["model_retry_waits"]) == (3, [15, 30, 60])

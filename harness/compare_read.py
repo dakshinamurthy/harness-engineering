@@ -115,8 +115,9 @@ def _check_setup(setup, file: str) -> list:
         _require(_require(setup, "profile", "setup.profile", file), key, f"setup.profile.{key}", file)
     _typed(_require(setup, "repeat", "setup.repeat", file), "a number", "setup.repeat", file)
     _require(setup, "graded_on", "setup.graded_on", file)
-    # Limits and code only feed the notices, so a scorecard without them is still compared (R-007).
-    for key in ("limits", "code"):
+    # Limits and code only feed the notices, so a scorecard without them is still compared (R-007);
+    # as_of is missing from scorecards older than the metric layer (D-8).
+    for key in ("limits", "code", "as_of"):
         _typed(setup.get(key, {}), "an object", f"setup.{key}", file)
     if setup.get("code", {}).get("commit") is not None:
         _typed(setup["code"]["commit"], "text", "setup.code.commit", file)

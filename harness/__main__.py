@@ -1,4 +1,4 @@
-"""Command line: python -m harness init-data | init-lake [--as-of DATE] | ask "question" | eval [--repeat N] | compare <old> <new>"""
+"""Command line: python -m harness init-data | init-lake [--as-of DATE] | ask "question" [--as-of DATE] | eval [--repeat N] [--as-of DATE] | compare <old> <new>"""
 
 import argparse
 import sys
@@ -10,7 +10,7 @@ from harness.app import ask
 from harness.compare import CompareError, check_comparable, compare, read_scorecard
 from harness.compare_text import render
 from harness.config import ConfigError, load_config
-from harness.evals import run_evals
+from harness.evals import EvalSetupError, run_evals
 from harness.lake import LakeError, build_lake, parse_as_of
 from harness.warehouse import build_warehouse
 
@@ -27,11 +27,15 @@ def _parser() -> argparse.ArgumentParser:
                              help="Show the business as of this day (YYYY-MM-DD). Default: the last arrival day.")
     ask_parser = commands.add_parser("ask", help="Ask one question.")
     ask_parser.add_argument("question")
+    ask_parser.add_argument("--as-of", default="", metavar="DATE",
+                            help="Answer from the curated file of this day (YYYY-MM-DD). Default: the newest.")
     eval_parser = commands.add_parser("eval", help="Run the golden questions.")
     eval_parser.add_argument("--only", default="", help="Run one question by id.")
     eval_parser.add_argument("--repeat", type=_repeat_count, default=1, metavar="N",
                              help="Run every selected question N times (1 or more).")
     eval_parser.add_argument("--questions", type=Path, default=Path("evals/golden.toml"))
+    eval_parser.add_argument("--as-of", default="", metavar="DATE",
+                             help="Date for questions without their own as_of (YYYY-MM-DD). Default: the newest file.")
     compare_parser = commands.add_parser("compare", help="Show what changed between two scorecards.")
     compare_parser.add_argument("old", help="The baseline scorecard file.")
     compare_parser.add_argument("new", help="The scorecard file to compare with it.")
@@ -71,12 +75,12 @@ def _print_comparison(old_path: str, new_path: str) -> int:
     return 0
 
 
-def _init_lake(warehouse_path: Path, as_of_text: str) -> int:
+def _init_lake(lake_root: Path, as_of_text: str) -> int:
     try:
         # Parsed before the build, so a bad date writes nothing (R-008, D-10).
         as_of = parse_as_of(as_of_text) if as_of_text else None
-        # D-9: the lake sits beside the warehouse file, so harness.toml needs no new setting.
-        curated_file = build_lake(warehouse_path.parent / "lake", as_of)
+        # metric-layer D-5: [lake] root, the same folder ask reads.
+        curated_file = build_lake(lake_root, as_of)
     except LakeError as error:
         print(f"harness: error: {error}", file=sys.stderr)
         return 1
@@ -87,6 +91,22 @@ def _init_lake(warehouse_path: Path, as_of_text: str) -> int:
         return 1
     print(f"Lake written to {curated_file}")
     return 0
+
+
+def _ask(config, question: str, as_of_text: str) -> int:
+    try:
+        # Parsed before any path is built; a missing curated file or a bad metrics.toml
+        # stops here, before any model session (D-5, E2E-002, E2E-005).
+        as_of = parse_as_of(as_of_text) if as_of_text else None
+        result, trace_path = ask(config, question, as_of=as_of)
+    except LakeError as error:
+        print(f"harness: error: {error}", file=sys.stderr)
+        return 1
+    except ConfigError as error:
+        print(f"harness: error: {error}", file=sys.stderr)
+        return 2
+    _print_result(result, trace_path)
+    return 0 if result.status == "answered" else 1
 
 
 def main() -> int:
@@ -105,12 +125,24 @@ def main() -> int:
         print(f"Warehouse written to {build_warehouse(config.warehouse_path)}")
         return 0
     if args.command == "init-lake":
-        return _init_lake(config.warehouse_path, args.as_of)
+        return _init_lake(config.lake_root, args.as_of)
     if args.command == "ask":
-        result, trace_path = ask(config, args.question)
-        _print_result(result, trace_path)
-        return 0 if result.status == "answered" else 1
-    rows = run_evals(config, args.questions, args.only, args.repeat)
+        return _ask(config, args.question, args.as_of)
+    return _eval(config, args)
+
+
+def _eval(config, args) -> int:
+    try:
+        # Parsed before any path is built; a missing curated file stops before a scorecard is claimed (E2E-007).
+        as_of = parse_as_of(args.as_of) if args.as_of else None
+        rows = run_evals(config, args.questions, args.only, args.repeat, as_of)
+    except (LakeError, EvalSetupError) as error:
+        print(f"harness: error: {error}", file=sys.stderr)
+        return 1
+    except ConfigError as error:
+        # A bad metrics.toml reads as one line, as it does for ask (UF-007, review CR-2).
+        print(f"harness: error: {error}", file=sys.stderr)
+        return 2
     return 0 if rows and all(row.passed for row in rows) else 1
 
 

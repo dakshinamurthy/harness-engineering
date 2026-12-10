@@ -58,7 +58,7 @@ def _safe(part: str) -> str:
     return re.sub(r"[^A-Za-z0-9.-]", "-", part)
 
 
-def setup_record(config: Config, question_ids: list, repeat: int) -> dict:
+def setup_record(config: Config, question_ids: list, repeat: int, as_of_by_question: dict) -> dict:
     """What produced the scorecard. Only public_profile output may describe the model (SC-001)."""
     return {
         "profile": public_profile(config.model),
@@ -71,6 +71,10 @@ def setup_record(config: Config, question_ids: list, repeat: int) -> dict:
         # and the schema version are unchanged (.sdlc/explanation-check/technical-design.md, D5).
         "answer_checks": ["headline_value", "answer_text"],
         "code": code_version(config.root),
+        # metric-layer D-7: what the questions were answered from. New keys, so schema_version stays 1;
+        # a scorecard without them is from the warehouse (D-8).
+        "data_source": "curated",
+        "as_of": dict(as_of_by_question),
     }
 
 

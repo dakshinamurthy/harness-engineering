@@ -5,15 +5,21 @@ holds the rest (every turn and tool call) for comparing models.
 """
 
 import tomllib
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from harness.app import ask
-from harness.catalog import METRICS
 from harness.config import Config
+from harness.lake import LakeError, curated_file, parse_as_of
 from harness.loop import RunResult
+from harness.metric_query import run_metric
+from harness.metrics import load_metrics
 from harness.scorecard import RunRow, claim, finish, scorecard_path, setup_record
-from harness.sql_runner import connect
+from harness.sql_runner import QueryRejected, connect
+
+
+class EvalSetupError(ValueError):
+    """A golden question that cannot be graded; the message is one line naming it (review CR-2)."""
 
 
 def load_questions(path: Path) -> list:
@@ -28,13 +34,66 @@ def select_questions(path: Path, only: str) -> list:
     return questions
 
 
+def with_as_of(questions: list, flag: date | None) -> tuple[list, bool]:
+    """Each question with its date: its own `as_of` wins, the flag fills only the rest (D-4).
+
+    Returns the questions (copies, `as_of` a date or None for the newest file) and whether the flag
+    was given but every question had its own date, so the caller can say it was ignored.
+    """
+    dated = [{**question, "as_of": _own_as_of(question) or flag} for question in questions]
+    ignored = flag is not None and all(_own_as_of(question) for question in questions)
+    return dated, ignored
+
+
+def _own_as_of(question: dict) -> date | None:
+    text = question.get("as_of")
+    if text is None:
+        return None
+    if not isinstance(text, str):
+        raise LakeError(f"Question '{question['id']}' has as_of {text!r}; write it as \"YYYY-MM-DD\"")
+    return parse_as_of(text)
+
+
+def lake_files(config: Config, questions: list) -> dict:
+    """Each question's curated file and its date, found before anything is claimed (R-011, E2E-007)."""
+    return {question["id"]: curated_file(_lake_root(config), question.get("as_of")) for question in questions}
+
+
+def _lake_root(config: Config) -> Path:
+    return config.lake_root or config.root / "data" / "lake"
+
+
 def expected_value(config: Config, question: dict) -> float:
-    sql = question["expected_sql"].format(**{name: metric["sql"] for name, metric in METRICS.items()})
-    con = connect(config.warehouse_path)
+    """The graded figure: the question's metric request on its own curated file, the `pick` cell of it (D-6)."""
+    as_of = question["as_of"] if isinstance(question.get("as_of"), date) else _own_as_of(question)
+    path, as_of = curated_file(_lake_root(config), as_of)
+    request = {key: value for key, value in question["expected"].items() if key != "pick"}
+    metrics = load_metrics(config.root / "metrics.toml")
+    con = connect(path)
     try:
-        return float(con.execute(sql).fetchone()[0])
+        result = run_metric(con, request, metrics, as_of, config.limits)
+    except QueryRejected as refused:
+        raise EvalSetupError(f"Question '{question['id']}': its expected request was refused: {refused}") from None
     finally:
         con.close()
+    return _picked(question, result.columns, result.rows)
+
+
+def _picked(question: dict, columns: list, rows: list) -> float:
+    pick = question["expected"].get("pick", {})
+    wanted, column = pick.get("row", {}), pick.get("column", "value")
+    unknown = [name for name in [*wanted, column] if name not in columns]
+    if unknown:
+        raise EvalSetupError(f"Question '{question['id']}': its pick names {', '.join(unknown)}, "
+                             f"not a column of the result ({', '.join(columns)}); nothing was run.")
+    matching = [row for row in rows if all(row[columns.index(name)] == value for name, value in wanted.items())]
+    if len(matching) != 1:
+        raise EvalSetupError(f"Question '{question['id']}': its pick matches {len(matching)} rows, not 1; "
+                             "nothing was run.")
+    cell = matching[0][columns.index(column)]
+    if cell is None:
+        raise EvalSetupError(f"Question '{question['id']}': its pick cell {column} is empty; nothing was run.")
+    return float(cell)
 
 
 def is_match(expected: float, got: float, question: dict) -> bool:
@@ -44,9 +103,10 @@ def is_match(expected: float, got: float, question: dict) -> bool:
 
 
 def grade_one(config: Config, question: dict, expected: float, repeat: int) -> RunRow:
+    """One run of a question, on the curated file of its `as_of` (a date by now, from lake_files)."""
     # The id is in the label because the trace's own slug is cut short, so two long questions could share it (R-012).
     label = f"{question['id']}-r{repeat}"
-    result, trace_path = ask(config, question["question"], echo=False, trace_label=label)
+    result, trace_path = ask(config, question["question"], echo=False, trace_label=label, as_of=question["as_of"])
     got = result.answer.get("headline_value") if result.status == "answered" else None
     passed = got is not None and is_match(expected, float(got), question)
     return RunRow(
@@ -84,12 +144,18 @@ def _run_all(config: Config, questions: list, expected: list, repeat: int) -> li
     return rows
 
 
-def run_evals(config: Config, path: Path, only: str = "", repeat: int = 1) -> list:
-    """Run each selected question `repeat` times and write the scorecard. Returns the rows."""
-    questions = select_questions(path, only)
+# limit: five parameters; the design adds as_of to run_evals' existing four (D-4, technical-design.md Backend table).
+def run_evals(config: Config, path: Path, only: str = "", repeat: int = 1, as_of: date | None = None) -> list:
+    """Run each selected question `repeat` times, each as of its own date, and write the scorecard. Returns the rows."""
+    questions, ignored = with_as_of(select_questions(path, only), as_of)
+    if ignored:
+        print(f"--as-of {as_of.isoformat()} ignored: every question has its own as_of.")
     # Everything that can fail without a model happens before the claim, so a bad setup leaves no file (A4, A5).
+    files = lake_files(config, questions)
+    questions = [{**question, "as_of": files[question["id"]][1]} for question in questions]
     expected = [expected_value(config, question) for question in questions]
-    setup = setup_record(config, [question["id"] for question in questions], repeat)
+    setup = setup_record(config, [question["id"] for question in questions], repeat,
+                         {question["id"]: question["as_of"].isoformat() for question in questions})
     scorecard = scorecard_path(config.root / "evals" / "results", config.model, datetime.now())
     claim(scorecard, setup)
     # --repeat has no upper bound, so the size and target of the run are stated before it starts costing (A3).

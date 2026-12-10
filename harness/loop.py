@@ -7,27 +7,34 @@ check and the text check). Budgets end runs that go nowhere.
 """
 
 import time
+from datetime import date
 from dataclasses import dataclass, field
 
 from harness import answer_figures, checks
-from harness.catalog import describe_catalog
+from harness.catalog import describe_tables
 from harness.config import Limits
+from harness.metrics import Metric, describe_metrics
 from harness.model_retry import Waited, step_with_retries
 from harness.models import ModelSession, ModelUnavailable, ToolCall, ToolResultMessage
 from harness.tools import SUBMIT_ANSWER, Toolbox, argument_problem
 from harness.trace import Trace
 
-SYSTEM_PROMPT = """You are a data analyst agent working in a DuckDB warehouse.
+# The text of .sdlc/metric-layer/prompt.md (D-12); tests/test_loop.py pins it to that file.
+SYSTEM_PROMPT = """You are a data analyst agent. The data is the business as of {as_of}: rows that arrived later are not in it.
 
 How to work:
-1. Use the business definitions below. For revenue, start from get_metric_definition('net_revenue') and wrap its SQL.
-2. Look before you query: describe_table shows columns, grain and pitfalls.
-3. Do aggregation and arithmetic (sums, differences, percent changes) in SQL, not in your head.
-4. Read the warnings on every run_sql result and fix the query if one applies.
+1. For any figure a metric below covers, call query_metric. The harness writes the SQL; do not rewrite a metric in SQL.
+2. Use compare: "previous" for a change between periods and share_of_total for a share, rather than doing arithmetic yourself.
+3. Only when no metric fits (an unlisted slice, a question no metric answers) use run_sql on the tables below. Say in a caveat what you defined yourself.
+4. If a request is refused, read the error: it names what is allowed.
 5. Finish by calling submit_answer. headline_value must be copied from a result of a query you cite.
-6. Every other figure you write in answer or caveats must also come from a result of a query you cite. You may round it to within 5% (399,970.56 as about 400,000 or 400k; -35.75 as a drop of 36%). If you need a figure no query returned (a difference, a share, a percent change), compute it with run_sql and cite that query. Dates, years, query ids and whole numbers up to 100 are not checked.
+6. Every other figure in answer or caveats must come from a cited query; rounding within 5% is fine. The harness adds the as-of date to your answer.
 
-{catalog}"""
+Metrics:
+{metrics}
+
+Tables:
+{tables}"""
 
 # A rejection names at most this many figures, each cut to this many characters, so little of the
 # model's own text returns to it or reaches a trace or scorecard (feature explanation-check, R-006, SC-001).
@@ -55,8 +62,8 @@ class RunResult:
     retry_wait_seconds: float = 0
 
 
-def system_prompt() -> str:
-    return SYSTEM_PROMPT.format(catalog=describe_catalog())
+def system_prompt(metrics: dict[str, Metric], as_of: date) -> str:
+    return SYSTEM_PROMPT.format(as_of=as_of.isoformat(), metrics=describe_metrics(metrics), tables=describe_tables())
 
 
 class AgentRun:
@@ -147,7 +154,8 @@ class AgentRun:
             problem = self._evidence_problem(call.input, results, figures)
         if not problem:
             self.result.status, self.result.answer = "answered", call.input
-            self.trace.event("answer_accepted", f"headline {call.input['headline_value']}", answer=call.input)
+            self.trace.event("answer_accepted", f"headline {call.input['headline_value']}",
+                             answer=call.input, as_of=self.toolbox.as_of.isoformat())
             return ToolResultMessage(call.id, "Answer accepted.")
         self.result.rejected_answers += 1
         if figures:

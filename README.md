@@ -1,6 +1,6 @@
 # Data analysis agent harness
 
-A small, readable harness for a data analysis agent over a DuckDB warehouse.
+A small, readable harness for a data analysis agent over a DuckDB lakehouse, answering as of a date.
 The model is swappable: Claude through the Anthropic SDK, any local model
 behind an OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM), or
 Gemini through Google's OpenAI-compatible endpoint.
@@ -11,7 +11,8 @@ Profiles in `harness.toml`: `claude` (the default), `sonnet`, `local` and `gemin
 
 ```bash
 uv venv .venv && uv pip install --python .venv/bin/python duckdb anthropic openai pytest
-.venv/bin/python -m harness init-data
+.venv/bin/python -m harness --model local init-lake
+.venv/bin/python -m harness --model local init-lake --as-of 2026-04-30
 .venv/bin/python -m harness ask "Why did EMEA net revenue drop in March 2026?"
 ```
 
@@ -36,7 +37,7 @@ read -s GEMINI_API_KEY && export GEMINI_API_KEY
 
 Set the key in the shell only: after the `read -s` line, paste the key and press Enter. It is
 not shown on screen or saved in shell history. Never put the key in `harness.toml` or any
-other file in the repository. Run the one question first; the full eval is 15 paid runs.
+other file in the repository. Run the one question first; the full eval is 18 paid runs.
 The endpoint, the model name `gemini-4-hydrogen` and the tool schemas were accepted in a first run.
 Add `--model-id <name>` if Google AI Studio lists the model under another name. A single
 model call can occasionally take several minutes; the harness sets no time limit on a call.
@@ -48,8 +49,15 @@ Evals and scorecards:
 .venv/bin/python -m harness --model local eval --repeat 3
 ```
 
+Each golden question in `evals/golden.toml` carries its own `as_of` date and an expected metric
+request (`[question.expected]`, with an optional `pick` of the graded cell); the expected number is
+computed from it on that date's curated file. `eval --as-of DATE` dates only questions without their
+own `as_of`, and says so in one line when every question has one. A missing curated file stops the
+eval with one line naming the `init-lake` command, before any scorecard is written.
+
 Each eval writes one scorecard to `evals/results/<date>-<time>-<profile>-<model>.json`:
 the setup (profile, limits, repeat, commit, and `dirty`: whether any tracked file had uncommitted edits; untracked files don't count),
+`data_source: "curated"` and each question's `as_of`,
 one row per run, and a summary (pass rates, averages, failure reasons). Scorecards hold
 no API key, so the ones worth keeping are safe to commit. A file with
 `"status": "incomplete"` is from an eval that was stopped before it finished.
@@ -120,8 +128,8 @@ Tests use a scripted fake model, so they need no API or server: `.venv/bin/pytho
 
 ## The lake: the same data, as of a date
 
-`init-lake` builds the sample data a second way, as a small lakehouse under `data/lake/`.
-The agent, the catalog and the evals do not read it yet; they still use `data/warehouse.duckdb`.
+`init-lake` builds the sample data as a small lakehouse under `data/lake/` (`[lake] root` in `harness.toml`).
+The agent and the evals read its curated files; `init-data` still builds `data/warehouse.duckdb`, which they no longer use.
 
 ```bash
 .venv/bin/python -m harness --model local init-lake --as-of 2026-03-31
@@ -152,24 +160,52 @@ refunds come in. March 2026, completed orders, all regions:
   run `init-lake` again.
 - Like `init-data`, the command loads the model profile first, so use a profile that needs no key, such as `local`.
 
+## Metrics: `metrics.toml` and `query_metric`
+
+The agreed metrics live in `metrics.toml`, one table per metric: the curated view it reads, its
+measure and filter, the date it is counted by, the slices it may be cut by, its unit and which way is
+good. Ratios such as `cancellation_rate` name a numerator and a denominator metric instead. The agent
+sees the list in its prompt and asks for a figure with the `query_metric` tool:
+
+```json
+{"metric": "net_revenue", "where": {"region": "EMEA"}, "from": "2026-03-01", "to": "2026-03-31",
+ "every": "month", "compare": "previous"}
+```
+
+`metric`, `from` and `to` are required; `slice_by`, `where`, `every` (day, week, month, quarter),
+`compare: "previous"` and `share_of_total` are optional. Names are checked against `metrics.toml` and
+values are passed as parameters, never written into the SQL. A refused request comes back as one line
+naming what is allowed, for example the allowed slices or that `to` is after the as-of date.
+
+As of a date: `ask "…" --as-of 2026-04-30` answers from `as_of=2026-04-30.duckdb`; without it, from the
+newest curated file. Every accepted answer ends "As of YYYY-MM-DD." and the trace records the date.
+
+Free-SQL fallback: `run_sql` still works on the seven curated views, for questions no metric covers.
+An answer whose cited queries are all `run_sql` gets the caveat "This answer uses the agent's own SQL,
+not a defined metric."
+
+`compare` refuses to compare a scorecard from before the metric layer (no `data_source`, so the
+warehouse) with a curated one, or two scorecards where any question was answered as of another date.
+
 ## Where each harness layer lives
 
 | Layer | File | What it does |
 |---|---|---|
-| Context | `harness/catalog.py` | Table grains, pitfalls and the agreed `net_revenue` SQL |
-| Tools | `harness/tools.py` | `list_tables`, `describe_table`, `get_metric_definition`, `run_sql`, `submit_answer` |
+| Context | `harness/catalog.py`, `metrics.toml`, `harness/metrics.py` | Curated view grains and pitfalls; the agreed metrics |
+| Metric queries | `harness/metric_query.py` | Checks a metric request and builds its parameterised SQL |
+| Tools | `harness/tools.py` | `list_tables`, `describe_table`, `query_metric`, `run_sql`, `submit_answer` |
 | Guardrails | `harness/sql_runner.py` | Read-only connection, single SELECT, timeout, row cap |
 | Verification | `harness/checks.py`, `harness/answer_figures.py` | SQL lints from the catalog, result checks, evidence check on the headline; the figures an answer states, checked against the cited results |
 | Loop and budgets | `harness/loop.py` | Step, error and submit budgets; nudges; the answer gate |
 | Model retries | `harness/model_retry.py` | Which refusals are temporary, how long to wait, when to give up |
 | Models | `harness/models/` | One adapter per provider, keeping native message history |
 | Trace | `harness/trace.py` | One JSON line per event in `runs/` |
-| Evals | `harness/evals.py`, `harness/scorecard.py`, `evals/golden.toml` | Golden questions graded on the headline number; one scorecard per eval in `evals/results/` |
+| Evals | `harness/evals.py`, `harness/scorecard.py`, `evals/golden.toml` | Golden questions graded on the headline number, each as of its own date; one scorecard per eval in `evals/results/` |
 | Compare | `harness/compare_read.py`, `harness/compare.py`, `harness/compare_text.py` | Reads two scorecards, refuses an unfair pair, prints what changed |
 
 ## Traps planted in the sample data
 
-- `orders.status` has `test` and `cancelled` rows. Only `completed` counts.
+- `orders.status` has `test` and `cancelled` rows. Only `completed` counts (the lake's cleaned layer drops `test`).
 - `refunds` (per order) joined with `order_lines` (per line) double-counts refunds.
 - March EMEA revenue drops about 36%, almost all from Germany's wholesale channel.
 
@@ -178,4 +214,4 @@ refunds come in. March 2026, completed orders, all regions:
 - `harness.toml` `[limits]`: tighten budgets and watch runs fail early.
 - `recover_text_tool_calls` on a local profile: `false` measures the raw model.
 - `effort` on a Claude profile: compare `low` and `high` on the same eval.
-- Delete the `get_metric_definition` tool from `TOOL_SPECS` and rerun the evals to see what the semantic layer is worth.
+- Delete the `query_metric` tool from `TOOL_SPECS` and rerun the evals to see what the metric layer is worth.

@@ -15,8 +15,8 @@ from pathlib import Path
 import pytest
 
 from harness.answer_figures import figures_in, unbacked_figures
-from harness.catalog import METRICS
 from harness.sql_runner import QueryResult, run_query
+from tests.legacy_metric_sql import METRICS
 
 ROOT = Path(__file__).resolve().parents[1]
 GOLDEN_FILE = ROOT / ".sdlc" / "explanation-check" / "golden-data.json"
@@ -75,8 +75,9 @@ def test_golden_009_is_accepted_when_duckdb_returns_a_decimal():
 
 def test_golden_file_has_26_cases_and_an_accept_case_for_every_question():
     decisions = Counter(case["expected_output_contract"]["decision"] for case in GOLDEN_CASES)
-    assert len(CASE_BY_ID) == len(GOLDEN_CASES) == 26
-    assert decisions == {"accept": 17, "reject": 9}
+    # 27 and 18 since metric-layer T-004 added GD-041 for march-as-of-april (user, 2026-12-10).
+    assert len(CASE_BY_ID) == len(GOLDEN_CASES) == 27
+    assert decisions == {"accept": 18, "reject": 9}
     for case in GOLDEN_CASES:
         assert bool(expected_unbacked(case)) == (case["expected_output_contract"]["decision"] == "reject")
     questions = tomllib.loads((ROOT / "evals" / "golden.toml").read_text(encoding="utf-8"))["question"]

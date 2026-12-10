@@ -12,7 +12,7 @@ from harness.config import ModelProfile
 from harness.models import ModelUnavailable, safe_error_text
 from harness.models.anthropic_model import AnthropicSession
 from tests.test_api_key_env import FAKE_KEY, gemini_command
-from tests.test_eval_scorecard import GOLDEN
+from tests.test_eval_scorecard import GOLDEN, curated_files
 
 MARKER = "[key removed]"
 OPENAI_PREFIX = "Model server error 400: "
