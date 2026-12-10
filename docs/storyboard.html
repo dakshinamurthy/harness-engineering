@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Harness engineering storyboard</title>
+<meta name="claude:search" content="A storyboard in eight illustrated panels telling why a data analyst agent needs a harness: the core problem of confident wrong numbers and what the harness supplies. Reads like a comic strip or film storyboard with frames, captions, a summary table of harness parts, and a breakdown of the harness modules by job with gaps against the agent brief.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, explanatory, a workshop pitch
+   IDEA: a film storyboard: numbered frames with a sketch, a caption and a direction note
+   PICTURE: each frame draws its scene in simple flat SVG shapes
+   COLOUR and TYPE: user's sage system: warm canvas, white cards, sage bands, deep green action, one red for the wrong number; Inter
+   LAYOUT: sage title band, problem statement, grid of 8 frames, then a harness parts table */
+:root{color-scheme:light dark;--bg:light-dark(#F7F8F5,#121815);--card:light-dark(#fff,#1b231f);--ink:light-dark(#202923,#e6ece8);--mute:light-dark(#56635a,#a3b1a8);--sage:light-dark(#DAEADF,#22352b);--green:light-dark(#23624F,#7cc7a8);--red:light-dark(#b3261e,#ff8a80);--line:light-dark(#e1e6e0,#2c3832)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--sage)}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 14px;text-wrap:balance}
+h2{font-size:28px;line-height:1.15;margin:0 0 16px;text-wrap:balance}
+.lede{font-size:19px;max-width:66ch;margin:0}
+.core{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:center}
+.quote{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;box-shadow:0 1px 3px #0001}
+.quote b{color:var(--red)}
+.frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:20px;counter-reset:f}
+.frame{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 1px 3px #0001;display:flex;flex-direction:column}
+.frame svg{display:block;width:100%;height:auto;background:var(--sage)}
+.cap{padding:16px 18px 18px;flex:1;display:flex;flex-direction:column;gap:6px}
+.cap h3{margin:0;font-size:17px;line-height:1.3}
+.cap h3::before{counter-increment:f;content:counter(f) "  ";color:var(--green)}
+.cap p{margin:0;color:var(--mute);font-size:15px}
+.note{margin-top:auto;padding-top:8px;font-size:13px;color:var(--green);font-weight:600}
+.act{font-size:13px;font-weight:700;color:var(--mute);margin:28px 0 12px}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15px}
+th{background:var(--sage)}
+code{font-family:"IBM Plex Mono",monospace;font-size:14px;overflow-wrap:anywhere}
+.st{white-space:nowrap;font-weight:600}.st.done{color:var(--green)}.st.next{color:var(--mute)}
+.jobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px}
+.job{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:0 1px 3px #0001}
+.job h3{margin:0;font-size:18px;color:var(--green)}.job .sub{margin:0 0 10px;color:var(--mute);font-size:14px}
+.job dl{margin:0}.job dt{margin-top:8px}.job dd{margin:2px 0 0;font-size:15px}
+.gaps{margin:0;padding-left:20px;max-width:75ch}.gaps li{margin-bottom:6px}
+@media(max-width:700px){.core{grid-template-columns:1fr}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 14px;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:600}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+
+<header class="band"><div class="wrap">
+<h1>A model can write SQL. A harness makes its answer safe to repeat.</h1>
+<p class="lede">The story of the data analyst agent: one question in, one answer out, and everything around the model that stops a confident wrong number from reaching a report.</p>
+</div></header>
+
+<section class="band"><div class="wrap core">
+<div>
+<h2>The core problem</h2>
+<p>An analyst asks one question and will paste the answer into a report <b>without checking it</b>. A bare model will happily return a number: it reads the wrong table, keeps the test orders, invents its own definition of revenue, or answers a month that isn't in the data. The answer looks just as confident either way.</p>
+<p>So the hard part isn't getting <em>an</em> answer. It's making sure the agent is right, says how it got there, and says “I can't tell” when it can't.</p>
+</div>
+<div class="quote">
+<p style="margin:0 0 8px;font-weight:700">The rule everything follows</p>
+<p style="margin:0">A <b>confident wrong number</b> is the worst outcome: worse than “I can't tell”, and far worse than a slow answer.</p>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>The storyboard</h2>
+<div class="frames" id="frames"></div>
+<p style="color:var(--mute);font-size:14px">Figures and causes shown in the frames are illustrative, not real warehouse results.</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>What the harness supports</h2>
+<table class="stack"><thead><tr><th>Harness part</th><th>What it gives the agent</th><th>Problem it answers</th><th>Status</th></tr></thead>
+<tbody id="parts"></tbody></table>
+<p style="color:var(--mute);font-size:14px">Status as of 9 December 2026. Scope and rules come from <code>docs/agent-brief.md</code> and <code>docs/example-tasks.md</code>; every new part has to earn its place against them.</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>Our harness, by job</h2>
+<p style="color:var(--mute);max-width:70ch;margin:0 0 18px">The model only proposes the next step; the harness decides what is allowed, checks it, records it and grades it (<code>harness/loop.py</code>). This is what exists on main today.</p>
+<div class="jobs" id="jobs"></div>
+<h3 style="margin:28px 0 10px;font-size:19px">Gaps against the agent brief</h3>
+<ul class="gaps" id="gaps"></ul>
+</div></section>
+
+<script>{
+const S=(body)=>`<svg viewBox="0 0 320 170" role="img" aria-hidden="true"><rect width="320" height="170" fill="none"/>${body}</svg>`;
+const person=(x,y)=>`<circle cx="${x}" cy="${y}" r="14" fill="#23624F"/><path d="M${x-22} ${y+50}q22-40 44 0z" fill="#23624F"/>`;
+const bubble=(x,y,w,t,c='#202923')=>`<rect x="${x}" y="${y}" width="${w}" height="34" rx="8" fill="#fff" stroke="#c9d6cd"/><text x="${x+10}" y="${y+22}" font-size="12" fill="${c}" font-family="Inter,sans-serif">${t}</text>`;
+const db=(x,y,c='#9fbfac')=>`<ellipse cx="${x}" cy="${y}" rx="30" ry="9" fill="${c}"/><rect x="${x-30}" y="${y}" width="60" height="44" fill="${c}"/><ellipse cx="${x}" cy="${y+44}" rx="30" ry="9" fill="${c}"/><ellipse cx="${x}" cy="${y}" rx="30" ry="9" fill="#cfe2d6"/>`;
+const bot=(x,y)=>`<rect x="${x-20}" y="${y-18}" width="40" height="32" rx="8" fill="#202923"/><circle cx="${x-8}" cy="${y-3}" r="4" fill="#DAEADF"/><circle cx="${x+8}" cy="${y-3}" r="4" fill="#DAEADF"/><rect x="${x-24}" y="${y+18}" width="48" height="38" rx="8" fill="#202923"/>`;
+const frames=[
+ {act:'Act 1: the ask',t:'One question, one turn',p:'An analyst types “Why did EMEA net revenue drop in March?” There is no follow-up: the agent must answer from the warehouse in one go.',n:'Single-turn, under 2 minutes, at most 15 model calls',
+  s:person(60,70)+bubble(90,30,210,'Why did EMEA net revenue drop?')+`<rect x="40" y="128" width="240" height="20" rx="6" fill="#fff" stroke="#c9d6cd"/><text x="50" y="142" font-size="11" fill="#56635a" font-family="Inter">report_q1.docx</text>`},
+ {act:'',t:'The bare model answers fast',p:'Without a harness, the model writes SQL straight against raw tables and replies “Down 12%, because Germany fell.” Test orders were counted. Germany was not the cause.',n:'The core problem: wrong, and sounds right',
+  s:bot(70,70)+bubble(115,40,190,'Down 12% — Germany!','#b3261e')+`<path d="M230 100l14 14m0-14l-14 14" stroke="#b3261e" stroke-width="5" stroke-linecap="round"/>`},
+ {act:'',t:'The warehouse is full of traps',p:'Test orders, cancelled orders, refunds, only January to April 2026, and no costs or profit. Every trap turns into a plausible wrong number.',n:'Sample warehouse has these traps planted on purpose',
+  s:db(160,55)+`<g font-family="Inter" font-size="11" fill="#202923"><rect x="20" y="30" width="80" height="24" rx="12" fill="#ffd9d4"/><text x="32" y="46">test orders</text><rect x="222" y="30" width="80" height="24" rx="12" fill="#ffd9d4"/><text x="234" y="46">cancelled</text><rect x="20" y="110" width="90" height="24" rx="12" fill="#ffd9d4"/><text x="30" y="126">only Jan–Apr</text><rect x="212" y="110" width="90" height="24" rx="12" fill="#ffd9d4"/><text x="226" y="126">no profit</text></g>`},
+ {act:'Act 2: the harness',t:'Agreed definitions, not guesses',p:'The harness hands the agent the business definitions: what “net revenue” means, which orders count. Metrics live as data, and a cleaned layer drops test orders before the agent sees them.',n:'Lakehouse layers + metric layer (in build)',
+  s:`<g font-family="Inter" font-size="12" fill="#202923">${['raw','clean','curated'].map((l,i)=>`<rect x="${30+i*95}" y="${100-i*25}" width="80" height="${40+i*25}" rx="8" fill="${['#cfe2d6','#9fbfac','#23624F'][i]}"/><text x="${42+i*95}" y="${92-i*25}">${l}</text>`).join('')}</g><text x="30" y="160" font-size="11" fill="#56635a" font-family="IBM Plex Mono">net_revenue = sales − refunds</text>`},
+ {act:'',t:'Tools with guardrails',p:'The agent can only read: single SELECT queries, table notes, metric lookups. It cannot change data, and every step is counted against a budget.',n:'Read-only tools, max_steps, model retry',
+  s:bot(80,70)+`<rect x="150" y="40" width="150" height="90" rx="10" fill="#fff" stroke="#c9d6cd"/><g font-family="IBM Plex Mono" font-size="11" fill="#23624F"><text x="162" y="64">✓ SELECT …</text><text x="162" y="86">✓ get_metric()</text><text x="162" y="108" fill="#b3261e">✗ DELETE …</text></g>`},
+ {act:'',t:'An answer that shows its work',p:'The agent must submit a headline, a short explanation, caveats and the queries behind every figure. No figure without a cited query.',n:'submit_answer contract with evidence query ids',
+  s:`<rect x="60" y="18" width="200" height="136" rx="10" fill="#fff" stroke="#c9d6cd"/><g font-family="Inter" font-size="12" fill="#202923"><text x="76" y="44" font-weight="700">−8.4%  EMEA, Mar vs Feb</text><text x="76" y="70" fill="#56635a">Cause: France promo ended</text><text x="76" y="96" fill="#56635a">Caveat: excludes test orders</text></g><g font-family="IBM Plex Mono" font-size="10" fill="#23624F"><text x="76" y="124">q1 q2 q3 → evidence</text></g>`},
+ {act:'',t:'Honest when it can’t tell',p:'Asked about May, or about profit, the agent says the data can’t answer and why: never a 0, never an estimate. If the question assumes a rise that was a fall, it says so.',n:'Gap today: submit_answer still requires a number',
+  s:person(60,70)+bubble(90,40,210,'I can’t tell: data ends in April.','#23624F')},
+ {act:'Act 3: proving it',t:'Evals keep it honest over time',p:'A golden set of example tasks runs repeatedly against each model profile. A scorecard records what passed; compare shows what changed between two runs, so a new model or prompt can’t quietly regress.',n:'harness eval --repeat N · harness compare old new',
+  s:`<g font-family="Inter" font-size="11" fill="#202923">${[0.6,0.75,0.9].map((v,i)=>`<rect x="${50+i*80}" y="${140-v*110}" width="50" height="${v*110}" rx="6" fill="${i==2?'#23624F':'#9fbfac'}"/><text x="${55+i*80}" y="160">run ${i+1}</text>`).join('')}</g>`},
+];
+document.getElementById('frames').innerHTML=frames.map(f=>`<article class="frame">${S(f.s)}<div class="cap">${f.act?`<span class="note" style="margin:0;padding:0;color:var(--mute)">${f.act}</span>`:''}<h3>${f.t}</h3><p>${f.p}</p><span class="note">${f.n}</span></div></article>`).join('');
+const parts=[
+ ['Agent brief + 17 example tasks','The job, the scope and what “good” means','Building ahead of evidence','done'],
+ ['Read-only tools + step cap','SELECT, table notes; a limit on model calls','Damage and runaway runs','done'],
+ ['Answer contract with evidence','Headline, explanation, caveats, cited queries','Figures nobody can trace','done'],
+ ['Explanation check','Grades whether the “why” names the right cause','Right number, wrong story','done'],
+ ['Model profiles + retry','Swap Gemini, Claude or others by config; retry failed calls','Lock-in, flaky providers','done'],
+ ['Eval scorecard + compare','Repeatable runs and a diff between them','Silent regressions','done'],
+ ['Lakehouse layers + “as of” snapshots','Raw, clean, curated Parquet; time travel for tests','Test orders and moving data','in build'],
+ ['Metric layer','Definitions as data; one request shape for agent, dashboard, monitor and eval','Each answer inventing revenue','next'],
+ ['“I can’t tell” + named answers','A valid non-number answer; names graded','Forced guesses','gap'],
+ ['SQL lints','Flag risky queries before they run','Subtle query mistakes','parked'],
+];
+const jobs=[
+ ['Context','What the agent knows',[['catalog.py','Table grains, business notes and agreed metric SQL; a summary goes into the system prompt'],['tools.py','list_tables, describe_table (columns, notes, sample rows), get_metric_definition']]],
+ ['Action','What it can do, safely',[['sql_runner.py','run_sql: read-only, one SELECT, 10 s timeout, 10,000-row cap'],['loop.py','max_steps caps the model calls in one answer']]],
+ ['Verification','Catching mistakes as they happen',[['checks.py','Lints before a query runs (missing filter, joins across grains); sanity checks on results'],['answer_figures.py','Evidence check: the headline must come from a query that ran; uncited figures are flagged'],['explanation check','Grades whether the “why” names the right cause']]],
+ ['Answer contract','What a finished answer holds',[['submit_answer','Headline number, plain-language answer, caveats and the query ids behind them']]],
+ ['Models','Swappable and resilient',[['models/','Claude via the Anthropic SDK; any OpenAI-compatible server (Gemini, Ollama, LM Studio, vLLM), chosen by profile'],['model_retry.py','Which errors are temporary, how long to wait, when to give up']]],
+ ['Observability','Seeing what happened',[['trace.py','Every model turn, tool call and harness decision, one JSON line each']]],
+ ['Evaluation','Proving it over time',[['harness eval --repeat N','Runs the golden questions, grades the headline, writes a scorecard'],['harness compare old new','Shows what changed between two runs; refuses unfair pairs']]],
+ ['Data foundation','What it reads',[['warehouse.py','Sample retail data with planted traps'],['lake.py, curated.py','Raw, cleaned and curated layers with “as of” snapshots: built, not yet connected to the agent']]],
+];
+document.getElementById('jobs').innerHTML=jobs.map(([j,s,items])=>`<div class="job"><h3>${j}</h3><p class="sub">${s}</p><dl>${items.map(([k,v])=>`<dt><code>${k}</code></dt><dd>${v}</dd>`).join('')}</dl></div>`).join('');
+const gaps=['“I can’t tell” isn’t allowed: the answer contract requires a number.','Names aren’t graded: a ranking’s answer is a name, but only numbers are graded.','Failures aren’t separated: a confident wrong number scores the same as a failed run.','No time limit is enforced: the brief says under 2 minutes.','The step limit doesn’t match: max_steps defaults to 20, the brief allows 15.','The lake and metric layer aren’t connected: the agent still reads the old warehouse.'];
+document.getElementById('gaps').innerHTML=gaps.map(g=>`<li>${g}</li>`).join('');
+document.getElementById('parts').innerHTML=parts.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td><span class="st ${r[3]=='done'?'done':'next'}">${r[3]}</span></td></tr>`).join('');
+}</script>
+</body></html>

@@ -1,0 +1,45 @@
+# DRAFT, not in force. Three proposed changes to goal-contract.yaml.
+# The arbiter reads only goal-contract.yaml; these go in force when the user agrees.
+# Everything not shown here (goals, invariants, non-goals, budgets) stays as it is.
+
+# --- Change 1: say what "verified" means, so verify is a check and not a gap ---
+# New section. The arbiter rules verify "inside" when every line holds, with evidence.
+# Anything short of it is a gap, and accepting a gap stays with the user.
+verified_when:
+  - The local suite is green on the commit being verified.
+  - "The offline smoke checks pass from the command line: missing key, blank key, both key settings, neither."
+  - One real-model question has passed on this branch, in a run by the user.
+  - The scorecard and trace of that run hold no key (checked with key-shaped text masked).
+not_required:
+  - CI (the project has none).
+  - A real-model run from a clean commit.
+
+# --- Change 2: a standing approval for task commits ---
+# Replaces the hard stop "Any git commit, branch change or history rewrite (the user OKs each commit)".
+standing_approvals:
+  - id: SA-1
+    allows: Commit one finished task on the feature branch.
+    only_when:
+      - The arbiter ruled the task "inside" or "edge".
+      - The suite is green on the files being committed.
+      - "Only that task's files and its .sdlc records are staged; nothing under evals/results/ or runs/."
+    always_reported: The commit hash and the arbiter's verdict, in the task's checkpoint.
+hard_stops:
+  # replaces the first hard stop; the other five stay as they are
+  - "Any merge into main, any push, any branch deletion, any history rewrite, and any commit SA-1 does not cover."
+
+# --- Change 3: a direct instruction that touches a hard stop gets one arbiter pass first ---
+# New section. The arbiter does not refuse the user's instruction; it looks for a route
+# that does the same job without touching the hard stop, and the orchestrator takes that route.
+before_acting_on_a_hard_stop:
+  applies_to: "A user instruction whose obvious route touches a hard stop (for example reading a terminal that may show the key)."
+  arbiter_returns: "safer_route (do this instead), or no_safer_route (tell the user what will be exposed and ask once)."
+  known_safer_routes:
+    - "To see what a run is doing: read its trace in runs/ with key-shaped text masked, and the terminal tab's 'command running' flag. Do not read the tab's screen."
+    - "To see a run's result: read the scorecard in evals/results/ with key-shaped text masked."
+    - "To set a key: the user runs `read -s VAR && export VAR`; never ask for it in chat."
+
+# --- Arbiter cost rule (how the orchestrator uses the arbiter; no change to its judgement) ---
+arbiter_use:
+  - Do not call the arbiter for a decision a hard stop or standing approval already settles; record it inline.
+  - Batch decisions that arise together into one call.

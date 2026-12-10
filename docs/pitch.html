@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Data analyst agent pitch</title>
+<meta name="claude:search" content="A one-page pitch for a data analyst agent that answers business questions from company data with cited queries, caveats and honest 'I can't tell' answers. Shows a side-by-side of a confident wrong AI answer versus a traceable answer, then the harness that makes it trustworthy. Reads like a product one-pager or pitch sheet.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE: confident, plain, a product one-pager
+   IDEA: the answer card itself is the pitch: wrong answer vs traceable answer
+   PICTURE: two answer cards side by side, one struck red, one with evidence
+   COLOUR and TYPE: user's sage system, one red for the wrong number; Inter, Plex Mono for queries
+   LAYOUT: sage band with promise + cards, story, how it works grid, what's next, closing line */
+:root{color-scheme:light dark;--bg:light-dark(#F7F8F5,#121815);--card:light-dark(#fff,#1b231f);--ink:light-dark(#202923,#e6ece8);--mute:light-dark(#56635a,#a3b1a8);--sage:light-dark(#DAEADF,#22352b);--green:light-dark(#23624F,#7cc7a8);--red:light-dark(#b3261e,#ff8a80);--line:light-dark(#e1e6e0,#2c3832)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Inter,"Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1140px;margin:0 auto}
+header{background:var(--sage)}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 14px;text-wrap:balance;max-width:20ch}
+h2{font-size:28px;line-height:1.15;margin:0 0 14px;text-wrap:balance}
+.lede{font-size:19px;max-width:60ch;margin:0 0 28px}
+.duel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:0 1px 3px #0001}
+.q{font-size:14px;color:var(--mute);margin:0 0 10px}
+.big{font-size:clamp(26px,3.4vw,34px);font-weight:700;line-height:1.1;margin:0 0 8px}
+.bad .big{color:var(--red);text-decoration:line-through;text-decoration-thickness:2px}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:8px;margin-bottom:12px}
+.bad .tag{background:light-dark(#ffe1dd,#4a1f1c);color:var(--red)}
+.good .tag{background:var(--sage);color:var(--green)}
+.card ul{margin:0;padding-left:18px;color:var(--mute);font-size:15px}
+code{font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--green);overflow-wrap:anywhere}
+.small{font-size:13px;color:var(--mute);margin:14px 0 0}
+.story{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+.story p{margin:0 0 14px;max-width:62ch}
+.pull{font-size:24px;line-height:1.3;font-weight:700;border-left:4px solid var(--green);padding-left:18px;margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:16px}
+.grid h3{margin:0 0 6px;font-size:17px}.grid p{margin:0;color:var(--mute);font-size:15px}
+.close{background:var(--green);color:light-dark(#fff,#0e1512);text-align:center}
+.close p{font-size:clamp(22px,3vw,30px);font-weight:700;line-height:1.25;margin:0 auto;max-width:28ch;text-wrap:balance}
+@media(max-width:700px){.duel,.story{grid-template-columns:1fr}}
+</style></head><body>
+
+<header class="band"><div class="wrap">
+<h1>An analyst you can quote without checking</h1>
+<p class="lede">Ask a business question in plain English. Get an answer you can put in front of the board, or an honest “I can’t tell”.</p>
+<div class="duel">
+  <div class="card bad">
+    <span class="tag">A model on its own</span>
+    <p class="q">Why did EMEA revenue drop in March?</p>
+    <p class="big">Down 12%, driven by Germany</p>
+    <ul><li>Counted test orders</li><li>Made up its own definition of revenue</li><li>Blamed the wrong country, and nobody can tell</li></ul>
+  </div>
+  <div class="card good">
+    <span class="tag">Our data analyst agent</span>
+    <p class="q">Why did EMEA revenue drop in March?</p>
+    <p class="big">−8.4% vs February</p>
+    <ul><li>Why: a French promotion ended</li><li>Caveat: test orders excluded, agreed net revenue definition</li><li>Evidence: <code>q1 · q2 · q3</code>, every figure traceable</li></ul>
+  </div>
+</div>
+<p class="small">Both answers are illustrative examples, not real results.</p>
+</div></header>
+
+<section class="band"><div class="wrap story">
+<div>
+<h2>Monday, 9:00. The board meets at 10.</h2>
+<p>A regional manager needs one answer. Today the question joins a queue: an analyst spends half a day finding the right tables, remembering to leave out test orders, settling which revenue definition finance uses, and writing it up. The meeting is over by the time the answer arrives.</p>
+<p>The shortcut is to ask an AI. It answers in seconds, sounds certain, and is wrong. That number goes on a slide, and from there into a decision.</p>
+</div>
+<div>
+<p class="pull">Getting an answer isn’t hard. The risk is a confident wrong number that nobody checks.</p>
+<p style="margin-top:18px">Our agent answers one question, once, from the company’s own data, with a headline, a short explanation, caveats and the queries behind every figure. When the data can’t answer, it says so: <em>“I can’t tell. Our data ends in April.”</em></p>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>What makes it trustworthy: the harness around the model</h2>
+<div class="grid" id="grid"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap card">
+<h2>Where it goes next</h2>
+<p style="margin:0;max-width:70ch">The definitions behind the agent’s answers also feed dashboards and monitors. One number, one meaning, whether you ask a question, open a dashboard or get an alert when a metric moves.</p>
+</div></section>
+
+<section class="band close"><div class="wrap">
+<p>Ask a business question. Get an answer you can stand behind, or an honest “I can’t tell”.</p>
+</div></section>
+
+<script>{
+const parts=[
+ ['A trusted data layer','The agent reads cleaned, curated tables. Traps like test orders are removed before it ever sees them.'],
+ ['Agreed definitions','“Net revenue” means one thing, written down once. The agent asks for it instead of making one up.'],
+ ['Guardrails','Read-only access, never changing data, and a fixed budget of steps and time for every answer.'],
+ ['Proof, not promises','Real questions with known answers run against every model and every change, so a regression shows up before users see it.'],
+];
+document.getElementById('grid').innerHTML=parts.map(p=>`<div class="card"><h3>${p[0]}</h3><p>${p[1]}</p></div>`).join('');
+}</script>
+</body></html>
