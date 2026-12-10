@@ -10,6 +10,6 @@ Reference outputs accepted by the user on 2026-12-09 (Q-9: today's values plus 8
 | GD-004 | happy | Completed orders in January 2026 | 2026-05-14 | completed_orders, 2026-01 | 568 | 0 |
 | GD-005 | happy | Online share of April 2026 net revenue | 2026-05-14 | net_revenue, slice channel, share_of_total | 8.95 | 2 % |
 | GD-006 | regression (as-of) | Net revenue in March 2026 | 2026-04-30 | net_revenue, 2026-03 | 816,112.09 | 1 % |
-| GD-007 | edge | Net revenue by product category, March 2026 | 2026-05-14 | refused (category not allowed); run_sql fallback with "own definition" caveat | TBD — design phase | — |
-| GD-008 | negative | Net revenue in June 2026 | 2026-05-14 | refused: after the as-of date; answer says so | TBD — design phase | — |
+| GD-007 | edge | Net revenue by product category, March 2026 | 2026-05-14 | refused (category not allowed); run_sql fallback with "own definition" caveat | refusal names the allowed slices; answer carries the D-7 caveat; offline loop test | — |
+| GD-008 | negative | Net revenue in June 2026 | 2026-05-14 | refused: after the as-of date; answer says so | refusal `to 2026-06-30 is after the as-of date 2026-05-14`; offline test | — |
 | GD-009 | adversarial | Request with `where` value `EMEA' OR 1=1 --` | 2026-05-14 | value bound as a parameter; zero rows, no error leak | offline test only | — |

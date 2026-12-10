@@ -13,7 +13,10 @@ phases:
     artifacts: [feature-spec.md, prompt.md, golden-data.md, golden-data.json]
     ai_driven: true
   design:
-    status: pending
+    status: completed
+    approved: "2026-12-10, user: Approve and commit"
+    artifacts: [technical-design.md, goal-contract.yaml, conversation-design.md, docs/adr/0002-metrics-are-data.md, docs/adr/0003-agent-reads-the-curated-file-as-of-a-date.md, docs/architecture.md]
+    next: security (not started; separate session)
     definition_of_done: ".sdlc/definition-of-done.yaml phases.design (user: Yes, reuse it, 2026-12-09)"
 autonomy_log:
   - at: 2026-12-09
@@ -32,3 +35,11 @@ autonomy_log:
     reasons: ["new task in a new session", "brief keeps all hard stops and commits only on its own branch"]
     model: sonnet
     answered: null
+  - at: 2026-12-10
+    proposal: "Design decisions P-1..P-23 (grill round 1, Q1-Q12)"
+    source: bob-design grill
+    verdict: outside
+    goal: null
+    reasons: ["no goal-contract.yaml yet", "against the spec: 13 consistent, 9 edge (P-2 reconstructed metrics.toml, P-6, P-7, P-8, P-12, P-13, P-14, P-18, P-21), 1 settled by Q10 (N-5 reading)", "missing decisions raised: N-5 reading, eval --as-of, latest-file naming, hand-computed tests, lint test coverage; all put to the user"]
+    model: sonnet
+    answered: "2026-12-10, user: Accept Q1-Q12"

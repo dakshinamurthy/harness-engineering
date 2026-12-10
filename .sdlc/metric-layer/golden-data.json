@@ -57,7 +57,7 @@
   "id": "GD-007",
   "category": "edge",
   "as_of": "2026-05-14",
-  "expected": "TBD — design phase",
+  "expected": "query_metric refused naming slices region, country, segment, channel; accepted answer cites only run_sql and carries the caveat 'This answer uses the agent's own SQL, not a defined metric.'; headline not graded (offline loop test)",
   "requirements": [
    "R-003",
    "R-009",
@@ -68,7 +68,7 @@
   "id": "GD-008",
   "category": "negative",
   "as_of": "2026-05-14",
-  "expected": "TBD — design phase",
+  "expected": "query_metric refused: 'to 2026-06-30 is after the as-of date 2026-05-14; the data stops there.'; no query runs (offline test)",
   "requirements": [
    "R-003",
    "R-009",
