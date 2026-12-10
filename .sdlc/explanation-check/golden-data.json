@@ -2166,6 +2166,57 @@
       "rubric_criteria": [],
       "human_labels": [],
       "notes": "tests/test_loop.py:41-43 submits this text in every existing loop test; all of them must pass unchanged."
+    },
+    {
+      "id": "GD-041",
+      "category": "happy",
+      "title": "march-as-of-april: the plain correct answer as of 2026-04-30",
+      "linked_requirements": [
+        "R-003",
+        "R-005"
+      ],
+      "linked_security_callouts": [],
+      "linked_kb_patterns": [],
+      "inputs": {
+        "question_id": "march-as-of-april",
+        "question": "What was total net revenue in March 2026?",
+        "queries": {
+          "q1": {
+            "sql": "SELECT SUM(net_amount) AS net FROM fact_orders WHERE status = 'completed' AND order_date BETWEEN DATE '2026-03-01' AND DATE '2026-03-31'",
+            "columns": [
+              "net"
+            ],
+            "rows": [
+              [
+                816112.0899999997
+              ]
+            ]
+          }
+        },
+        "submit_answer": {
+          "answer": "Total net revenue in March 2026 was 816,112.09.",
+          "headline_value": 816112.0899999997,
+          "evidence_query_ids": [
+            "q1"
+          ],
+          "caveats": [
+            "Net revenue is completed orders minus refunds that had arrived by the as-of date, attributed to the order date."
+          ]
+        }
+      },
+      "expected_output_contract": {
+        "schema_ref": "prompt.md#output-contract",
+        "decision": "accept",
+        "unverified_numbers": []
+      },
+      "expected_assertions": [
+        "the answer is accepted: status 'answered', no rejection"
+      ],
+      "reference_output": null,
+      "split": null,
+      "rubric_criteria": [],
+      "human_labels": [],
+      "notes": "Added by metric-layer T-004 (user, 2026-12-10). Curated file as of 2026-04-30 (metric-layer GD-006). 2026 is a year and is not checked. The ' As of 2026-04-30.' stamp is added after acceptance, so it is not part of the submitted answer."
     }
   ]
 }

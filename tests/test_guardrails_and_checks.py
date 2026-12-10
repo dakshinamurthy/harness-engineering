@@ -7,7 +7,6 @@ import pytest
 from harness import checks
 from harness.sql_runner import QueryRejected, QueryResult, run_query
 from tests.conftest import warehouse_toolbox
-from tests.legacy_metric_sql import METRICS
 
 # These tests pin the warehouse's lints and tools through the test-only table map (D-9).
 pytestmark = pytest.mark.usefixtures("warehouse_tables")
@@ -46,11 +45,6 @@ def test_lint_flags_missing_status_filter_and_fan_out():
     warnings = checks.lint_sql(sql)
     assert any("status is never filtered" in w for w in warnings)
     assert any("fan-out" in w for w in warnings)
-
-
-def test_lint_trusts_wrapped_metric_sql():
-    sql = f"SELECT region, SUM(net_revenue) FROM ({METRICS['net_revenue']['sql']}) GROUP BY region"
-    assert checks.lint_sql(sql) == []
 
 
 def test_evidence_matches_within_tolerance():

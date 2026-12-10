@@ -1,6 +1,7 @@
 """`harness eval` end to end with a scripted model: the scorecard it leaves behind."""
 
 import json
+import shutil
 from datetime import datetime
 from pathlib import Path
 
@@ -9,11 +10,12 @@ import openai
 import pytest
 
 from harness.__main__ import main
-from harness.catalog import METRICS
 from harness.config import Config, ModelProfile
 from harness.evals import load_questions, run_evals
+from harness.lake import LakeError
 from harness.models import ModelTurn, ModelUnavailable
-from tests.conftest import warehouse_as_lake
+from harness.sql_runner import connect
+from tests.legacy_metric_sql import PROJECT_METRICS
 from tests.test_loop import ScriptedSession, call, submit
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,22 +28,70 @@ PROFILE_FIELDS = {"name", "provider", "model", "effort", "max_tokens", "fallback
 USAGE = {"input_tokens": 100, "output_tokens": 10}
 
 
+# Each golden question's figure written by hand on the curated views, never from build_sql (metric-layer D-6).
+EMEA_ORDERS = ("FROM fact_orders AS o JOIN dim_customer AS c ON c.customer_id = o.customer_id "
+               "WHERE o.status = 'completed' AND c.region = 'EMEA'")
+BY_HAND = {
+    "emea-march": f"SELECT SUM(o.net_amount) {EMEA_ORDERS} "
+                  "AND o.order_date BETWEEN DATE '2026-03-01' AND DATE '2026-03-31'",
+    "emea-change": "SELECT 100.0 * (SUM(o.net_amount) FILTER (WHERE month(o.order_date) = 3) "
+                   "- SUM(o.net_amount) FILTER (WHERE month(o.order_date) = 2)) "
+                   f"/ SUM(o.net_amount) FILTER (WHERE month(o.order_date) = 2) {EMEA_ORDERS} "
+                   "AND o.order_date BETWEEN DATE '2026-02-01' AND DATE '2026-03-31'",
+    "emea-driver": "SELECT SUM(o.net_amount) FILTER (WHERE month(o.order_date) = 3) "
+                   f"- SUM(o.net_amount) FILTER (WHERE month(o.order_date) = 2) {EMEA_ORDERS} "
+                   "AND c.country = 'DE' AND o.channel = 'wholesale' "
+                   "AND o.order_date BETWEEN DATE '2026-02-01' AND DATE '2026-03-31'",
+    "completed-orders-jan": "SELECT COUNT(*) FROM fact_orders WHERE status = 'completed' "
+                            "AND order_date BETWEEN DATE '2026-01-01' AND DATE '2026-01-31'",
+    "online-share-april": "SELECT 100.0 * SUM(net_amount) FILTER (WHERE channel = 'online') / SUM(net_amount) "
+                          "FROM fact_orders WHERE status = 'completed' "
+                          "AND order_date BETWEEN DATE '2026-04-01' AND DATE '2026-04-30'",
+    "march-as-of-april": "SELECT SUM(net_amount) FROM fact_orders WHERE status = 'completed' "
+                         "AND order_date BETWEEN DATE '2026-03-01' AND DATE '2026-03-31'",
+}
+# The curated files of the session lake, by as-of date; filled for every test of a module that imports this.
+LAKE = {}
+
+
+@pytest.fixture(autouse=True)
+def curated_files(curated_lake):
+    LAKE.update({day.isoformat(): path for day, path in curated_lake.items()})
+
+
+def curated_project(root):
+    """Make `root` a project whose lake holds both curated files and whose metrics.toml is the project's (D-4)."""
+    curated = root / "data" / "lake" / "curated"
+    curated.mkdir(parents=True, exist_ok=True)
+    for path in LAKE.values():
+        shutil.copyfile(path, curated / path.name)
+    shutil.copyfile(PROJECT_METRICS, root / "metrics.toml")
+
+
 def make_config(tmp_path, warehouse_path, limits, **profile_fields):
     fields = {"name": "local", "provider": "openai_compatible", "model": "qwen2.5:14b",
               "api_key": "sk-test-SECRET", **profile_fields}
-    warehouse_as_lake(tmp_path, warehouse_path)
+    curated_project(tmp_path)
     return Config(tmp_path, warehouse_path, limits, ModelProfile(**fields))
 
 
 def golden_sql(question_id):
+    return BY_HAND[question_id]
+
+
+def golden_value(question_id):
+    """The question's figure by hand, on the curated file of its own as_of."""
     question = next(q for q in load_questions(GOLDEN) if q["id"] == question_id)
-    return question["expected_sql"].format(**{name: metric["sql"] for name, metric in METRICS.items()})
+    con = connect(LAKE[question["as_of"]])
+    try:
+        return con.execute(BY_HAND[question_id]).fetchone()[0]
+    finally:
+        con.close()
 
 
-def right_answer(con, question_id, usage=None):
-    """The turns of a run that answers a golden question from its own expected_sql."""
-    sql = golden_sql(question_id)
-    turns = [call("run_sql", sql=sql, purpose="answer"), submit(con.execute(sql).fetchone()[0])]
+def right_answer(question_id, usage=None):
+    """The turns of a run that answers a golden question from SQL written by hand on its curated file."""
+    turns = [call("run_sql", sql=golden_sql(question_id), purpose="answer"), submit(golden_value(question_id))]
     for turn in turns:
         turn.usage = dict(usage or {})
     return turns
@@ -76,14 +126,14 @@ def only_scorecard(config):
 # TC-007, GD-004
 def test_one_question_gives_one_row_and_a_complete_scorecard(monkeypatch, tmp_path, warehouse_path, con, limits, capsys):
     config = make_config(tmp_path, warehouse_path, limits)
-    opened = script(monkeypatch, right_answer(con, "emea-change", USAGE))
+    opened = script(monkeypatch, right_answer("emea-change", USAGE))
     rows = run_evals(config, GOLDEN, "emea-change")
     card = only_scorecard(config)
     assert len(opened) == 1 and len(rows) == 1 and card["status"] == "complete"
     (row,) = card["runs"]
     assert list(row) == ROW_FIELDS
     assert (row["question_id"], row["repeat"], row["passed"], row["failure_reason"]) == ("emea-change", 1, True, "")
-    assert row["expected"] == row["headline_value"] == con.execute(golden_sql("emea-change")).fetchone()[0]
+    assert row["expected"] == row["headline_value"] == golden_value("emea-change")
     assert (row["steps"], row["tool_calls"], row["warnings"]) == (2, 2, 0)
     assert (row["rejected_answers"], row["tool_errors"], row["recovered_tool_calls"]) == (0, 0, 0)
     assert (row["input_tokens"], row["output_tokens"]) == (200, 20) and row["seconds"] >= 0
@@ -124,7 +174,7 @@ def test_scorecard_records_the_setup_that_produced_it(monkeypatch, tmp_path, war
     cards = {}
     for effort in ("low", "high"):
         config = make_config(tmp_path / effort, warehouse_path, limits, effort=effort)
-        script(monkeypatch, right_answer(con, "emea-march"))
+        script(monkeypatch, right_answer("emea-march"))
         run_evals(config, GOLDEN, "emea-march")
         cards[effort] = only_scorecard(config)
     for effort, card in cards.items():
@@ -138,7 +188,7 @@ def test_scorecard_records_the_setup_that_produced_it(monkeypatch, tmp_path, war
 # TC-018: the root is a temporary folder, which is not a git repository
 def test_scorecard_of_a_root_without_git_has_a_null_code_version(monkeypatch, tmp_path, warehouse_path, con, limits):
     config = make_config(tmp_path / "finished", warehouse_path, limits)
-    script(monkeypatch, right_answer(con, "emea-march"))
+    script(monkeypatch, right_answer("emea-march"))
     run_evals(config, GOLDEN, "emea-march")
     finished = only_scorecard(config)
     assert finished["status"] == "complete" and finished["setup"]["code"] == {"commit": None, "dirty": None}
@@ -161,11 +211,12 @@ def test_unexpected_error_propagates_and_leaves_the_scorecard_incomplete(monkeyp
     assert card["setup"]["question_ids"] == ["emea-march"]
 
 
-# TC-011, amendment A5
-def test_missing_warehouse_fails_before_the_scorecard_is_claimed(monkeypatch, tmp_path, limits):
-    config = make_config(tmp_path, tmp_path / "no-such.duckdb", limits)
+# TC-011, amendment A5; metric-layer E2E-007: eval reads the curated files now, not the warehouse
+def test_missing_curated_file_fails_before_the_scorecard_is_claimed(monkeypatch, tmp_path, warehouse_path, limits):
+    config = make_config(tmp_path, warehouse_path, limits)
+    (tmp_path / "data" / "lake" / "curated" / "as_of=2026-05-14.duckdb").unlink()
     opened = script(monkeypatch, [])
-    with pytest.raises(FileNotFoundError, match="No warehouse"):
+    with pytest.raises(LakeError, match="No curated file for 2026-05-14 .* init-lake --as-of 2026-05-14"):
         run_evals(config, GOLDEN, "emea-march")
     assert results(config) == [] and opened == []
 
@@ -173,7 +224,7 @@ def test_missing_warehouse_fails_before_the_scorecard_is_claimed(monkeypatch, tm
 # TC-SEC-001
 def test_scorecard_holds_no_key_and_no_url_credentials(monkeypatch, tmp_path, warehouse_path, con, limits):
     config = make_config(tmp_path, warehouse_path, limits, base_url="http://user:pw@host:1/v1?token=abc")
-    script(monkeypatch, right_answer(con, "emea-march"))
+    script(monkeypatch, right_answer("emea-march"))
     run_evals(config, GOLDEN, "emea-march")
     text = results(config)[0].read_text()
     for secret in ("api_key", "sk-test-SECRET", "pw@", "token=abc"):
@@ -216,7 +267,8 @@ def test_questions_sharing_their_first_40_characters_get_their_own_traces(monkey
     shared = "What was the net revenue of the EMEA region in the month of"
     golden = tmp_path / "golden.toml"
     golden.write_text("".join(
-        f'[[question]]\nid = "{name}"\nquestion = "{shared} {month}?"\nexpected_sql = "SELECT 1"\ntolerance = 0.01\n'
+        f'[[question]]\nid = "{name}"\nquestion = "{shared} {month}?"\nas_of = "2026-05-14"\ntolerance = 0.01\n'
+        '[question.expected]\nmetric = "completed_orders"\nfrom = "2026-01-01"\nto = "2026-01-31"\n'
         for name, month in (("emea-march", "March"), ("emea-april", "April"))))
     config = make_config(tmp_path, warehouse_path, limits)
     script(monkeypatch, [ModelUnavailable("server down")])
@@ -226,7 +278,7 @@ def test_questions_sharing_their_first_40_characters_get_their_own_traces(monkey
 
 
 def command_line(monkeypatch, tmp_path, warehouse_path):
-    warehouse_as_lake(tmp_path, warehouse_path)
+    curated_project(tmp_path)
     config_file = tmp_path / "harness.toml"
     config_file.write_text(f'default_model = "local"\n[warehouse]\npath = "{warehouse_path}"\n'
                            '[models.local]\nprovider = "openai_compatible"\nmodel = "qwen2.5:14b"\n'
@@ -245,7 +297,7 @@ class FrozenClock:
 def test_existing_scorecard_is_never_overwritten(monkeypatch, tmp_path, warehouse_path, con):
     command_line(monkeypatch, tmp_path, warehouse_path)
     monkeypatch.setattr("harness.evals.datetime", FrozenClock)
-    opened = script(monkeypatch, right_answer(con, "emea-march"))
+    opened = script(monkeypatch, right_answer("emea-march"))
     taken = tmp_path / "evals" / "results" / "20261206-193000-local-qwen2.5-14b.json"
     taken.parent.mkdir(parents=True)
     taken.write_text('{"keep": "me"}')
@@ -258,7 +310,7 @@ def test_existing_scorecard_is_never_overwritten(monkeypatch, tmp_path, warehous
 @pytest.mark.parametrize("answer_right, exit_code", [(True, 0), (False, 1)])
 def test_exit_code_is_zero_only_when_every_row_passed(monkeypatch, tmp_path, warehouse_path, con, answer_right, exit_code):
     command_line(monkeypatch, tmp_path, warehouse_path)
-    script(monkeypatch, right_answer(con, "emea-march") if answer_right else wrong_answer())
+    script(monkeypatch, right_answer("emea-march") if answer_right else wrong_answer())
     assert main() == exit_code
     assert len(list((tmp_path / "evals" / "results").iterdir())) == 1
 
@@ -287,7 +339,7 @@ def march_query():
 # TC-019
 def test_scorecard_names_the_checks_an_answer_had_to_pass(monkeypatch, tmp_path, warehouse_path, con, limits):
     config = make_config(tmp_path, warehouse_path, limits)
-    script(monkeypatch, right_answer(con, "emea-march"))
+    script(monkeypatch, right_answer("emea-march"))
     run_evals(config, GOLDEN, "emea-march")
     card = only_scorecard(config)
     assert card["setup"]["answer_checks"] == ANSWER_CHECKS
@@ -302,7 +354,7 @@ def test_eval_shows_an_answer_sent_back_for_an_unbacked_figure_then_accepted(
     command_line(monkeypatch, tmp_path, warehouse_path)
     monkeypatch.setattr("sys.argv", [*sys.argv, "--repeat", "2"])
     sent_back = [march_query(), submit_golden(CASE_BY_ID["GD-020"]), submit_golden(CASE_BY_ID["GD-001"])]
-    script_runs(monkeypatch, [right_answer(con, "emea-march"), sent_back])
+    script_runs(monkeypatch, [right_answer("emea-march"), sent_back])
     assert main() == 0
     (path,) = (tmp_path / "evals" / "results").iterdir()
     card = json.loads(path.read_text())
@@ -368,13 +420,13 @@ def busy():
 def test_eval_row_of_a_retried_run_passes_and_records_the_retry(monkeypatch, tmp_path, warehouse_path, con, capsys,
                                                                  no_real_waiting):
     command_line(monkeypatch, tmp_path, warehouse_path)
-    script(monkeypatch, [busy(), *right_answer(con, "emea-march")])
+    script(monkeypatch, [busy(), *right_answer("emea-march")])
     assert main() == 0
     (path,) = (tmp_path / "evals" / "results").iterdir()
     (row,) = json.loads(path.read_text())["runs"]
     assert row["passed"] and row["failure_reason"] == "" and row["steps"] == 2
     assert (row["model_retries"], row["retry_wait_seconds"]) == (1, 15) and no_real_waiting == [15]
-    expected = con.execute(golden_sql("emea-march")).fetchone()[0]
+    expected = golden_value("emea-march")
     # An eval run is quiet, but a wait is announced (amendment A1); the row's line has no new column.
     assert capsys.readouterr().out.splitlines() == [
         "1 runs (1 questions x 1) with local (qwen2.5:14b)",
@@ -406,7 +458,7 @@ def test_eval_row_of_a_run_that_gave_up_fails_with_the_reason_and_its_counts(mon
 def test_retry_fields_are_last_default_to_zero_and_keep_schema_version_1(monkeypatch, tmp_path, warehouse_path, con,
                                                                          limits):
     config = make_config(tmp_path, warehouse_path, limits)
-    script(monkeypatch, right_answer(con, "emea-march"))
+    script(monkeypatch, right_answer("emea-march"))
     (row,) = run_evals(config, GOLDEN, "emea-march")
     last_two = list(type(row).__dataclass_fields__.values())[-2:]
     assert [(field.name, field.type, field.default) for field in last_two] == [

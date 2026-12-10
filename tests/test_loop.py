@@ -248,9 +248,10 @@ def test_the_loop_docstring_names_the_headline_check_and_the_text_check():
     assert "the headline check and the text check" in described and "every figure in its text" in described
 
 
-def test_the_golden_cases_at_loop_level_are_17_accepts_and_9_rejects():
+def test_the_golden_cases_at_loop_level_are_18_accepts_and_9_rejects():
+    # 18 since metric-layer T-004 added GD-041 for march-as-of-april (user, 2026-12-10).
     decisions = [case["expected_output_contract"]["decision"] for case in GOLDEN_CASES]
-    assert decisions.count("accept") == 17 and decisions.count("reject") == 9
+    assert decisions.count("accept") == 18 and decisions.count("reject") == 9
 
 
 # TC-010: an unbacked figure is sent back, then the fixed answer is accepted.

@@ -1,4 +1,4 @@
-"""Command line: python -m harness init-data | init-lake [--as-of DATE] | ask "question" [--as-of DATE] | eval [--repeat N] | compare <old> <new>"""
+"""Command line: python -m harness init-data | init-lake [--as-of DATE] | ask "question" [--as-of DATE] | eval [--repeat N] [--as-of DATE] | compare <old> <new>"""
 
 import argparse
 import sys
@@ -34,6 +34,8 @@ def _parser() -> argparse.ArgumentParser:
     eval_parser.add_argument("--repeat", type=_repeat_count, default=1, metavar="N",
                              help="Run every selected question N times (1 or more).")
     eval_parser.add_argument("--questions", type=Path, default=Path("evals/golden.toml"))
+    eval_parser.add_argument("--as-of", default="", metavar="DATE",
+                             help="Date for questions without their own as_of (YYYY-MM-DD). Default: the newest file.")
     compare_parser = commands.add_parser("compare", help="Show what changed between two scorecards.")
     compare_parser.add_argument("old", help="The baseline scorecard file.")
     compare_parser.add_argument("new", help="The scorecard file to compare with it.")
@@ -126,7 +128,17 @@ def main() -> int:
         return _init_lake(config.lake_root, args.as_of)
     if args.command == "ask":
         return _ask(config, args.question, args.as_of)
-    rows = run_evals(config, args.questions, args.only, args.repeat)
+    return _eval(config, args)
+
+
+def _eval(config, args) -> int:
+    try:
+        # Parsed before any path is built; a missing curated file stops before a scorecard is claimed (E2E-007).
+        as_of = parse_as_of(args.as_of) if args.as_of else None
+        rows = run_evals(config, args.questions, args.only, args.repeat, as_of)
+    except LakeError as error:
+        print(f"harness: error: {error}", file=sys.stderr)
+        return 1
     return 0 if rows and all(row.passed for row in rows) else 1
 
 

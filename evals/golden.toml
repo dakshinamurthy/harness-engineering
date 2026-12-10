@@ -1,52 +1,84 @@
-# Golden questions. The expected number is computed from expected_sql at eval
-# time, so regenerating the warehouse never leaves stale answers behind.
+# Golden questions. Each is graded on its own curated file (as_of) and its expected number is
+# computed at eval time from a metric request, so rebuilding the lake never leaves stale answers
+# (metric-layer D-4, D-6). `pick` selects the graded cell; without it, the single row's value.
 # compare = "abs" accepts either sign (a "drop of 270k" may be reported as -270k).
 
 [[question]]
 id = "emea-march"
 question = "What was total net revenue in EMEA in March 2026?"
-expected_sql = """
-SELECT SUM(net_revenue) FROM ({net_revenue})
-WHERE region = 'EMEA' AND order_date >= DATE '2026-03-01' AND order_date < DATE '2026-04-01'
-"""
+as_of = "2026-05-14"
 tolerance = 0.01
+
+[question.expected]
+metric = "net_revenue"
+where = { region = "EMEA" }
+from = "2026-03-01"
+to = "2026-03-31"
 
 [[question]]
 id = "emea-change"
 question = "By what percent did EMEA net revenue change from February to March 2026?"
-expected_sql = """
-SELECT 100.0 * (SUM(net_revenue) FILTER (WHERE month(order_date) = 3)
-              - SUM(net_revenue) FILTER (WHERE month(order_date) = 2))
-             / SUM(net_revenue) FILTER (WHERE month(order_date) = 2)
-FROM ({net_revenue}) WHERE region = 'EMEA'
-"""
+as_of = "2026-05-14"
 tolerance = 0.02
+
+[question.expected]
+metric = "net_revenue"
+where = { region = "EMEA" }
+from = "2026-03-01"
+to = "2026-03-31"
+every = "month"
+compare = "previous"
+pick = { column = "percent_change" }
 
 [[question]]
 id = "emea-driver"
 question = "Why did EMEA net revenue drop in March 2026? Name the country and channel that drove it and the size of its drop versus February."
-expected_sql = """
-SELECT SUM(net_revenue) FILTER (WHERE month(order_date) = 3)
-     - SUM(net_revenue) FILTER (WHERE month(order_date) = 2)
-FROM ({net_revenue}) WHERE country = 'DE' AND channel = 'wholesale'
-"""
+as_of = "2026-05-14"
 tolerance = 0.02
 compare = "abs"
+
+[question.expected]
+metric = "net_revenue"
+slice_by = ["country", "channel"]
+where = { region = "EMEA" }
+from = "2026-03-01"
+to = "2026-03-31"
+every = "month"
+compare = "previous"
+pick = { column = "change", row = { country = "DE", channel = "wholesale" } }
 
 [[question]]
 id = "completed-orders-jan"
 question = "How many completed orders were placed in January 2026?"
-expected_sql = """
-SELECT COUNT(*) FROM orders
-WHERE status = 'completed' AND order_date >= DATE '2026-01-01' AND order_date < DATE '2026-02-01'
-"""
+as_of = "2026-05-14"
 tolerance = 0.0
+
+[question.expected]
+metric = "completed_orders"
+from = "2026-01-01"
+to = "2026-01-31"
 
 [[question]]
 id = "online-share-april"
 question = "What percent of April 2026 net revenue came from the online channel?"
-expected_sql = """
-SELECT 100.0 * SUM(net_revenue) FILTER (WHERE channel = 'online') / SUM(net_revenue)
-FROM ({net_revenue}) WHERE month(order_date) = 4
-"""
+as_of = "2026-05-14"
 tolerance = 0.02
+
+[question.expected]
+metric = "net_revenue"
+slice_by = ["channel"]
+from = "2026-04-01"
+to = "2026-04-30"
+share_of_total = true
+pick = { column = "share_of_total", row = { channel = "online" } }
+
+[[question]]
+id = "march-as-of-april"
+question = "What was total net revenue in March 2026?"
+as_of = "2026-04-30"
+tolerance = 0.01
+
+[question.expected]
+metric = "net_revenue"
+from = "2026-03-01"
+to = "2026-03-31"

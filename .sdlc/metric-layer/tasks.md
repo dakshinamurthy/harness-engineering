@@ -49,7 +49,7 @@ graph LR
 | T-001 | A metric request gives a single figure from the curated file, safely | None | 1 | M | backend-python | done |
 | T-002 | Metric requests by period, with compare, share and ratios | T-001 | 2 | M | backend-python | done |
 | T-003 | The agent answers through query_metric as of a date | T-001 | 2 | M | backend-python | done |
-| T-004 | Evals, scorecards and compare work as of a date; docs | T-002, T-003 | 3 | M | backend-python | pending |
+| T-004 | Evals, scorecards and compare work as of a date; docs | T-002, T-003 | 3 | M | backend-python | done |
 
 ---
 
@@ -180,7 +180,7 @@ graph LR
 | Field | Value |
 |:------|:------|
 | **Blocked by** | T-002, T-003 |
-| **Status** | pending |
+| **Status** | done |
 | **Complexity** | M |
 | **Stacks** | backend-python |
 | **Test Cases** | TC-007, TC-008, TC-009, TC-040, TC-042, E2E-006, E2E-007 |
@@ -193,18 +193,25 @@ graph LR
 **What it delivers:** `harness eval [--as-of DATE]` grades each golden question against its own curated file, with expected values computed from metric requests; scorecards record `data_source` and `as_of`; `compare` refuses to mix old and new scorecards; the README explains `metrics.toml`, `query_metric`, `--as-of` and the free-SQL fallback.
 
 **Acceptance Criteria:**
-- [ ] `evals/golden.toml`: six questions per Appendix B, `expected_sql` replaced by `as_of` and `[question.expected]` with optional `pick`; all six equal `golden-data.md` to the cent offline.
-- [ ] A question's own `as_of` wins; the flag fills only missing ones and prints one line when ignored for all (D-4); every curated file is found before a scorecard is claimed.
-- [ ] Scorecard setup adds `data_source: "curated"` and `as_of` by question; schema version unchanged; old scorecards still read.
-- [ ] `check_comparable` refuses differing `data_source` (missing = `warehouse`) or any differing `as_of` (D-8).
-- [ ] README section written (R-015).
-- [ ] `verified_means`: `init-lake` for 2026-05-14 and 2026-04-30 into a temp root, then `expected_value` for all six from the command line gives the golden values.
-- [ ] Existing assertions unweakened (I-1); `init-data`/`warehouse.py` output unchanged (N-5); whole suite green offline.
+- [x] `evals/golden.toml`: six questions per Appendix B, `expected_sql` replaced by `as_of` and `[question.expected]` with optional `pick`; all six equal `golden-data.md` to the cent offline.
+- [x] A question's own `as_of` wins; the flag fills only missing ones and prints one line when ignored for all (D-4); every curated file is found before a scorecard is claimed.
+- [x] Scorecard setup adds `data_source: "curated"` and `as_of` by question; schema version unchanged; old scorecards still read.
+- [x] `check_comparable` refuses differing `data_source` (missing = `warehouse`) or any differing `as_of` (D-8).
+- [x] README section written (R-015).
+- [x] `verified_means`: `init-lake` for 2026-05-14 and 2026-04-30 into a temp root, then `expected_value` for all six from the command line gives the golden values.
+- [x] Existing assertions unweakened (I-1); `init-data`/`warehouse.py` output unchanged (N-5); whole suite green offline.
 
 **Likely files:**
 - `evals/golden.toml`, `harness/evals.py`, `harness/scorecard.py`, `harness/compare.py`, `harness/__main__.py`, `README.md`
 
-**Files changed:** *(filled in by the build phase)*
+**Plan amendment (user, 2026-12-10, "Approve the amendment and add GD-041"; arbiter had ruled outside):** the footprint also takes `harness/catalog.py` and `harness/checks.py` (removing `METRICS` and `uses_metric_sql`, already approved), `tests/test_guardrails_and_checks.py` (`test_lint_trusts_wrapped_metric_sql` deleted with the exemption it pinned), `tests/test_model_errors.py`, `tests/test_api_key_env.py`, `tests/test_error_text.py` (setup only: eval on the curated project), `tests/test_answer_figures.py` (`METRICS` from the test-only copy; pinned golden counts 26/17 → 27/18) and `tests/test_loop.py` (its pinned 17 accepts → 18, from GD-041; arbiter edge, reported at checkpoint), and `.sdlc/explanation-check/golden-data.json` (new accept case GD-041 for `march-as-of-april`). Approved I-1 changes: TC-001 counts 10 → 12 (six questions); its row expected equality → `approx(rel=1e-12)` (metric request and hand SQL sum in different order); TC-011 "missing warehouse" → "missing curated file"; `test_golden_expected_values_compute` moved to the curated lake.
+
+**Build notes (2026-12-10):** eval tests answer from SQL written by hand on the curated views (`tests/test_eval_scorecard.BY_HAND`), never from `build_sql`; the curated files reach each eval test through the autouse `curated_files` fixture. `test_eval_cli` no longer uses the warehouse table map. `verified_means` run: `init-lake` for 2026-05-14 and 2026-04-30 into a temp root, `expected_value` for all six gave 399,970.56, -35.75, -271,854.93, 568, 8.95, 816,112.09. Production code was written ahead of most of its tests in this run; every case has a test.
+
+**Files changed:**
+- `evals/golden.toml`, `harness/evals.py`, `harness/scorecard.py`, `harness/compare.py`, `harness/compare_read.py`, `harness/__main__.py`, `harness/catalog.py`, `harness/checks.py`, `README.md`
+- `tests/test_config_and_evals.py`, `tests/test_eval_cli.py`, `tests/test_eval_scorecard.py`, `tests/test_compare.py`, `tests/test_scorecard.py`, `tests/test_guardrails_and_checks.py`, `tests/test_model_errors.py`, `tests/test_api_key_env.py`, `tests/test_error_text.py`, `tests/test_answer_figures.py`, `tests/test_loop.py`
+- `.sdlc/explanation-check/golden-data.json` (GD-041)
 
 ---
 

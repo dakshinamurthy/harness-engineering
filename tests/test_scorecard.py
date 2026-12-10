@@ -181,3 +181,27 @@ def test_code_version_lets_any_other_error_through(monkeypatch, tmp_path):
     fake_git(monkeypatch, {"rev-parse": PermissionError("no access")})
     with pytest.raises(PermissionError, match="no access"):
         code_version(tmp_path)
+
+
+# metric-layer TC-008 (R-008, D-7): the setup says what the questions were answered from.
+def test_setup_records_the_curated_data_source_and_each_questions_as_of(tmp_path):
+    from harness.config import Config, Limits
+    from harness.scorecard import SCHEMA_VERSION, setup_record
+
+    config = Config(tmp_path, tmp_path / "warehouse.duckdb", Limits(), profile())
+    dates = {"emea-march": "2026-05-14", "march-as-of-april": "2026-04-30"}
+    setup = setup_record(config, list(dates), 1, dates)
+    assert setup["data_source"] == "curated" and setup["as_of"] == dates
+    assert setup["as_of"] is not dates and SCHEMA_VERSION == 1
+    assert list(setup)[-2:] == ["data_source", "as_of"]
+
+
+def test_a_scorecard_without_data_source_or_as_of_still_reads(tmp_path):
+    from harness.compare import read_scorecard
+
+    path = tmp_path / "old.json"
+    setup = {**SETUP, "profile": {"name": "local", "model": "qwen2.5:14b"}, "graded_on": "headline_value"}
+    claim(path, setup)
+    finish(path, setup, [row()])
+    card = read_scorecard(path)
+    assert "data_source" not in card["setup"] and "as_of" not in card["setup"]

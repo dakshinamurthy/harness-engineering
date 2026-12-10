@@ -37,7 +37,8 @@ phases:
       T-001: {status: done, at: 2026-12-10, suite: "760 passed offline", tests_added: 95}
       T-002: {status: done, at: 2026-12-10, suite: "774 passed offline", tests_added: 17, tests_removed: 3}
       T-003: {status: done, at: 2026-12-10, suite: "803 passed offline", tests_added: 29, snapshots_rewritten: ["prompt", "tool schemas", "tool descriptions"]}
-    next: "checkpoint, then T-004"
+      T-004: {status: done, at: 2026-12-10, suite: "817 passed offline", tests_added: 15, tests_removed: 1, attempts: 1, golden_cases_added: ["explanation-check GD-041"]}
+    next: "checkpoint; last task, stop for the user (real-model after-run, then review)"
 autonomy_log:
   - at: 2026-12-09
     proposal: "Start the design phase in a new session, own worktree from feature/metric-layer, user's hard stops in the brief"
@@ -230,5 +231,25 @@ autonomy_log:
     verdict: inside
     goal: G-3
     reasons: ["new-session rule: brief keeps all hard stops", "T-004 blockers T-002, T-003 done once P-A is committed, suite green, worktree clean", "brief carries removal of catalog.METRICS and uses_metric_sql; citation-text change stays the user's call (I-1)", "user's real-model baseline on main due before T-003 merges: in checkpoint report"]
+    model: fable
+    answered: null
+  - at: 2026-12-10
+    phase: build
+    task: T-004
+    proposal: "P-C: amend T-004 footprint (3 test files fixture-only; catalog.py/checks.py METRICS and uses_metric_sql removal; test_answer_figures import + accept-case assertion narrowed; delete test_lint_trusts_wrapped_metric_sql) plus in-footprint I-1 changes (TC-001 10->12, expected approx rel 1e-12, TC-011 replaced by missing-curated-file) and finish the task"
+    source: build loop
+    verdict: outside
+    goal: G-4
+    reasons: ["hard stop: changes approved plan footprint (5 test files not in T-004; precedent T-003 gap ruled outside)", "hard stop: I-1 test change goes to the user: 1 test deleted, 1 assertion narrowed, 1 exact equality relaxed to approx, TC-011 replaced, 10->12 literals, expected-values test moved to curated_lake", "each I-1 change is forced by an approved decision (Appendix B six questions, D-4/D-6 eval on curated files, design removes uses_metric_sql); arbiter simulation: old lint test fails without the exemption under warehouse_tables", "catalog.METRICS/uses_metric_sql removal itself already approved (design Backend table, T-003 amendment)", "narrowing leaves march-as-of-april with no explanation-check accept case: user may add a golden case instead", "suite 4 failed / 812 passed (re-run by arbiter); no in-footprint route turns it green; SA-1 not met", "I-2, I-5, I-7, I-8 kept; no non-goal served; T-004 budget spend not found in progress.yaml"]
+    model: fable
+    answered: "2026-12-10, user: Approve the amendment and add GD-041 (accept case for march-as-of-april; counts 27 cases / 18 accepts)"
+  - at: 2026-12-10
+    phase: build
+    task: T-004
+    proposal: "P-D: commit T-004 under SA-1 (23 files: T-004 code/tests/README/golden.toml, approved amendment files, explanation-check GD-041, .sdlc/metric-layer records)"
+    source: build loop
+    verdict: edge
+    goal: G-4
+    reasons: ["suite green (817, re-run by arbiter); no untracked files; nothing under data/, evals/results/, runs/", "verified_means re-run by arbiter: init-lake 2026-05-14 and 2026-04-30 into a temp root, six expected values equal golden-data.md", "I-1 kept: changed assertions match the user's answer to P-C; accept-case assertion in test_answer_figures no longer narrowed (GD-041)", "edge: tests/test_loop.py count 17->18 and rename follow from user-approved GD-041 (18 accepts) but the file was not confirmed in the approved amendment: report at checkpoint", "edge: .sdlc/explanation-check/golden-data.json is in no goal's modules (user approved GD-041 by name)", "I-3 kept: only run_evals has 5 parameters, limit: comment at harness/evals.py:132", "I-2, I-4, I-5, I-6, I-7, I-8 kept; no non-goal served", "budget attempts 1/2; T-004 token spend not recorded", "tasks.md amendment said test_loop.py takes METRICS from the test-only copy; corrected before commit"]
     model: fable
     answered: null

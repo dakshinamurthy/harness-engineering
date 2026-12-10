@@ -18,6 +18,7 @@ def check_comparable(old: dict, new: dict) -> None:
     old_graded, new_graded = old["setup"]["graded_on"], new["setup"]["graded_on"]
     if old_graded != new_graded:
         raise CompareError(f"the two scorecards were graded differently (graded_on: {clean(old_graded)} vs {clean(new_graded)})")
+    _check_same_data(old["setup"], new["setup"])
     old_expected, new_expected = _expected(old), _expected(new)
     for question_id in old["setup"]["question_ids"]:
         # A changed expected value is the only grading change a scorecard can show (P-3).
@@ -25,6 +26,21 @@ def check_comparable(old: dict, new: dict) -> None:
             values = f"{clean(old_expected[question_id])} vs {clean(new_expected[question_id])}"
             raise CompareError(f"question '{clean(question_id)}' has a different expected value in each scorecard "
                                f"({values})")
+
+
+def _check_same_data(old: dict, new: dict) -> None:
+    """Refuse scorecards answered from different data: another source, or any question on another date (D-8)."""
+    # A scorecard from before the metric layer has no data_source: it read the warehouse.
+    old_source, new_source = old.get("data_source", "warehouse"), new.get("data_source", "warehouse")
+    if old_source != new_source:
+        raise CompareError(f"the two scorecards read different data (data_source: {clean(old_source)} vs "
+                           f"{clean(new_source)})")
+    old_dates, new_dates = old.get("as_of", {}), new.get("as_of", {})
+    for question_id in old["question_ids"]:
+        old_date, new_date = old_dates.get(question_id), new_dates.get(question_id)
+        if old_date != new_date:
+            raise CompareError(f"question '{clean(question_id)}' was answered as of a different date in each "
+                               f"scorecard ({clean(old_date or 'none')} vs {clean(new_date or 'none')})")
 
 
 def _same_expected(old, new) -> bool:
