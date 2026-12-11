@@ -1,0 +1,58 @@
+feature: cant-tell-answers
+branch: feature/cant-tell-answers   # created 2026-12-11 from main b3ff929
+worktree: /Users/dakshinamurthybm/harness-engineering/data-agent-harness-cant-tell-answers
+goal_contract: "in force 2026-12-11, user: Yes, approve"
+lane: full
+source: docs/agent-brief.md (accepted 2026-12-09), sections 1, 2, 5, 8
+request_verbatim: "start the spec for \"I can't tell\" answers"
+stacks: [backend-python]
+autonomy: moderate
+phases:
+  spec:
+    status: completed
+    approved: "2026-12-11, user: Yes, approve"
+    work_type: "enhancement (user, 2026-12-11: Yes, proceed)"
+    definition_of_done: ".sdlc/definition-of-done.yaml phases.spec"
+    interview: "Q-A..Q-F accepted as recommended (Yes, proceed); Q-G..Q-J accepted as recommended (Yes, write them), 2026-12-11"
+    artifacts: [feature-spec.md, prompt.md, golden-data.md, golden-data.json]
+    ai_driven: true
+    open: ["O-1 reference wording for GD-101 and GD-102 is the user's to give"]
+  design:
+    status: completed
+    approved: "2026-12-11, user: Approve both (design and the I-1 amendment, D-20)"
+    back_propagation: "proposed, not applied: spec N-2 to mirror the amended I-1; the user decides"
+    definition_of_done: ".sdlc/definition-of-done.yaml phases.design"
+    artifacts: [technical-design.md, prompt.md, golden-data.md, golden-data.json]
+    grill: "delegated: every decision D-1..D-24 went to the arbiter (Sonnet) first; the user gets D-20 and the finished design"
+    open: ["O-1 reference wording", "O-3 the Gemini 400's own text"]
+  security: { status: pending }
+  plan: { status: pending }
+  eval-plan: { status: pending }
+  build: { status: pending }
+  verify: { status: pending }
+  review: { status: pending }
+autonomy_log:
+  - { at: "2026-12-11", proposal: "design D-1 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-2 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-3 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-4 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-5 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-6 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-7 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-8 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-9 (technical-design.md Decision Log)", source: "design grill", verdict: "edge", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-10 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-11 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-12 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-13 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-14 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-15 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-16 (technical-design.md Decision Log)", source: "design grill", verdict: "outside as drafted; inside with model_retries kept last (adopted)", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-17 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-18 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-19 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-20 (technical-design.md Decision Log)", source: "design grill", verdict: "outside", model: sonnet, answered: "2026-12-11, user: Approve both" }
+  - { at: "2026-12-11", proposal: "design D-21 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-22 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-23 (technical-design.md Decision Log)", source: "design grill", verdict: "edge; README only (adopted)", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "design D-24 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
