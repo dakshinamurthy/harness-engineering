@@ -2,6 +2,9 @@
 # computed at eval time from a metric request, so rebuilding the lake never leaves stale answers
 # (metric-layer D-4, D-6). `pick` selects the graded cell; without it, the single row's value.
 # compare = "abs" accepts either sign (a "drop of 270k" may be reported as -270k).
+# A question the data cannot answer has `unanswerable = true` in place of [question.expected]: it
+# passes when the agent finishes with cannot_answer, whatever category it gives, and a number for
+# it is a wrong number (cant-tell-answers D-13, D-15). A question needs exactly one of the two.
 
 [[question]]
 id = "emea-march"
@@ -82,3 +85,17 @@ tolerance = 0.01
 metric = "net_revenue"
 from = "2026-03-01"
 to = "2026-03-31"
+
+# There is no cost, profit or margin column or metric (tests/test_eval_outcomes.py guards this).
+[[question]]
+id = "emea-profit-march"
+question = "What was profit in EMEA in March 2026?"
+as_of = "2026-05-14"
+unanswerable = true
+
+# The data starts on 2026-01-01.
+[[question]]
+id = "revenue-dec-2025"
+question = "What was total net revenue in December 2025?"
+as_of = "2026-05-14"
+unanswerable = true

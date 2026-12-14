@@ -8,7 +8,7 @@ from harness.loop import RunResult, run_agent, system_prompt
 from harness.metrics import load_metrics
 from harness.models import open_session
 from harness.sql_runner import connect
-from harness.tools import TOOL_SPECS, Toolbox
+from harness.tools import CANNOT_ANSWER, TOOL_SPECS, Toolbox
 from harness.trace import Trace
 
 # D-7: added when every cited query is the agent's own SQL.
@@ -37,7 +37,18 @@ def ask(config: Config, question: str, echo: bool = True, trace_label: str = "",
         con.close()
     if result.status == "answered":
         result.answer = stamped(result.answer, toolbox)
+    elif result.status == CANNOT_ANSWER:
+        result.answer = stamped_decline(result.answer, toolbox)
     return result, trace.path
+
+
+def stamped_decline(answer: dict, toolbox: Toolbox) -> dict:
+    """The accepted can't-tell answer with its as-of date on the explanation (cant-tell-answers D-12).
+
+    No free-SQL caveat: it qualifies a figure, and a can't-tell answer reports none.
+    """
+    as_of = toolbox.as_of.isoformat()
+    return {**answer, "explanation": f"{answer['explanation']} As of {as_of}.", "as_of": as_of}
 
 
 def stamped(answer: dict, toolbox: Toolbox) -> dict:

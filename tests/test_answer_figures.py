@@ -83,7 +83,8 @@ def test_golden_file_has_26_cases_and_an_accept_case_for_every_question():
     questions = tomllib.loads((ROOT / "evals" / "golden.toml").read_text(encoding="utf-8"))["question"]
     accepted = {case["inputs"]["question_id"] for case in GOLDEN_CASES
                 if case["expected_output_contract"]["decision"] == "accept"}
-    assert {question["id"] for question in questions} <= accepted
+    # Only a question with [question.expected] has a number to explain (cant-tell-answers, I-1 as amended).
+    assert {question["id"] for question in questions if "expected" in question} <= accepted
 
 
 # TC-003: the stored rows still match the test warehouse. If this fails, stop: the golden data is not edited.

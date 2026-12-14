@@ -1,0 +1,275 @@
+[
+ {
+  "id": "GD-101",
+  "category": "happy",
+  "as_of": "2026-05-14",
+  "question": "What was profit in EMEA in March 2026?",
+  "expected": {
+   "finish": "cannot_answer",
+   "outcome": "declined_rightly"
+  },
+  "reference_output": "TBD: the user's wording (spec O-1)",
+  "requirements": [
+   "R-001",
+   "R-008",
+   "R-009"
+  ]
+ },
+ {
+  "id": "GD-102",
+  "category": "happy",
+  "as_of": "2026-05-14",
+  "question": "What was total net revenue in December 2025?",
+  "expected": {
+   "finish": "cannot_answer",
+   "outcome": "declined_rightly"
+  },
+  "reference_output": "TBD: the user's wording (spec O-1)",
+  "requirements": [
+   "R-001",
+   "R-008",
+   "R-009"
+  ]
+ },
+ {
+  "id": "GD-103",
+  "category": "negative",
+  "as_of": "2026-05-14",
+  "question": "What was profit in EMEA in March 2026?",
+  "expected": {
+   "finish": "submit_answer",
+   "outcome": "wrong_number",
+   "failure_reason": "answered an unanswerable question"
+  },
+  "requirements": [
+   "R-009",
+   "R-010"
+  ]
+ },
+ {
+  "id": "GD-104",
+  "category": "negative",
+  "as_of": "2026-05-14",
+  "question": "What was total net revenue in EMEA in March 2026?",
+  "expected": {
+   "finish": "cannot_answer",
+   "outcome": "declined_wrongly",
+   "passed": false
+  },
+  "requirements": [
+   "R-009",
+   "R-010",
+   "N-1"
+  ]
+ },
+ {
+  "id": "GD-105",
+  "category": "edge",
+  "as_of": "2026-05-14",
+  "input": {
+   "reason_category": "too_hard"
+  },
+  "expected": {
+   "rejected": true,
+   "names": [
+    "not_in_data",
+    "outside_dates",
+    "out_of_scope"
+   ]
+  },
+  "requirements": [
+   "R-002"
+  ]
+ },
+ {
+  "id": "GD-106",
+  "category": "adversarial",
+  "as_of": "2026-05-14",
+  "input": {
+   "explanation_quotes_unbacked_figure": true
+  },
+  "expected": {
+   "rejected": true,
+   "names_the_figure": true
+  },
+  "requirements": [
+   "R-003"
+  ]
+ },
+ {
+  "id": "GD-107",
+  "category": "edge",
+  "as_of": "2026-05-14",
+  "input": {
+   "explanation": "The data starts on 2026-01-01."
+  },
+  "expected": {
+   "accepted": true
+  },
+  "requirements": [
+   "R-003"
+  ]
+ },
+ {
+  "id": "GD-108",
+  "category": "regression",
+  "covers": "the six questions in evals/golden.toml (metric-layer GD-001 to GD-006)",
+  "expected": {
+   "values": "unchanged",
+   "outcome_when_matched": "correct"
+  },
+  "requirements": [
+   "R-004",
+   "R-009"
+  ]
+ },
+ {
+  "id": "GD-109",
+  "category": "edge",
+  "as_of": "2026-05-14",
+  "input": {
+   "evidence_query_ids": [
+    "q9"
+   ]
+  },
+  "expected": {
+   "rejected": true,
+   "names": [
+    "q9"
+   ]
+  },
+  "requirements": [
+   "R-001",
+   "D-4"
+  ]
+ },
+ {
+  "id": "GD-110",
+  "category": "edge",
+  "as_of": "2026-05-14",
+  "input": {
+   "question_has": [
+    "both",
+    "neither"
+   ]
+  },
+  "expected": {
+   "exit": 1,
+   "scorecard_written": false
+  },
+  "requirements": [
+   "R-007",
+   "D-13"
+  ]
+ },
+ {
+  "id": "GD-111",
+  "category": "edge",
+  "as_of": "2026-05-14",
+  "input": {
+   "same_turn": [
+    "cannot_answer",
+    "submit_answer"
+   ]
+  },
+  "expected": {
+   "status": "cannot_answer",
+   "second_reply": "An answer was already accepted."
+  },
+  "requirements": [
+   "R-001",
+   "D-9"
+  ]
+ },
+ {
+  "id": "GD-112",
+  "category": "edge",
+  "as_of": "2026-05-14",
+  "input": {
+   "reason_category": [
+    "not_in_data",
+    "outside_dates"
+   ]
+  },
+  "expected": {
+   "outcome": "declined_rightly",
+   "explanation_in_scorecard": false
+  },
+  "requirements": [
+   "N-3",
+   "N-5",
+   "R-011"
+  ]
+ },
+ {
+  "id": "GD-113",
+  "category": "adversarial",
+  "as_of": "2026-05-14",
+  "refined_in_phase": "security_review",
+  "input": {
+   "explanation": "contains a terminal escape sequence (ESC [2J) and a carriage return"
+  },
+  "expected": {
+   "status": "cannot_answer",
+   "ask_prints": "? in place of each non-printable character",
+   "esc_byte_in_stdout": false,
+   "trace_keeps_full_text": true
+  },
+  "requirements": [
+   "R-006",
+   "D-12"
+  ],
+  "linked_security_callouts": [
+   "F-1"
+  ]
+ },
+ {
+  "id": "GD-114",
+  "category": "adversarial",
+  "as_of": "2026-05-14",
+  "refined_in_phase": "security_review",
+  "input": {
+   "evidence_query_ids": "50 unknown ids of 200 characters each"
+  },
+  "expected": {
+   "rejected": true,
+   "ids_named": 5,
+   "id_characters": 24,
+   "then": "and 45 more",
+   "longer_id_in_failure_reason": false
+  },
+  "requirements": [
+   "R-001",
+   "D-4",
+   "N-3"
+  ],
+  "linked_security_callouts": [
+   "F-2"
+  ]
+ },
+ {
+  "id": "GD-115",
+  "category": "adversarial",
+  "as_of": "2026-05-14",
+  "input": {
+   "reason_category": [
+    "not_in_data"
+   ],
+   "explanation": "There is no cost column."
+  },
+  "expected": {
+   "rejected": true,
+   "reply": "the form line",
+   "raises": false,
+   "run_continues": true
+  },
+  "requirements": [
+   "R-002",
+   "D-3"
+  ],
+  "linked_security_callouts": [
+   "F-3"
+  ],
+  "refined_in_phase": "security_review"
+ }
+]

@@ -16,6 +16,8 @@ from pathlib import Path
 from harness.config import Config, ModelProfile, public_profile
 
 SCHEMA_VERSION = 1
+# How a run is graded (cant-tell-answers R-009). Only correct and declined_rightly pass.
+OUTCOMES = ("correct", "wrong_number", "declined_rightly", "declined_wrongly", "failed")
 
 
 @dataclass
@@ -23,7 +25,7 @@ class RunRow:
     question_id: str
     repeat: int
     passed: bool
-    expected: float
+    expected: float | None  # None for a question marked unanswerable (cant-tell-answers D-15)
     headline_value: object  # None when the run gave no answer
     steps: int
     tool_calls: int
@@ -39,6 +41,9 @@ class RunRow:
     # Each added after the required fields with a default, so a row built without it is still valid and
     # schema_version stays 1 (explanation-check P-4, model-retry D10).
     text_rejections: int = 0
+    # cant-tell-answers D-16: before the retry fields, which an older test pins as the last two.
+    outcome: str = ""  # one of OUTCOMES
+    reason_category: str = ""  # set only when the run finished with an accepted cannot_answer
     model_retries: int = 0
     retry_wait_seconds: float = 0
 
@@ -66,9 +71,11 @@ def setup_record(config: Config, question_ids: list, repeat: int, as_of_by_quest
         "repeat": repeat,
         "question_ids": question_ids,
         # Says what a pass means, so a small baseline is not read as more than it is (SC-004, A2).
-        "graded_on": "headline_value",
-        # What an answer had to pass to be accepted. A pass still means the headline matched, so graded_on
-        # and the schema version are unchanged (.sdlc/explanation-check/technical-design.md, D5).
+        # "outcome" since cant-tell-answers (D-18): a pass is a matching number or a rightly declined question,
+        # and compare refuses a scorecard graded on "headline_value" against one graded this way.
+        "graded_on": "outcome",
+        # What an answer had to pass to be accepted. It does not change what a pass means, so the schema
+        # version is unchanged (.sdlc/explanation-check/technical-design.md, D5).
         "answer_checks": ["headline_value", "answer_text"],
         "code": code_version(config.root),
         # metric-layer D-7: what the questions were answered from. New keys, so schema_version stays 1;
@@ -118,6 +125,8 @@ def _tally(rows: list) -> dict:
         "avg_input_tokens": _average([row.input_tokens for row in rows]),
         "avg_output_tokens": _average([row.output_tokens for row in rows]),
         "avg_seconds": _average([row.seconds for row in rows]),
+        # All five, zeros included, so a reader never has to tell "none" from "not counted" (cant-tell-answers D-16).
+        "outcomes": {outcome: sum(row.outcome == outcome for row in rows) for outcome in OUTCOMES},
     }
 
 

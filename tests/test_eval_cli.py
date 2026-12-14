@@ -35,8 +35,10 @@ def script_runs(monkeypatch, scripts):
 
 
 def script_by_question(monkeypatch):
-    """Answer every golden question correctly, whichever is asked. Returns the list of sessions opened."""
-    answers = {question["question"]: right_answer(question["id"]) for question in load_questions(GOLDEN)}
+    """Answer every golden question rightly, whichever is asked: the number, or a can't-tell answer for a
+    question marked unanswerable. Returns the list of sessions opened."""
+    answers = {question["question"]: cant_tell() if "unanswerable" in question else right_answer(question["id"])
+               for question in load_questions(GOLDEN)}
     opened = []
 
     def open_scripted(profile, system, tools, question):
@@ -45,6 +47,10 @@ def script_by_question(monkeypatch):
 
     monkeypatch.setattr("harness.app.open_session", open_scripted)
     return opened
+
+
+def cant_tell():
+    return [call("cannot_answer", reason_category="not_in_data", explanation="The data does not hold this.")]
 
 
 def command_line(monkeypatch, tmp_path, warehouse_path, *eval_arguments):
@@ -78,34 +84,41 @@ def mean_of(rows, field):
     return mean(values) if values else None
 
 
-# TC-001 (E2E-001), GD-001 to GD-006: six golden questions since metric-layer Appendix B, so twelve rows
-def test_repeat_two_over_the_golden_questions_writes_twelve_passing_rows(monkeypatch, tmp_path, warehouse_path, con, capsys):
+# TC-001 (E2E-001), GD-001 to GD-006: six golden questions since metric-layer Appendix B, and two unanswerable
+# ones since cant-tell-answers (R-008), so sixteen rows
+def test_repeat_two_over_the_golden_questions_writes_sixteen_passing_rows(monkeypatch, tmp_path, warehouse_path, con, capsys):
     command_line(monkeypatch, tmp_path, warehouse_path, "--repeat", "2")
     opened = script_by_question(monkeypatch)
     assert main() == 0
     lines = capsys.readouterr().out.splitlines()
-    assert "12 runs" in lines[0] and "local" in lines[0] and "qwen2.5:14b" in lines[0]
+    assert "16 runs" in lines[0] and "local" in lines[0] and "qwen2.5:14b" in lines[0]
     questions = load_questions(GOLDEN)
     run_lines = [line for line in lines if line.startswith("PASS")]
-    assert len(run_lines) == 12 and len(opened) == 12
+    assert len(run_lines) == 16 and len(opened) == 16
     for question in questions:
         assert [line for line in run_lines if f" {question['id']} " in line and "repeat 1/2" in line]
         assert [line for line in run_lines if f" {question['id']} " in line and "repeat 2/2" in line]
     (path,) = (tmp_path / "evals" / "results").iterdir()
     assert re.fullmatch(r"\d{8}-\d{6}-local-qwen2\.5-14b\.json", path.name)  # seconds: amendment A1
-    assert str(path) in lines[-3] + lines[-2] + lines[-1] and "12/12" in lines[-1]
+    assert str(path) in lines[-3] + lines[-2] + lines[-1] and "16/16" in lines[-2]
+    assert lines[-1] == "Outcomes: correct 12, wrong_number 0, declined_rightly 4, declined_wrongly 0, failed 0"
     card = json.loads(path.read_text())
     assert card["status"] == "complete" and card["setup"]["repeat"] == 2
     assert [(row["question_id"], row["repeat"]) for row in card["runs"]] == [
         (question["id"], repeat) for question in questions for repeat in (1, 2)]
+    unanswerable = {question["id"] for question in questions if "unanswerable" in question}
+    assert len(unanswerable) == 2
     for row in card["runs"]:
-        # Computed by a metric request and by hand in another order, so only the last bits may differ.
-        assert row["expected"] == pytest.approx(golden_value(row["question_id"]), rel=1e-12)
+        if row["question_id"] in unanswerable:
+            assert row["expected"] is None
+        else:
+            # Computed by a metric request and by hand in another order, so only the last bits may differ.
+            assert row["expected"] == pytest.approx(golden_value(row["question_id"]), rel=1e-12)
         assert row["passed"] is True and row["failure_reason"] == ""
     traces = sorted(item.name for item in (tmp_path / "runs").iterdir())
-    assert traces == sorted(row["trace"] for row in card["runs"]) and len(set(traces)) == 12
+    assert traces == sorted(row["trace"] for row in card["runs"]) and len(set(traces)) == 16
     assert all(name.endswith(("-r1.jsonl", "-r2.jsonl")) for name in traces)
-    assert card["summary"]["overall"]["passed"] == 12 and card["summary"]["failure_reasons"] == {}
+    assert card["summary"]["overall"]["passed"] == 16 and card["summary"]["failure_reasons"] == {}
 
 
 # TC-002 (E2E-002)
@@ -173,7 +186,7 @@ def test_summary_agrees_with_the_rows_of_a_mixed_eval(monkeypatch, tmp_path, war
     groups = [(summary["overall"], runs, 2, 6, 0.333), (summary["per_question"]["emea-march"], runs[:3], 2, 3, 0.667),
               (summary["per_question"]["completed-orders-jan"], runs[3:], 0, 3, 0.0)]
     for tally, group, passed, total, pass_rate in groups:
-        assert list(tally) == ["passed", "total", "pass_rate", *AVERAGES]
+        assert list(tally) == ["passed", "total", "pass_rate", *AVERAGES, "outcomes"]
         assert (tally["passed"], tally["total"], tally["pass_rate"]) == (passed, total, pass_rate)
         for average, field in AVERAGES.items():
             assert tally[average] == pytest.approx(mean_of(group, field), abs=0.0006)

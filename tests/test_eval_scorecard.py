@@ -22,7 +22,8 @@ ROOT = Path(__file__).resolve().parent.parent
 GOLDEN = ROOT / "evals/golden.toml"
 ROW_FIELDS = ["question_id", "repeat", "passed", "expected", "headline_value", "steps", "tool_calls", "warnings",
               "rejected_answers", "tool_errors", "recovered_tool_calls", "input_tokens", "output_tokens",
-              "seconds", "failure_reason", "trace", "text_rejections", "model_retries", "retry_wait_seconds"]
+              "seconds", "failure_reason", "trace", "text_rejections", "outcome", "reason_category",
+              "model_retries", "retry_wait_seconds"]
 PROFILE_FIELDS = {"name", "provider", "model", "effort", "max_tokens", "fallbacks",
                   "recover_text_tool_calls", "base_url"}
 USAGE = {"input_tokens": 100, "output_tokens": 10}
@@ -141,7 +142,7 @@ def test_one_question_gives_one_row_and_a_complete_scorecard(monkeypatch, tmp_pa
     assert (row["input_tokens"], row["output_tokens"]) == (200, 20) and row["seconds"] >= 0
     assert row["trace"].endswith("-r1.jsonl") and (tmp_path / "runs" / row["trace"]).is_file()
     assert card["setup"]["repeat"] == 1 and card["setup"]["question_ids"] == ["emea-change"]
-    assert card["setup"]["graded_on"] == "headline_value"
+    assert card["setup"]["graded_on"] == "outcome"
     assert str(results(config)[0]) in capsys.readouterr().out
 
 
@@ -345,7 +346,7 @@ def test_scorecard_names_the_checks_an_answer_had_to_pass(monkeypatch, tmp_path,
     run_evals(config, GOLDEN, "emea-march")
     card = only_scorecard(config)
     assert card["setup"]["answer_checks"] == ANSWER_CHECKS
-    assert card["setup"]["graded_on"] == "headline_value" and card["schema_version"] == 1
+    assert card["setup"]["graded_on"] == "outcome" and card["schema_version"] == 1
     (row,) = card["runs"]
     assert row["passed"] and row["text_rejections"] == 0 and row["rejected_answers"] == 0
 
@@ -361,14 +362,14 @@ def test_eval_shows_an_answer_sent_back_for_an_unbacked_figure_then_accepted(
     (path,) = (tmp_path / "evals" / "results").iterdir()
     card = json.loads(path.read_text())
     first, second = card["runs"]
-    assert card["setup"]["answer_checks"] == ANSWER_CHECKS and card["setup"]["graded_on"] == "headline_value"
+    assert card["setup"]["answer_checks"] == ANSWER_CHECKS and card["setup"]["graded_on"] == "outcome"
     assert first["passed"] and second["passed"]
     assert (first["text_rejections"], first["rejected_answers"]) == (0, 0)
     assert (second["text_rejections"], second["rejected_answers"]) == (1, 1)
     assert list(first) == list(second) == ROW_FIELDS
     printed = [line for line in capsys.readouterr().out.splitlines() if line.startswith("PASS")]
     assert printed == [
-        f"PASS  {'emea-march':<22} repeat {row['repeat']}/2  expected {row['expected']:,.2f}  "
+        f"PASS  {'emea-march':<22} repeat {row['repeat']}/2  correct           expected {row['expected']:,.2f}  "
         f"got {row['headline_value']}  steps {row['steps']}  calls {row['tool_calls']}  "
         f"warnings {row['warnings']}  {row['trace']}" for row in (first, second)]
 
@@ -411,7 +412,7 @@ def test_readme_states_the_text_check_and_its_limits():
     scorecards = paragraphs[paragraphs.index("Evals and scorecards:"):paragraphs.index("## Compare two scorecards")]
     (fields,) = [paragraph for paragraph in scorecards if "`answer_checks`" in paragraph]
     assert "`text_rejections`" in fields and '`["headline_value", "answer_text"]`' in fields
-    assert "`graded_on` stays `headline_value`" in fields
+    assert "`graded_on` is `outcome`" in fields
 
 
 def busy():
@@ -433,11 +434,12 @@ def test_eval_row_of_a_retried_run_passes_and_records_the_retry(monkeypatch, tmp
     assert capsys.readouterr().out.splitlines() == [
         "1 runs (1 questions x 1) with local (qwen2.5:14b)",
         "model_retry  emea-march-r1  429: waiting 15s (retry 1 of 3)",
-        f"PASS  {'emea-march':<22} repeat 1/1  expected {expected:,.2f}  got {expected}  steps 2  calls 2  "
-        f"warnings 0  {row['trace']}",
+        f"PASS  {'emea-march':<22} repeat 1/1  correct           expected {expected:,.2f}  got {expected}  "
+        f"steps 2  calls 2  warnings 0  {row['trace']}",
         "",
         f"Scorecard: {path}",
-        "local (qwen2.5:14b): 1/1 passed"]
+        "local (qwen2.5:14b): 1/1 passed",
+        "Outcomes: correct 1, wrong_number 0, declined_rightly 0, declined_wrongly 0, failed 0"]
 
 
 # model-retry TC-020: the limits fixture leaves the retry settings at their defaults (3 retries; 15, 30, 60 s)

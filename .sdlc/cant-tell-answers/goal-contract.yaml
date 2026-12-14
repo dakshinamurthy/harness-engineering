@@ -1,0 +1,73 @@
+# In force from 2026-12-11. Approved by the user: "Yes, approve". Modelled on .sdlc/metric-layer/goal-contract.yaml.
+feature: cant-tell-answers
+
+goals:
+  - id: G-1
+    goal: The agent can finish with cannot_answer (a reason category and an explanation); submit_answer is unchanged.
+    checks: ["pytest green", "R-001..R-004 tests pass", "prompt snapshot equals .sdlc/cant-tell-answers/prompt.md (R-005)", "GD-105..GD-107 pass offline"]
+    modules: [harness/tools.py, harness/loop.py, harness/answer_figures.py]
+  - id: G-2
+    goal: harness ask prints a can't-tell answer as a valid answer with its as-of date.
+    checks: ["R-006 test passes"]
+    modules: [harness/app.py, harness/__main__.py]
+  - id: G-3
+    goal: Evals hold unanswerable questions and grade every run into one of five outcomes.
+    checks: ["R-007..R-010, R-012 tests pass", "GD-101..GD-104 and GD-108 pass offline", "a question with both or neither of expected and the unanswerable mark stops the eval before a scorecard is claimed"]
+    modules: [evals/golden.toml, harness/evals.py]
+  - id: G-4
+    goal: The scorecard counts the outcomes and records the reason category; old and new scorecards are not compared.
+    checks: ["R-011 tests pass", "the explanation text is absent from the scorecard JSON (N-3)", "compare refuses a pre-feature scorecard against a new one with its existing message"]
+    modules: [harness/scorecard.py]
+  - id: G-5
+    goal: Docs say how to use it.
+    checks: ["README covers cannot_answer, the unanswerable mark and the five outcomes (R-014)"]
+    modules: [README.md]
+
+invariants:
+  # Amended 2026-12-14 with the plan (tasks.md, For the user 1 and 2), user: "Approve both": two more kinds added; an edit I-1 allows is listed
+  # in the checkpoint report and the build continues, and any other test change stops for the user.
+  # Amended 2026-12-11 with the design (D-20), user: "Approve both". R-008, R-011 and R-012 change values these assertions pin.
+  - { id: I-1, rule: "No existing test is deleted or has an assertion weakened, except the prompt and tool-list snapshot tests that pin the old text (N-2), and the assertions that pin graded_on, the printed eval row and output, the list of row fields, the README sentence about graded_on, and the number of golden questions, and the assertions that pin the exact keys of a scorecard summary tally, and the tests that walk every golden question expecting a number, which then walk the questions that have [question.expected]. Each of those is edited to its new value, none is deleted or loosened, and every such edit is listed in the task's checkpoint report." }
+  - { id: I-2, rule: "Tests stay offline (no model, server, network or key) (N-4)." }
+  - { id: I-3, rule: "Code limits hold: functions <= 40 lines, files <= 300, nesting <= 3, complexity <= 10, <= 4 parameters." }
+  - { id: I-4, rule: "submit_answer's schema, checks and messages are unchanged (R-004)." }
+  - { id: I-5, rule: No new dependency. }
+  - { id: I-6, rule: "A can't-tell answer never passes an answerable question (N-1)." }
+  - { id: I-7, rule: "The scorecard never holds the model's explanation text (N-3)." }
+  - { id: I-8, rule: "Tests write only to tmp_path; nothing writes under data/ or evals/results/." }
+  - { id: I-9, rule: "No change to harness/compare.py, compare_read.py, compare_text.py, the metric layer or the lake (spec section 6)." }
+
+non_goals:
+  - A name as the headline; grading causes, caveats or the reason category.
+  - False-premise questions; an out_of_scope golden question.
+  - The harness verifying the agent's claim before accepting cannot_answer.
+  - Any change to compare.
+
+hard_stops:
+  - Any merge, branch deletion, push or history rewrite.
+  - Any git commit not covered by standing_approvals below.
+  - Any call to a model API, paid or free (N-4).
+  - Reading, printing or storing a real API key, or reading the user's terminal.
+  - Opening evals/results/ or runs/ from a sandbox.
+  - Any change to an approved requirement, design decision or plan decision, including creating, splitting or moving modules beyond the approved design.
+  - Deleting files outside the task, including data/.
+  - Skipping the checkpoint report after a task. After the report the build continues to the next task once the arbiter rules the start inside or edge; it stops for the user on an outside ruling, a failing suite, an I-1 test change, or any other hard stop.
+
+standing_approvals:
+  - id: SA-1
+    allows: Committing a finished task, an approved amendment, or a review fix round, on feature/cant-tell-answers, then reporting at the checkpoint and continuing to the next task.
+    when: ["the arbiter ruled it inside or edge", "the whole suite is green", "the commit holds only that work's files and the feature's .sdlc records"]
+    never: ["main", "anything untracked that the work did not create", "evals/results/", "runs/", "data/"]
+
+verified_means:
+  - The suite is green on the commit.
+  - "From the command line with no key set: the eight golden questions load, two of them unanswerable, and expected values for the six answerable ones are unchanged (no model)."
+  - "A scripted eval (the fake model) writes a scorecard holding all five outcome counts."
+  - A real-model eval at --repeat 3 is the user's run (spec success number).
+
+instruction_check:
+  - If a direct user instruction would touch a hard stop, ask the arbiter once for a safer route before acting, and tell the user which route was taken.
+
+budgets:
+  attempts_per_task: 2
+  sandbox_tokens_per_task: 200000

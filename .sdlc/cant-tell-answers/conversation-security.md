@@ -1,0 +1,2 @@
+- 2026-12-11, security: review written (security-review.md). Verdict Approve; 1 Medium, 5 Low, 2 Info. Arbiter (Sonnet): diffs 1 to 3, GD-113/114, the F-8 ticket and the phase approval are outside; F-3, F-4, F-5 inside; GD-115 edge (written). To the user: the three diffs, GD-113/114, the ticket, the review-model waiver and the approval.
+- 2026-12-11, user, on the review and the three design diffs: "Approve with diffs". Diffs 1 to 3 applied to technical-design.md and prompt.md; GD-113 and GD-114 written. The F-8 ticket is still open.

@@ -1,7 +1,8 @@
-"""Golden-question evals: run each question, grade the headline number, write the scorecard.
+"""Golden-question evals: run each question, grade how the run finished, write the scorecard.
 
-Grading the number alone is deliberately strict and cheap. The trace of each run
-holds the rest (every turn and tool call) for comparing models.
+A run is graded by rule into one of five outcomes: the headline number of an answerable question,
+or a can't-tell finish for one marked unanswerable (cant-tell-answers R-009). That is deliberately
+strict and cheap. The trace of each run holds the rest (every turn and tool call) for comparing models.
 """
 
 import tomllib
@@ -14,8 +15,11 @@ from harness.lake import LakeError, curated_file, parse_as_of
 from harness.loop import RunResult
 from harness.metric_query import run_metric
 from harness.metrics import load_metrics
-from harness.scorecard import RunRow, claim, finish, scorecard_path, setup_record
+from harness.scorecard import OUTCOMES, RunRow, claim, finish, scorecard_path, setup_record
 from harness.sql_runner import QueryRejected, connect
+from harness.tools import CANNOT_ANSWER
+
+PASSING = ("correct", "declined_rightly")
 
 
 class EvalSetupError(ValueError):
@@ -32,6 +36,26 @@ def select_questions(path: Path, only: str) -> list:
         wanted = f"with id '{only}' " if only else ""
         raise ValueError(f"No question {wanted}in {path}; nothing was run.")
     return questions
+
+
+def check_questions(questions: list) -> None:
+    """Each question has a request for its number or the unanswerable mark, never both or neither (D-13)."""
+    for question in questions:
+        mark = question.get("unanswerable", False)
+        # The mark decides which finish passes, so it is read by type and the table by its key: in Python
+        # 1 == True, and an empty [question.expected] is falsy (security-review.md F-4).
+        if not isinstance(mark, bool):
+            raise EvalSetupError(f"Question '{question['id']}': unanswerable must be true or false. Nothing was run.")
+        if mark and "expected" in question:
+            raise EvalSetupError(f"Question '{question['id']}' has both [question.expected] and "
+                                 "unanswerable = true; keep one. Nothing was run.")
+        if not mark and "expected" not in question:
+            raise EvalSetupError(f"Question '{question['id']}' has neither [question.expected] nor "
+                                 "unanswerable = true; add one. Nothing was run.")
+
+
+def _unanswerable(question: dict) -> bool:
+    return question.get("unanswerable") is True
 
 
 def with_as_of(questions: list, flag: date | None) -> tuple[list, bool]:
@@ -102,35 +126,67 @@ def is_match(expected: float, got: float, question: dict) -> bool:
     return abs(expected - got) <= question["tolerance"] * max(abs(expected), 1e-9)
 
 
-def grade_one(config: Config, question: dict, expected: float, repeat: int) -> RunRow:
+def outcome_of(question: dict, expected: float | None, result: RunResult) -> str:
+    """One of scorecard.OUTCOMES, from how the run finished and whether the question can be answered (D-15)."""
+    if result.status == CANNOT_ANSWER:
+        return "declined_rightly" if _unanswerable(question) else "declined_wrongly"
+    if result.status != "answered":
+        return "failed"
+    # Before is_match, which reads the tolerance an unanswerable question does not have (security F-4).
+    if _unanswerable(question):
+        return "wrong_number"
+    got = result.answer.get("headline_value")
+    return "correct" if got is not None and is_match(expected, float(got), question) else "wrong_number"
+
+
+def grade_one(config: Config, question: dict, expected: float | None, repeat: int) -> RunRow:
     """One run of a question, on the curated file of its `as_of` (a date by now, from lake_files)."""
     # The id is in the label because the trace's own slug is cut short, so two long questions could share it (R-012).
     label = f"{question['id']}-r{repeat}"
     result, trace_path = ask(config, question["question"], echo=False, trace_label=label, as_of=question["as_of"])
     got = result.answer.get("headline_value") if result.status == "answered" else None
-    passed = got is not None and is_match(expected, float(got), question)
+    outcome = outcome_of(question, expected, result)
     return RunRow(
-        question_id=question["id"], repeat=repeat, passed=passed, expected=expected, headline_value=got,
+        question_id=question["id"], repeat=repeat, passed=outcome in PASSING, expected=expected, headline_value=got,
         steps=result.steps, tool_calls=result.tool_calls, warnings=len(result.warnings),
         rejected_answers=result.rejected_answers, tool_errors=result.tool_errors,
         recovered_tool_calls=result.recovered_tool_calls,
         input_tokens=result.usage.get("input_tokens"), output_tokens=result.usage.get("output_tokens"),
-        seconds=round(result.seconds, 3), failure_reason=_failure_reason(result, passed),
-        trace=trace_path.name, text_rejections=result.text_rejections,
+        seconds=round(result.seconds, 3), failure_reason=_failure_reason(outcome, question, result),
+        trace=trace_path.name, text_rejections=result.text_rejections, outcome=outcome,
+        # Only an accepted call sets the status, so a rejected call's category is never recorded.
+        reason_category=result.answer["reason_category"] if result.status == CANNOT_ANSWER else "",
         model_retries=result.model_retries, retry_wait_seconds=result.retry_wait_seconds)
 
 
-def _failure_reason(result: RunResult, passed: bool) -> str:
-    if passed:
+def _failure_reason(outcome: str, question: dict, result: RunResult) -> str:
+    """Why a run did not pass, in the words compare groups failures by (R-010)."""
+    if outcome in PASSING:
         return ""
+    if outcome == "declined_wrongly":
+        return "declined an answerable question"
+    if outcome == "wrong_number":
+        return "answered an unanswerable question" if _unanswerable(question) else "wrong number"
+    # The fallback is the one a run without a reason had before outcomes; the loop gives every failed run one.
     return result.reason or "wrong number"
 
 
 def _print_row(row: RunRow, repeats: int) -> None:
     note = row.trace if row.passed else f"{row.failure_reason} ({row.trace})"
+    # A null expected is never formatted as a number (security F-4). The category is one of a fixed list,
+    # checked by the loop before the run could finish with it, so it is safe to print.
+    expected = "can't tell" if row.expected is None else f"{row.expected:,.2f}"
+    got = f"can't tell ({row.reason_category})" if row.reason_category else row.headline_value
     print(f"{'PASS' if row.passed else 'FAIL'}  {row.question_id:<22} repeat {row.repeat}/{repeats}  "
-          f"expected {row.expected:,.2f}  got {row.headline_value}  steps {row.steps}  calls {row.tool_calls}  "
+          f"{row.outcome:<16}  expected {expected}  got {got}  steps {row.steps}  calls {row.tool_calls}  "
           f"warnings {row.warnings}  {note}")
+
+
+def _print_totals(config: Config, rows: list) -> None:
+    passed = sum(row.passed for row in rows)
+    print(f"{config.model.name} ({config.model.model}): {passed}/{len(rows)} passed")
+    counts = ", ".join(f"{outcome} {sum(row.outcome == outcome for row in rows)}" for outcome in OUTCOMES)
+    print(f"Outcomes: {counts}")
 
 
 def _run_all(config: Config, questions: list, expected: list, repeat: int) -> list:
@@ -147,13 +203,17 @@ def _run_all(config: Config, questions: list, expected: list, repeat: int) -> li
 # limit: five parameters; the design adds as_of to run_evals' existing four (D-4, technical-design.md Backend table).
 def run_evals(config: Config, path: Path, only: str = "", repeat: int = 1, as_of: date | None = None) -> list:
     """Run each selected question `repeat` times, each as of its own date, and write the scorecard. Returns the rows."""
-    questions, ignored = with_as_of(select_questions(path, only), as_of)
+    # Before the lake lookup and the claim: a bad mark would decide which finish passes (D-13). Every question
+    # in the file, not only the one --only selects, so a bad mark does not wait for a full run (review F-1).
+    check_questions(load_questions(path))
+    questions = select_questions(path, only)
+    questions, ignored = with_as_of(questions, as_of)
     if ignored:
         print(f"--as-of {as_of.isoformat()} ignored: every question has its own as_of.")
     # Everything that can fail without a model happens before the claim, so a bad setup leaves no file (A4, A5).
     files = lake_files(config, questions)
     questions = [{**question, "as_of": files[question["id"]][1]} for question in questions]
-    expected = [expected_value(config, question) for question in questions]
+    expected = [None if _unanswerable(question) else expected_value(config, question) for question in questions]
     setup = setup_record(config, [question["id"] for question in questions], repeat,
                          {question["id"]: question["as_of"].isoformat() for question in questions})
     scorecard = scorecard_path(config.root / "evals" / "results", config.model, datetime.now())
@@ -164,6 +224,5 @@ def run_evals(config: Config, path: Path, only: str = "", repeat: int = 1, as_of
     rows = _run_all(config, questions, expected, repeat)
     finish(scorecard, setup, rows)
     print(f"\nScorecard: {scorecard}")
-    passed = sum(row.passed for row in rows)
-    print(f"{config.model.name} ({config.model.model}): {passed}/{len(rows)} passed")
+    _print_totals(config, rows)
     return rows

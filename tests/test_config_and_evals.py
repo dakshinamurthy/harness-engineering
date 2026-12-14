@@ -30,9 +30,14 @@ def lake_config(curated_lake):
     return replace(load_config(ROOT / "harness.toml"), lake_root=root)
 
 
+def numbered_questions():
+    """The golden questions that have [question.expected]; the others are marked unanswerable (cant-tell-answers)."""
+    return [q for q in load_questions(ROOT / "evals/golden.toml") if "expected" in q]
+
+
 def test_golden_expected_values_compute(curated_lake):
     config = lake_config(curated_lake)
-    values = {q["id"]: expected_value(config, q) for q in load_questions(ROOT / "evals/golden.toml")}
+    values = {q["id"]: expected_value(config, q) for q in numbered_questions()}
     assert values["emea-change"] < -20  # the planted March drop
     assert values["emea-driver"] < 0
 
@@ -43,7 +48,7 @@ GOLDEN_DATA = {question_id: GOLDEN[case_id] for case_id, question_id in QUESTION
 
 def test_all_six_expected_values_equal_golden_data_to_the_cent(curated_lake):
     config = lake_config(curated_lake)
-    questions = load_questions(ROOT / "evals/golden.toml")
+    questions = numbered_questions()
     assert {q["id"]: q["as_of"] for q in questions} == {
         question_id: CASES[case_id]["as_of"] for case_id, question_id in QUESTION_BY_CASE.items()}
     assert all("expected_sql" not in q for q in questions)
