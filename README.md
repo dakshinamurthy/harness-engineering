@@ -63,9 +63,9 @@ no API key, so the ones worth keeping are safe to commit. A file with
 `"status": "incomplete"` is from an eval that was stopped before it finished.
 
 The setup also holds `answer_checks`, the checks an answer had to pass to be accepted:
-`["headline_value", "answer_text"]`. `graded_on` stays `headline_value`: a run passes when its headline
-number matches the expected one. Each row has `text_rejections`: how many of the run's rejected answers
-named a figure that no cited result held. A scorecard written before the text check has neither field.
+`["headline_value", "answer_text"]`. `graded_on` is `outcome`: a run passes when its headline
+number matches the expected one, or when it declines a question marked unanswerable. Each row has
+`text_rejections`: how many of the run's rejected answers named a figure that no cited result held. A scorecard written before the text check has neither field.
 
 The answer gate checks the headline value and the text of an answer against the results of the queries it cites.
 In `answer` and in each caveat it reads every number written with digits, together with its currency

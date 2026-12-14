@@ -43,7 +43,7 @@ graph LR
 |----|-------|-----------|------|-----------|--------|--------|
 | T-001 | The agent can finish with `cannot_answer` | None | 1 | M | backend-python | done |
 | T-002 | `ask` prints a can't-tell answer with its as-of date | T-001 | 2 | S | backend-python | done |
-| T-003 | Evals hold unanswerable questions and grade five outcomes | T-001 | 2 | M | backend-python | pending |
+| T-003 | Evals hold unanswerable questions and grade five outcomes | T-001 | 2 | M | backend-python | done |
 | T-004 | The scorecard counts outcomes; `compare` proof; README | T-003 | 3 | S | backend-python | pending |
 
 ---
@@ -129,15 +129,15 @@ graph LR
 **What it delivers:** `harness eval` loads eight questions, two marked `unanswerable = true`, and grades every run into one of five outcomes. Each printed row names its outcome and a last line prints the five counts. A bad mark stops the eval before anything is claimed.
 
 **Acceptance criteria:**
-- [ ] `check_questions` runs before the lake lookup and the claim. The mark counts only when `isinstance(value, bool)`; "has expected" is key presence. Both, neither, or a non-boolean mark raise `EvalSetupError` naming the question (D-13, F-4).
-- [ ] `evals/golden.toml` gains `emea-profit-march` and `revenue-dec-2025`, both as of 2026-05-14; the six existing questions and their expected values are unchanged.
-- [ ] For an unanswerable question no expected value is computed, `is_match` is never called, and a null `expected` is never formatted as a number.
-- [ ] `outcome_of` gives the six rows of the design's outcome table; `passed` is true only for `correct` and `declined_rightly`; failure reasons as R-010.
-- [ ] `RunRow` gains `outcome` and `reason_category` after `text_rejections` and before `model_retries`; `reason_category` is set only from an accepted call.
-- [ ] `setup.graded_on` is `"outcome"`; the README sentence that says it stays `headline_value` is rewritten.
-- [ ] Printed rows and the counts line as D-19.
-- [ ] The guard test of D-22 passes.
-- [ ] `harness/evals.py` stays under 300 lines and within the code limits. Whole suite green offline.
+- [x] `check_questions` runs before the lake lookup and the claim. The mark counts only when `isinstance(value, bool)`; "has expected" is key presence. Both, neither, or a non-boolean mark raise `EvalSetupError` naming the question (D-13, F-4).
+- [x] `evals/golden.toml` gains `emea-profit-march` and `revenue-dec-2025`, both as of 2026-05-14; the six existing questions and their expected values are unchanged.
+- [x] For an unanswerable question no expected value is computed, `is_match` is never called, and a null `expected` is never formatted as a number.
+- [x] `outcome_of` gives the six rows of the design's outcome table; `passed` is true only for `correct` and `declined_rightly`; failure reasons as R-010.
+- [x] `RunRow` gains `outcome` and `reason_category` after `text_rejections` and before `model_retries`; `reason_category` is set only from an accepted call.
+- [x] `setup.graded_on` is `"outcome"`; the README sentence that says it stays `headline_value` is rewritten.
+- [x] Printed rows and the counts line as D-19.
+- [x] The guard test of D-22 passes.
+- [x] `harness/evals.py` stays under 300 lines and within the code limits. Whole suite green offline.
 
 **Existing assertions edited under the amended I-1** (each to its new value, none deleted or loosened, each listed in the checkpoint report):
 
@@ -157,6 +157,12 @@ graph LR
 | `tests/test_answer_figures.py:84-86` | every golden question id is among the explanation-check's accepted cases | the same for the questions that have `[question.expected]`: the same six |
 
 Any other assertion of the kinds I-1 names that the build finds is edited the same way and listed. An assertion of any other kind stops the task for the user.
+
+**Files changed (built 2026-12-14, suite 928 passed offline):** `harness/evals.py` (169 → 227 lines: `check_questions`, `outcome_of`, `PASSING`, `_failure_reason`, `_print_row`, `_print_totals`), `harness/scorecard.py` (157 → 164: `OUTCOMES`, two `RunRow` fields, `graded_on`), `evals/golden.toml` (two questions, header comment), `README.md` (the `graded_on` sentence), `tests/test_eval_outcomes.py` (new, 36 tests), and the listed assertions in `tests/test_eval_scorecard.py`, `tests/test_eval_cli.py`, `tests/test_config_and_evals.py`, `tests/test_answer_figures.py`.
+
+**Existing assertions edited (all of kinds I-1 names; none beyond the tables above):** `ROW_FIELDS`; `graded_on == "outcome"` three times; the printed row twice (outcome column) and the counts line once; the README sentence (`graded_on` is `outcome`); the twelve-run test, now `test_repeat_two_over_the_golden_questions_writes_sixteen_passing_rows` (16 runs, traces and passes; `expected` null for the two unanswerable questions; "16/16" on the line before the counts line, which is asserted); the helper `script_by_question` declines the two new questions (new helper `cant_tell`); `tests/test_config_and_evals.py` walks the questions that have `[question.expected]` in two tests (new helper `numbered_questions`); `tests/test_answer_figures.py` does the same in one.
+
+**Build choices (arbiter: edge):** the three `check_questions` lines ("…has both…; keep one. Nothing was run.", "…has neither…; add one. Nothing was run.", "…: unanswerable must be true or false. Nothing was run."); the counts line `Outcomes: correct N, wrong_number N, declined_rightly N, declined_wrongly N, failed N`, printed last; the outcome column padded to 16 characters; `check_questions` checks the questions selected by `--only`. The new tests were seen failing only as a collection error (the names they import did not exist), not one by one.
 
 ---
 

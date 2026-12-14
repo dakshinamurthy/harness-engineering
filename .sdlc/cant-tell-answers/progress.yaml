@@ -59,7 +59,8 @@ phases:
     tasks:
       T-001: {status: done, at: 2026-12-14, suite: "885 passed offline", tests_added: 64, loop_lines: 290, snapshots_edited: ["prompt pin (tests/test_loop.py:431)", "tool-list snapshot (tests/test_loop.py:473-479)"], arbiter: "inside (sonnet)", guard: "bob-guard.py not found at bob.module_path; checked by hand"}
       T-002: {status: done, at: 2026-12-14, suite: "892 passed offline", tests_added: 7, loop_lines: 290, assertions_edited: none, arbiter: "inside (sonnet)", guard: "bob-guard.py not found at bob.module_path; checked by hand"}
-    next: T-003
+      T-003: {status: done, at: 2026-12-14, suite: "928 passed offline", tests_added: 36, loop_lines: 290, evals_lines: 227, assertions_edited: "listed in tasks.md T-003; all of kinds I-1 names", arbiter: "edge (sonnet)", guard: "bob-guard.py not found at bob.module_path; checked by hand"}
+    next: T-004
   verify: { status: pending }
   review: { status: pending }
 autonomy_log:
@@ -126,3 +127,4 @@ autonomy_log:
   - { at: "2026-12-14", proposal: "T-002: helpers stamped_decline and _print_cannot_answer, constant EXPLANATION_WIDTH", source: "build T-002", verdict: "inside", model: sonnet, answered: null }
   - { at: "2026-12-14", proposal: "T-002: two of the seven new tests pin behaviour that already held", source: "build T-002", verdict: "inside", model: sonnet, answered: null }
   - { at: "2026-12-14", proposal: "amend D-12: print the as-of date after the cut explanation; commit under SA-1 (__main__.py, tests/test_ask_cannot_answer.py, technical-design.md, progress.yaml)", source: "T-002 checkpoint", verdict: "edge (rests on the relayed user quote; one T-002 test assertion block edited, none weakened)", model: sonnet, answered: "2026-12-14, user, relayed by the parent session: Yes, change D-12 and start T-003" }
+  - { at: "2026-12-14", proposal: "commit T-003 under SA-1 (evals.py, scorecard.py, golden.toml, README.md, tests/test_eval_outcomes.py, the I-1 edits in four test files, tasks.md, progress.yaml)", source: "build T-003", verdict: "edge", goal: G-3, reasons: ["I-1 kept: every existing-test edit is of a named kind, to a new value, none loosened", "I-2..I-9 kept; loop.py and compare*.py untouched", "edge: tests-first seen only as a collection error", "edge: wording of the check_questions lines and the counts line are build choices within D-13 and D-19", "edge: a failed row's reason dropped the old fallback; restored after the ruling, so reasons are as before"], model: sonnet, answered: null }
