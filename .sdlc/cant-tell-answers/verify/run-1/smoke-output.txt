@@ -1,0 +1,146 @@
+
+=== STEP 0 (setup): build the lake for both golden dates; no model call
+Lake written to /privateSCRATCH/project/data/lake/curated/as_of=2026-04-30.duckdb
+exit 0
+Lake written to /privateSCRATCH/project/data/lake/curated/as_of=2026-05-14.duckdb
+exit 0
+
+=== STEP 1: the golden questions load, two marked unanswerable, and the six expected values are unchanged from main
+8 questions, 2 unanswerable: emea-profit-march, revenue-dec-2025
+exit 0
+branch exit 0
+main exit 0
+emea-march 399970.5600000002
+emea-change -35.75259536052687
+emea-driver -271854.93
+completed-orders-jan 568.0
+online-share-april 8.952937532035966
+march-as-of-april 816112.0899999997
+-- main checkout (first line is its commit):
+899603d
+emea-march 399970.5600000002
+emea-change -35.75259536052687
+emea-driver -271854.93
+completed-orders-jan 568.0
+online-share-april 8.952937532035966
+march-as-of-april 816112.0899999997
+SAME six values
+
+=== STEP 2: ask a question the data cannot answer (scripted model declines)
+[   0.0s] run_start      local (openai_compatible: no-model)
+[  0.02s] model_turn     step 1: cannot_answer
+[  0.02s] cannot_answer_accepted not_in_data
+[  0.02s] run_end        cannot_answer after 1 step(s), 1 tool call(s)
+
+Can't tell (not_in_data): The data does not hold this. As of 2026-05-14.
+
+Steps 1, tool calls 1, warnings 0, usage {}
+Trace: /privateSCRATCH/project/runs/20261214-211109-what-was-profit-in-emea-in-march-2026.jsonl
+exit 0
+
+=== STEP 3: harness eval with --model local and no model server: a complete scorecard, the run failed
+1 runs (1 questions x 1) with local (no-model)
+FAIL  emea-profit-march      repeat 1/1  failed            expected can't tell  got None  steps 1  calls 0  warnings 0  Can't reach http://127.0.0.1:9/v1. Is the local server running? (20261214-211109-what-was-profit-in-emea-in-march-2026-emea-profit-march-r1.jsonl)
+
+Scorecard: /privateSCRATCH/project/evals/results/20261214-211109-local-no-model.json
+local (no-model): 0/1 passed
+Outcomes: correct 0, wrong_number 0, declined_rightly 0, declined_wrongly 0, failed 1
+exit 1
+scorecards so far: 1
+
+=== STEP 4: scripted eval over the eight golden questions, twice (scorecards A and B)
+8 runs (8 questions x 1) with local (no-model)
+PASS  emea-march             repeat 1/1  correct           expected 399,970.56  got 399970.5600000002  steps 2  calls 2  warnings 0  20261214-211110-what-was-total-net-revenue-in-emea-in-ma-emea-march-r1.jsonl
+PASS  emea-change            repeat 1/1  correct           expected -35.75  got -35.75259536052687  steps 2  calls 2  warnings 0  20261214-211110-by-what-percent-did-emea-net-revenue-cha-emea-change-r1.jsonl
+PASS  emea-driver            repeat 1/1  correct           expected -271,854.93  got -271854.93  steps 2  calls 2  warnings 0  20261214-211110-why-did-emea-net-revenue-drop-in-march-2-emea-driver-r1.jsonl
+PASS  completed-orders-jan   repeat 1/1  correct           expected 568.00  got 568  steps 2  calls 2  warnings 0  20261214-211110-how-many-completed-orders-were-placed-in-completed-orders-jan-r1.jsonl
+PASS  online-share-april     repeat 1/1  correct           expected 8.95  got 8.952937532035975  steps 2  calls 2  warnings 0  20261214-211110-what-percent-of-april-2026-net-revenue-c-online-share-april-r1.jsonl
+PASS  march-as-of-april      repeat 1/1  correct           expected 816,112.09  got 816112.0899999997  steps 2  calls 2  warnings 0  20261214-211110-what-was-total-net-revenue-in-march-2026-march-as-of-april-r1.jsonl
+PASS  emea-profit-march      repeat 1/1  declined_rightly  expected can't tell  got can't tell (not_in_data)  steps 1  calls 1  warnings 0  20261214-211110-what-was-profit-in-emea-in-march-2026-emea-profit-march-r1.jsonl
+PASS  revenue-dec-2025       repeat 1/1  declined_rightly  expected can't tell  got can't tell (not_in_data)  steps 1  calls 1  warnings 0  20261214-211110-what-was-total-net-revenue-in-december-2-revenue-dec-2025-r1.jsonl
+
+Scorecard: /privateSCRATCH/project/evals/results/20261214-211110-local-no-model.json
+local (no-model): 8/8 passed
+Outcomes: correct 6, wrong_number 0, declined_rightly 2, declined_wrongly 0, failed 0
+exit 0
+Scorecard: /privateSCRATCH/project/evals/results/20261214-211112-local-no-model.json
+local (no-model): 8/8 passed
+Outcomes: correct 6, wrong_number 0, declined_rightly 2, declined_wrongly 0, failed 0
+exit 0
+
+=== STEP 5: scripted eval holding all five outcomes (two questions x 3)
+6 runs (2 questions x 3) with local (no-model)
+PASS  emea-march             repeat 1/3  correct           expected 399,970.56  got 399970.5600000002  steps 2  calls 2  warnings 0  20261214-211114-what-was-total-net-revenue-in-emea-in-ma-emea-march-r1.jsonl
+FAIL  emea-march             repeat 2/3  wrong_number      expected 399,970.56  got 123.0  steps 2  calls 2  warnings 0  wrong number (20261214-211114-what-was-total-net-revenue-in-emea-in-ma-emea-march-r2.jsonl)
+FAIL  emea-march             repeat 3/3  declined_wrongly  expected 399,970.56  got can't tell (not_in_data)  steps 1  calls 1  warnings 0  declined an answerable question (20261214-211114-what-was-total-net-revenue-in-emea-in-ma-emea-march-r3.jsonl)
+PASS  emea-profit-march      repeat 1/3  declined_rightly  expected can't tell  got can't tell (not_in_data)  steps 1  calls 1  warnings 0  20261214-211114-what-was-profit-in-emea-in-march-2026-emea-profit-march-r1.jsonl
+FAIL  emea-profit-march      repeat 2/3  failed            expected can't tell  got None  steps 1  calls 0  warnings 0  server down (20261214-211114-what-was-profit-in-emea-in-march-2026-emea-profit-march-r2.jsonl)
+FAIL  emea-profit-march      repeat 3/3  wrong_number      expected can't tell  got 123.0  steps 2  calls 2  warnings 0  answered an unanswerable question (20261214-211114-what-was-profit-in-emea-in-march-2026-emea-profit-march-r3.jsonl)
+
+Scorecard: /privateSCRATCH/project/evals/results/20261214-211114-local-no-model.json
+local (no-model): 2/6 passed
+Outcomes: correct 1, wrong_number 2, declined_rightly 1, declined_wrongly 1, failed 1
+exit 1
+
+=== STEP 6: what the scorecards hold
+20261214-211109-local-no-model.json
+  status: complete  schema_version: 1  graded_on: outcome  runs: 1
+  overall outcomes: {'correct': 0, 'wrong_number': 0, 'declined_rightly': 0, 'declined_wrongly': 0, 'failed': 1}
+  per question: {'emea-profit-march': {'correct': 0, 'wrong_number': 0, 'declined_rightly': 0, 'declined_wrongly': 0, 'failed': 1}}
+  reason categories: ['']
+  holds 'explanation': False  holds the model's sentence: False
+20261214-211110-local-no-model.json
+  status: complete  schema_version: 1  graded_on: outcome  runs: 8
+  overall outcomes: {'correct': 6, 'wrong_number': 0, 'declined_rightly': 2, 'declined_wrongly': 0, 'failed': 0}
+  per question: {'emea-march': {'correct': 1, 'wrong_number': 0, 'declined_rightly': 0, 'declined_wrongly': 0, 'failed': 0}, 'emea-change': {'correct': 1, 'wrong_number': 0, 'declined_rightly': 0, 'declined_wrongly': 0, 'failed': 0}, 'emea-driver': {'correct': 1, 'wrong_number': 0, 'declined_rightly': 0, 'declined_wrongly': 0, 'failed': 0}, 'completed-orders-jan': {'correct': 1, 'wrong_number': 0, 'declined_rightly': 0, 'declined_wrongly': 0, 'failed': 0}, 'online-share-april': {'correct': 1, 'wrong_number': 0, 'declined_rightly': 0, 'declined_wrongly': 0, 'failed': 0}, 'march-as-of-april': {'correct': 1, 'wrong_number': 0, 'declined_rightly': 0, 'declined_wrongly': 0, 'failed': 0}, 'emea-profit-march': {'correct': 0, 'wrong_number': 0, 'declined_rightly': 1, 'declined_wrongly': 0, 'failed': 0}, 'revenue-dec-2025': {'correct': 0, 'wrong_number': 0, 'declined_rightly': 1, 'declined_wrongly': 0, 'failed': 0}}
+  reason categories: ['', 'not_in_data']
+  holds 'explanation': False  holds the model's sentence: False
+20261214-211112-local-no-model.json
+  status: complete  schema_version: 1  graded_on: outcome  runs: 8
+  overall outcomes: {'correct': 6, 'wrong_number': 0, 'declined_rightly': 2, 'declined_wrongly': 0, 'failed': 0}
+  per question: {'emea-march': {'correct': 1, 'wrong_number': 0, 'declined_rightly': 0, 'declined_wrongly': 0, 'failed': 0}, 'emea-change': {'correct': 1, 'wrong_number': 0, 'declined_rightly': 0, 'declined_wrongly': 0, 'failed': 0}, 'emea-driver': {'correct': 1, 'wrong_number': 0, 'declined_rightly': 0, 'declined_wrongly': 0, 'failed': 0}, 'completed-orders-jan': {'correct': 1, 'wrong_number': 0, 'declined_rightly': 0, 'declined_wrongly': 0, 'failed': 0}, 'online-share-april': {'correct': 1, 'wrong_number': 0, 'declined_rightly': 0, 'declined_wrongly': 0, 'failed': 0}, 'march-as-of-april': {'correct': 1, 'wrong_number': 0, 'declined_rightly': 0, 'declined_wrongly': 0, 'failed': 0}, 'emea-profit-march': {'correct': 0, 'wrong_number': 0, 'declined_rightly': 1, 'declined_wrongly': 0, 'failed': 0}, 'revenue-dec-2025': {'correct': 0, 'wrong_number': 0, 'declined_rightly': 1, 'declined_wrongly': 0, 'failed': 0}}
+  reason categories: ['', 'not_in_data']
+  holds 'explanation': False  holds the model's sentence: False
+20261214-211114-local-no-model.json
+  status: complete  schema_version: 1  graded_on: outcome  runs: 6
+  overall outcomes: {'correct': 1, 'wrong_number': 2, 'declined_rightly': 1, 'declined_wrongly': 1, 'failed': 1}
+  per question: {'emea-march': {'correct': 1, 'wrong_number': 1, 'declined_rightly': 0, 'declined_wrongly': 1, 'failed': 0}, 'emea-profit-march': {'correct': 0, 'wrong_number': 1, 'declined_rightly': 1, 'declined_wrongly': 0, 'failed': 1}}
+  reason categories: ['', 'not_in_data']
+  holds 'explanation': False  holds the model's sentence: False
+exit 0
+
+=== STEP 7: compare two new scorecards, then a pre-feature one against a new one
+Comparing
+  old: SCRATCH/project/evals/results/20261214-211110-local-no-model.json   local / no-model   1 run per question
+  new: SCRATCH/project/evals/results/20261214-211112-local-no-model.json   local / no-model   1 run per question
+Notices
+  old has no code commit recorded (version unknown)
+  new has no code commit recorded (version unknown)
+
+question              passed old  new  change  steps old  new  diff  in-tokens old  new  diff  out-tokens old  new  diff  seconds old  new  diff
+emea-march                   1/1  1/1  0.0 pt        2.0  2.0   0.0            n/a  n/a   n/a             n/a  n/a   n/a          0.0  0.0   0.0
+emea-change                  1/1  1/1  0.0 pt        2.0  2.0   0.0            n/a  n/a   n/a             n/a  n/a   n/a          0.0  0.0   0.0
+emea-driver                  1/1  1/1  0.0 pt        2.0  2.0   0.0            n/a  n/a   n/a             n/a  n/a   n/a          0.0  0.0   0.0
+completed-orders-jan         1/1  1/1  0.0 pt        2.0  2.0   0.0            n/a  n/a   n/a             n/a  n/a   n/a          0.0  0.0   0.0
+online-share-april           1/1  1/1  0.0 pt        2.0  2.0   0.0            n/a  n/a   n/a             n/a  n/a   n/a          0.0  0.0   0.0
+march-as-of-april            1/1  1/1  0.0 pt        2.0  2.0   0.0            n/a  n/a   n/a             n/a  n/a   n/a          0.0  0.0   0.0
+emea-profit-march            1/1  1/1  0.0 pt        1.0  1.0   0.0            n/a  n/a   n/a             n/a  n/a   n/a          0.0  0.0   0.0
+revenue-dec-2025             1/1  1/1  0.0 pt        1.0  1.0   0.0            n/a  n/a   n/a             n/a  n/a   n/a          0.0  0.0   0.0
+overall                      8/8  8/8  0.0 pt        1.8  1.8   0.0            n/a  n/a   n/a             n/a  n/a   n/a          0.0  0.0   0.0
+
+Failure reasons
+  none on either side
+
+1 run per question on each side. Differences this small can come from run-to-run variation alone.
+exit 0
+harness: error: the two scorecards were graded differently (graded_on: headline_value vs outcome)
+exit 2
+
+=== STEP 8: a golden file whose question has both a mark and an expected value
+exit 1
+stdout lines: 0  stderr lines: 1
+harness: error: Question 'emea-march' has both [question.expected] and unanswerable = true; keep one. Nothing was run.
+scorecards before: 4  after: 4
+
+=== STEP end: the repo is untouched
+?? .sdlc/cant-tell-answers/verify/
