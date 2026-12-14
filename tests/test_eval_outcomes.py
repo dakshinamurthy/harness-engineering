@@ -117,6 +117,38 @@ def test_a_bad_mark_is_reported_before_the_lake_is_looked_up(monkeypatch, tmp_pa
         run_evals(config, questions)
 
 
+def good_and_bad_questions(tmp_path):
+    """A questions file holding the golden emea-march and, after it, a question 'q' with neither mark."""
+    good = next(block for block in GOLDEN.read_text().split("[[question]]")[1:] if 'id = "emea-march"' in block)
+    path = tmp_path / "mixed.toml"
+    path.write_text(f'[[question]]{good}\n[[question]]\nid = "q"\nquestion = "Q?"\nas_of = "2026-05-14"\n')
+    return path
+
+
+# Review F-1 (R-007, D-13): the whole file is checked, so --only on a good question does not hide a bad one.
+def test_eval_only_a_good_question_still_stops_on_a_bad_mark_elsewhere_in_the_file(monkeypatch, tmp_path,
+                                                                                  warehouse_path, capsys):
+    command_line(monkeypatch, tmp_path, warehouse_path)
+    monkeypatch.setattr("sys.argv", ["harness", "--config", str(tmp_path / "harness.toml"), "eval",
+                                     "--questions", str(good_and_bad_questions(tmp_path)), "--only", "emea-march"])
+    opened = script_runs(monkeypatch, [right_answer("emea-march")])
+    assert main() == 1
+    printed = capsys.readouterr()
+    assert printed.out == "" and printed.err == f"harness: error: {NEITHER}\n"
+    assert opened == [] and not (tmp_path / "evals").exists() and not (tmp_path / "runs").exists()
+
+
+# Review F-1 (D-13): the unselected question's bad mark is the error even with no curated file to look up.
+def test_a_bad_mark_on_an_unselected_question_is_reported_before_the_lake_is_looked_up(monkeypatch, tmp_path,
+                                                                                      warehouse_path, limits):
+    config = make_config(tmp_path, warehouse_path, limits)
+    for path in (tmp_path / "data" / "lake" / "curated").iterdir():
+        path.unlink()
+    with pytest.raises(EvalSetupError) as stopped:
+        run_evals(config, good_and_bad_questions(tmp_path), "emea-march")
+    assert str(stopped.value) == NEITHER
+
+
 # TC-030 (R-008, D-14, GD-108)
 def test_the_golden_file_holds_eight_questions_two_of_them_unanswerable(curated_lake):
     questions = load_questions(GOLDEN)

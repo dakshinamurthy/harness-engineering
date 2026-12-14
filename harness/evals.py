@@ -203,9 +203,10 @@ def _run_all(config: Config, questions: list, expected: list, repeat: int) -> li
 # limit: five parameters; the design adds as_of to run_evals' existing four (D-4, technical-design.md Backend table).
 def run_evals(config: Config, path: Path, only: str = "", repeat: int = 1, as_of: date | None = None) -> list:
     """Run each selected question `repeat` times, each as of its own date, and write the scorecard. Returns the rows."""
+    # Before the lake lookup and the claim: a bad mark would decide which finish passes (D-13). Every question
+    # in the file, not only the one --only selects, so a bad mark does not wait for a full run (review F-1).
+    check_questions(load_questions(path))
     questions = select_questions(path, only)
-    # Before the lake lookup and the claim: a bad mark would decide which finish passes (D-13).
-    check_questions(questions)
     questions, ignored = with_as_of(questions, as_of)
     if ignored:
         print(f"--as-of {as_of.isoformat()} ignored: every question has its own as_of.")

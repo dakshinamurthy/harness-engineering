@@ -74,7 +74,7 @@ The brief says the worst outcome is a confident wrong number, worse than "I can'
 | ID | Rule | How it is checked |
 |---|---|---|
 | N-1 | A can't-tell answer never passes an answerable question. | Test: `declined_wrongly` has `passed` false. |
-| N-2 | `submit_answer` keeps its number and evidence rules; no existing assertion is weakened or removed. | Diff of `tests/`: existing assertions unchanged except the prompt pin and the tool list. |
+| N-2 | `submit_answer` keeps its number and evidence rules; no existing assertion is weakened or removed, except as invariant I-1 of `goal-contract.yaml` allows. | Diff of `tests/`: existing assertions unchanged except the kinds of edit I-1 names, each moved to its new value and none deleted or loosened. |
 | N-3 | The scorecard stores the reason category, never the model's sentences. | Test: the scorecard JSON of a declined run does not contain the explanation text. |
 | N-4 | No model call by the agent building this, and no test that needs a model, a server or a key. | Suite runs with no key set and no network. |
 | N-5 | The reason category is not graded (Q-G): declining an unanswerable question passes whatever listed category it gives. | Test: both `not_in_data` and `outside_dates` pass the December 2025 question. |
