@@ -1,0 +1,22 @@
+feature: sql-lints
+created: 2026-12-07
+lane: full
+autonomy_mode: moderate
+request_verbatim:
+  - "Yes, start spec"
+definition_of_done: { source: .sdlc/definition-of-done.yaml, by: user, verbatim: "Yes, use it" }
+stacks:
+  backends:
+    - { name: backend, language: python, framework: none, test_framework: pytest, source_dirs: [harness], test_dir: tests }
+  frontends: []
+source_control: { branch: feature/sql-lints, base_branch: main, created_at: 2026-12-07 }
+phases:
+  spec: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, approve", answers: { Q-A: "DuckDB's own parser, no new dependency", Q-B: "any condition on the column, anywhere in the query", Q-C: "direct join in one FROM only", Q-D: "one warning that lints were skipped", Q-E: "offline now; real-model run decided at the merge" } }, artifact: feature-spec.md }
+  design: { status: pending }
+  security: { status: pending }
+  plan: { status: pending }
+  eval-plan: { status: skipped, reason: "not AI-driven" }
+  build: { status: pending }
+  verify: { status: pending }
+  review: { status: pending }
+autonomy_log: []
