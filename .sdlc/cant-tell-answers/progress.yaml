@@ -46,7 +46,13 @@ phases:
     artifacts: [user-flows.md, test-plan.md, tasks.md]
     tasks: [T-001, T-002, T-003, T-004]
     open: ["spec N-2 mirror, not applied"]
-  eval-plan: { status: pending }
+  eval-plan:
+    status: completed
+    approved: "2026-12-14, user: Approve and commit"
+    run_decision: "2026-12-14, user: Run eval plan"
+    artifacts: [evals/eval-plan.md]
+    user_answers: "2026-12-14: deciding run = hosted, local first; failed runs = at most 3 of 24; hand check = the user reads all declines, recorded, not a gate"
+    note: "no rubric.json or judge-prompt.md: all six criteria are rule-checked (E-1)"
   build: { status: pending }
   verify: { status: pending }
   review: { status: pending }
@@ -96,3 +102,10 @@ autonomy_log:
   - { at: "2026-12-14", proposal: "plan P-8 (tasks.md Plan decisions)", source: "plan", verdict: "edge", model: sonnet, answered: null }
   - { at: "2026-12-14", proposal: "plan P-10 (tasks.md Plan decisions)", source: "plan", verdict: "edge", model: sonnet, answered: null }
   - { at: "2026-12-14", proposal: "plan P-11 (tasks.md Plan decisions)", source: "plan", verdict: "edge; the user rules on the I-1 additions", model: sonnet, answered: "2026-12-14, user: Approve both" }
+  - { at: "2026-12-14", proposal: "eval plan E-1 (evals/eval-plan.md Decisions)", source: "eval-plan", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "eval plan E-2 (evals/eval-plan.md Decisions)", source: "eval-plan", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "eval plan E-3 (evals/eval-plan.md Decisions)", source: "eval-plan", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "eval plan E-4 (evals/eval-plan.md Decisions)", source: "eval-plan", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "eval plan E-5 (evals/eval-plan.md Decisions)", source: "eval-plan", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "eval plan E-9 (evals/eval-plan.md Decisions)", source: "eval-plan", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "eval plan as a whole (E-10)", source: "eval-plan", verdict: "edge; the hand check was listed in the gate though it is not one (fixed)", model: sonnet, answered: null }
