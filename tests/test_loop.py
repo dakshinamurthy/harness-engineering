@@ -427,13 +427,14 @@ PROMPT_FILE = GOLDEN_FILE.parent / "prompt.md"
 
 # metric-layer T-003 rewrote the prompt and tool snapshots (N-4, D-9, D-12): the old ones pinned
 # get_metric_definition and the warehouse catalog, which the agent no longer sees.
-METRIC_PROMPT_FILE = Path(__file__).resolve().parents[1] / ".sdlc/metric-layer/prompt.md"
+# cant-tell-answers T-001 moved the prompt pin to its own prompt.md and added the sixth tool (R-005, D-10).
+METRIC_PROMPT_FILE = Path(__file__).resolve().parents[1] / ".sdlc/cant-tell-answers/prompt.md"
 QUERY_METRIC_DESCRIPTION = ("Get a defined metric. The harness writes the SQL. "
                             "Returns a query_id, columns, a preview and warnings.")
 
 
 def prompt_md_text():
-    """The fenced prompt in .sdlc/metric-layer/prompt.md, placeholders and all."""
+    """The fenced prompt in .sdlc/cant-tell-answers/prompt.md, placeholders and all."""
     return METRIC_PROMPT_FILE.read_text(encoding="utf-8").split("```\n")[1].removesuffix("\n")
 
 
@@ -469,6 +470,13 @@ SCHEMAS_WITHOUT_DESCRIPTIONS = [
                                      "caveats": {"type": "array", "items": {"type": "string"}}},
                       "required": ["answer", "headline_value", "evidence_query_ids", "caveats"],
                       "additionalProperties": False}},
+    {"name": "cannot_answer",
+     "input_schema": {"type": "object",
+                      "properties": {"reason_category": {"type": "string", "enum": [
+                                         "not_in_data", "outside_dates", "out_of_scope"]},
+                                     "explanation": {"type": "string"},
+                                     "evidence_query_ids": {"type": "array", "items": {"type": "string"}}},
+                      "required": ["reason_category", "explanation"], "additionalProperties": False}},
 ]
 
 UNCHANGED_DESCRIPTIONS = {

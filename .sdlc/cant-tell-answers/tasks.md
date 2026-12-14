@@ -41,7 +41,7 @@ graph LR
 
 | ID | Title | Blocked by | Wave | Complexity | Stacks | Status |
 |----|-------|-----------|------|-----------|--------|--------|
-| T-001 | The agent can finish with `cannot_answer` | None | 1 | M | backend-python | pending |
+| T-001 | The agent can finish with `cannot_answer` | None | 1 | M | backend-python | done |
 | T-002 | `ask` prints a can't-tell answer with its as-of date | T-001 | 2 | S | backend-python | pending |
 | T-003 | Evals hold unanswerable questions and grade five outcomes | T-001 | 2 | M | backend-python | pending |
 | T-004 | The scorecard counts outcomes; `compare` proof; README | T-003 | 3 | S | backend-python | pending |
@@ -66,20 +66,22 @@ graph LR
 **What it delivers:** a scripted model that calls `cannot_answer` with a listed category and a text explanation ends the run with status `cannot_answer` and no further model call. A bad call is sent back in one line and counts as a rejected answer. `submit_answer` behaves exactly as before.
 
 **Acceptance criteria:**
-- [ ] `TOOL_SPECS` has a sixth entry with the design's schema and description; `CANNOT_ANSWER` and `REASON_CATEGORIES` (a tuple) are in `harness/tools.py`.
-- [ ] `cannot_answer_problem` checks types before values, in the order of security F-3, returns the one fixed form line for any problem of form, never echoes a value and never raises.
-- [ ] `_decline` runs form, then ids, then figures; no argument is used before the form check returned "".
-- [ ] The unknown-id line names at most 5 ids of 24 characters, then "and N more" (F-2). The figures line for the explanation is its own literal; `submit_answer`'s literal is untouched (I-4).
-- [ ] A rejection counts in `submit_attempts`, `rejected_answers`, and `text_rejections` when a figure was named; the limit's failure text is today's.
-- [ ] After an accepted `cannot_answer` no later call of that turn is processed; a `cannot_answer` after an accepted `submit_answer` in the same turn is not processed; each gets "An answer was already accepted." The run's end-of-turn test covers the new status (D-9, F-6).
-- [ ] `SYSTEM_PROMPT` equals the fenced text of this feature's `prompt.md`; `NUDGE` and the unknown-tool line read as in `prompt.md` (D-10, D-11).
-- [ ] `harness/answer_figures.py` is unchanged (O-2). No new module (D-7).
-- [ ] `harness/loop.py` is under 300 lines; every function within the code limits (I-3). If it would pass 295 lines, stop and ask the user: no module is split without their word.
-- [ ] Whole suite green offline.
+- [x] `TOOL_SPECS` has a sixth entry with the design's schema and description; `CANNOT_ANSWER` and `REASON_CATEGORIES` (a tuple) are in `harness/tools.py`.
+- [x] `cannot_answer_problem` checks types before values, in the order of security F-3, returns the one fixed form line for any problem of form, never echoes a value and never raises.
+- [x] `_decline` runs form, then ids, then figures; no argument is used before the form check returned "".
+- [x] The unknown-id line names at most 5 ids of 24 characters, then "and N more" (F-2). The figures line for the explanation is its own literal; `submit_answer`'s literal is untouched (I-4).
+- [x] A rejection counts in `submit_attempts`, `rejected_answers`, and `text_rejections` when a figure was named; the limit's failure text is today's.
+- [x] After an accepted `cannot_answer` no later call of that turn is processed; a `cannot_answer` after an accepted `submit_answer` in the same turn is not processed; each gets "An answer was already accepted." The run's end-of-turn test covers the new status (D-9, F-6).
+- [x] `SYSTEM_PROMPT` equals the fenced text of this feature's `prompt.md`; `NUDGE` and the unknown-tool line read as in `prompt.md` (D-10, D-11).
+- [x] `harness/answer_figures.py` is unchanged (O-2). No new module (D-7).
+- [x] `harness/loop.py` is under 300 lines; every function within the code limits (I-3). If it would pass 295 lines, stop and ask the user: no module is split without their word.
+- [x] Whole suite green offline.
 
 **Existing assertions edited (already excepted by I-1):** the prompt snapshot in `tests/test_loop.py` now reads `.sdlc/cant-tell-answers/prompt.md`; the tool-list snapshot gains the sixth tool. No other existing assertion changes.
 
 **Likely files:** `harness/tools.py` (164 → about 190 lines), `harness/loop.py` (239 → about 285).
+
+**Files changed (built 2026-12-14, suite 885 passed offline):** `harness/tools.py` (164 → 201 lines), `harness/loop.py` (239 → 290), `tests/test_cannot_answer.py` (new, 64 tests), `tests/test_loop.py` (the prompt pin's path at lines 430-437 and the sixth entry of the tool-list snapshot at lines 473-479).
 
 ---
 

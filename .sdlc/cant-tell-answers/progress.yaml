@@ -53,7 +53,12 @@ phases:
     artifacts: [evals/eval-plan.md]
     user_answers: "2026-12-14: deciding run = hosted, local first; failed runs = at most 3 of 24; hand check = the user reads all declines, recorded, not a gate"
     note: "no rubric.json or judge-prompt.md: all six criteria are rule-checked (E-1)"
-  build: { status: pending }
+  build:
+    status: in_progress
+    definition_of_done: ".sdlc/definition-of-done.yaml phases.build_per_task"
+    tasks:
+      T-001: {status: done, at: 2026-12-14, suite: "885 passed offline", tests_added: 64, loop_lines: 290, snapshots_edited: ["prompt pin (tests/test_loop.py:431)", "tool-list snapshot (tests/test_loop.py:473-479)"], arbiter: "inside (sonnet)", guard: "bob-guard.py not found at bob.module_path; checked by hand"}
+    next: T-002
   verify: { status: pending }
   review: { status: pending }
 autonomy_log:
@@ -109,3 +114,9 @@ autonomy_log:
   - { at: "2026-12-14", proposal: "eval plan E-5 (evals/eval-plan.md Decisions)", source: "eval-plan", verdict: "inside", model: sonnet, answered: null }
   - { at: "2026-12-14", proposal: "eval plan E-9 (evals/eval-plan.md Decisions)", source: "eval-plan", verdict: "inside", model: sonnet, answered: null }
   - { at: "2026-12-14", proposal: "eval plan as a whole (E-10)", source: "eval-plan", verdict: "edge; the hand check was listed in the gate though it is not one (fixed)", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "commit T-001 under SA-1 (tools.py, loop.py, tests/test_cannot_answer.py, tests/test_loop.py, tasks.md, progress.yaml)", source: "build T-001", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "T-001: a call skipped after an accepted answer in the same turn is not added to tool_calls", source: "build T-001", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "T-001: 'and N more' follows the list of unknown ids", source: "build T-001", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "T-001: _rejected and _named helpers shared with submit_answer, messages unchanged", source: "build T-001", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "T-001: constants CANNOT_ANSWER_FORM and ALREADY_ACCEPTED", source: "build T-001", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "T-001: tests read tool replies by wrapping AgentRun._handle", source: "build T-001", verdict: "inside", model: sonnet, answered: null }

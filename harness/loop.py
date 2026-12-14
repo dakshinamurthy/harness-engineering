@@ -16,10 +16,10 @@ from harness.config import Limits
 from harness.metrics import Metric, describe_metrics
 from harness.model_retry import Waited, step_with_retries
 from harness.models import ModelSession, ModelUnavailable, ToolCall, ToolResultMessage
-from harness.tools import SUBMIT_ANSWER, Toolbox, argument_problem
+from harness.tools import CANNOT_ANSWER, SUBMIT_ANSWER, Toolbox, argument_problem, cannot_answer_problem
 from harness.trace import Trace
 
-# The text of .sdlc/metric-layer/prompt.md (D-12); tests/test_loop.py pins it to that file.
+# The text of .sdlc/cant-tell-answers/prompt.md (D-10); tests/test_loop.py pins it to that file.
 SYSTEM_PROMPT = """You are a data analyst agent. The data is the business as of {as_of}: rows that arrived later are not in it.
 
 How to work:
@@ -27,8 +27,9 @@ How to work:
 2. Use compare: "previous" for a change between periods and share_of_total for a share, rather than doing arithmetic yourself.
 3. Only when no metric fits (an unlisted slice, a question no metric answers) use run_sql on the tables below. Say in a caveat what you defined yourself.
 4. If a request is refused, read the error: it names what is allowed.
-5. Finish by calling submit_answer. headline_value must be copied from a result of a query you cite.
+5. Finish by calling submit_answer or cannot_answer. For submit_answer, headline_value must be copied from a result of a query you cite.
 6. Every other figure in answer or caveats must come from a cited query; rounding within 5% is fine. The harness adds the as-of date to your answer.
+7. If the data cannot answer the question (it is not in these tables, it is about dates outside the data, or it is not a question about this business's data), call cannot_answer and say why. Never report 0 or an estimate in place of missing data.
 
 Metrics:
 {metrics}
@@ -36,17 +37,20 @@ Metrics:
 Tables:
 {tables}"""
 
-# A rejection names at most this many figures, each cut to this many characters, so little of the
-# model's own text returns to it or reaches a trace or scorecard (feature explanation-check, R-006, SC-001).
+# A rejection names at most this many figures or query ids, each cut to this many characters, so little of the
+# model's own text returns to it or reaches a trace or scorecard (explanation-check R-006, SC-001;
+# cant-tell-answers security review F-2).
 FIGURES_NAMED = 5
 FIGURE_CHARACTERS = 24
 
-NUDGE = "You stopped without calling submit_answer. Continue with tools, or call submit_answer with your evidence."
+NUDGE = ("You stopped without finishing. Continue with tools, or finish with submit_answer (with your evidence) "
+         "or cannot_answer.")
+ALREADY_ACCEPTED = "An answer was already accepted."
 
 
 @dataclass
 class RunResult:
-    status: str  # "answered" or "failed"
+    status: str  # "answered", "cannot_answer" or "failed"
     answer: dict = field(default_factory=dict)
     reason: str = ""
     steps: int = 0
@@ -89,7 +93,7 @@ class AgentRun:
                     return self.result
                 continue
             messages = [self._handle(call) for call in turn.tool_calls]
-            if self.result.status == "answered" or self.result.reason:
+            if self.result.status in ("answered", CANNOT_ANSWER) or self.result.reason:
                 return self.result
             self.session.add_tool_results(messages)
         return self._fail(f"Step budget of {self.limits.max_steps} used up without an accepted answer.")
@@ -116,11 +120,15 @@ class AgentRun:
         return False
 
     def _handle(self, call: ToolCall) -> ToolResultMessage:
+        if self._already_accepted(call):
+            return ToolResultMessage(call.id, ALREADY_ACCEPTED)
         self.result.tool_calls += 1
         if call.parse_error:
             return self._tool_error(call, call.parse_error)
         if call.name == SUBMIT_ANSWER:
             return self._submit(call)
+        if call.name == CANNOT_ANSWER:
+            return self._decline(call)
         outcome = self.toolbox.call(call.name, call.input)
         self.result.warnings += list(outcome.warnings)
         summary = f"{call.name}: {'ERROR ' + outcome.content[:80] if outcome.is_error else 'ok'}"
@@ -131,6 +139,13 @@ class AgentRun:
         if outcome.is_error:
             self._count_error()
         return ToolResultMessage(call.id, outcome.content, outcome.is_error)
+
+    def _already_accepted(self, call: ToolCall) -> bool:
+        """After an accepted cannot_answer nothing else in the turn is processed, so the accepted answer cannot be
+        replaced or turned into a failure; after an accepted submit_answer only a cannot_answer is skipped, which
+        keeps what submit_answer runs do today (cant-tell-answers D-9, security review F-6)."""
+        status = self.result.status
+        return status == CANNOT_ANSWER or (status == "answered" and call.name == CANNOT_ANSWER)
 
     def _tool_error(self, call: ToolCall, message: str) -> ToolResultMessage:
         self.trace.event("tool_result", f"{call.name}: ERROR {message[:80]}", name=call.name, is_error=True)
@@ -157,8 +172,40 @@ class AgentRun:
             self.trace.event("answer_accepted", f"headline {call.input['headline_value']}",
                              answer=call.input, as_of=self.toolbox.as_of.isoformat())
             return ToolResultMessage(call.id, "Answer accepted.")
+        return self._rejected(call, problem, named_a_figure=bool(figures))
+
+    def _decline(self, call: ToolCall) -> ToolResultMessage:
+        self.submit_attempts += 1
+        # Form first: no argument is read before the form check passed (security review F-3).
+        problem, figures = cannot_answer_problem(call.input), []
+        if not problem:
+            problem, figures = self._explanation_problem(call.input)
+        if problem:
+            return self._rejected(call, problem, named_a_figure=bool(figures))
+        self.result.status, self.result.answer = CANNOT_ANSWER, call.input
+        self.trace.event("cannot_answer_accepted", call.input["reason_category"], answer=call.input,
+                         reason_category=call.input["reason_category"], as_of=self.toolbox.as_of.isoformat())
+        return ToolResultMessage(call.id, "Answer accepted.")
+
+    def _explanation_problem(self, answer: dict) -> tuple:
+        """The problem with a well-formed cannot_answer and the figures it names: unknown ids, then figures."""
+        cited = answer.get("evidence_query_ids", [])
+        unknown = [query_id for query_id in cited if query_id not in self.toolbox.queries]
+        if unknown:
+            more = f" and {len(unknown) - FIGURES_NAMED} more" if len(unknown) > FIGURES_NAMED else ""
+            named = [query_id[:FIGURE_CHARACTERS] for query_id in unknown[:FIGURES_NAMED]]
+            return (f"evidence_query_ids names queries that did not run: {named}{more}. "
+                    "Cite ids of successful queries, or leave it out."), []
+        results = [self.toolbox.queries[query_id] for query_id in cited]
+        figures = answer_figures.unbacked_figures([answer["explanation"]], results)
+        if not figures:
+            return "", []
+        return (f"these figures in explanation are not in the results of {cited}: {', '.join(_named(figures))}. "
+                "Quote only figures a cited query returned, or leave the figure out."), figures
+
+    def _rejected(self, call: ToolCall, problem: str, named_a_figure: bool) -> ToolResultMessage:
         self.result.rejected_answers += 1
-        if figures:
+        if named_a_figure:
             self.result.text_rejections += 1
         self.trace.event("answer_rejected", problem, answer=call.input)
         if self.submit_attempts >= self.limits.max_submit_attempts:
@@ -219,11 +266,15 @@ def _text_problem(answer: dict) -> str:
     return "answer must be text and caveats must be a list of text."
 
 
-def _figures_problem(figures: list, cited: list) -> str:
+def _named(figures: list) -> list:
     named = [figure[:FIGURE_CHARACTERS] for figure in figures[:FIGURES_NAMED]]
     if len(figures) > FIGURES_NAMED:
         named.append(f"and {len(figures) - FIGURES_NAMED} more")
-    return (f"these figures in answer or caveats are not in the results of {cited}: {', '.join(named)}. "
+    return named
+
+
+def _figures_problem(figures: list, cited: list) -> str:
+    return (f"these figures in answer or caveats are not in the results of {cited}: {', '.join(_named(figures))}. "
             "Copy figures from the cited results (rounding to within 5% is fine) and cite every query you quote. "
             "Compute any new figure with run_sql and cite that query, or leave the figure out.")
 

@@ -19,6 +19,12 @@ from harness.metrics import Metric
 from harness.sql_runner import QueryRejected, QueryResult, run_query
 
 SUBMIT_ANSWER = "submit_answer"
+CANNOT_ANSWER = "cannot_answer"
+REASON_CATEGORIES = ("not_in_data", "outside_dates", "out_of_scope")
+# The one reply to any problem of form. It is fixed text: nothing the model sent is echoed
+# (cant-tell-answers D-3; .sdlc/cant-tell-answers/prompt.md records it).
+CANNOT_ANSWER_FORM = (f"{CANNOT_ANSWER} needs reason_category (one of {', '.join(REASON_CATEGORIES)}) and explanation "
+                      "(one or two plain sentences, as text); evidence_query_ids is optional.")
 
 
 def _schema(properties: dict, required: list) -> dict:
@@ -62,6 +68,17 @@ TOOL_SPECS = [
                                 "description": "Every query whose results the answer or caveats quote."},
          "caveats": {"type": "array", "items": {"type": "string"}}},
          ["answer", "headline_value", "evidence_query_ids", "caveats"])},
+    {"name": CANNOT_ANSWER,
+     "description": "Finish when the data cannot answer the question. reason_category is not_in_data, outside_dates "
+                    "or out_of_scope. explanation is one or two plain sentences; quote only figures a cited query "
+                    "returned.",
+     "input_schema": _schema({
+         "reason_category": {"type": "string", "enum": list(REASON_CATEGORIES)},
+         "explanation": {"type": "string", "description": "One or two plain sentences saying why. "
+                                                          "Quote only figures a cited query returned."},
+         "evidence_query_ids": {"type": "array", "items": {"type": "string"},
+                                "description": "Optional: queries that show the gap."}},
+         ["reason_category", "explanation"])},
 ]
 
 
@@ -80,6 +97,26 @@ def argument_problem(name: str, arguments: dict) -> str:
     unknown = [key for key in arguments if key not in schema["properties"]]
     if missing or unknown:
         return f"Bad arguments for {name}: missing {missing or 'none'}, unknown {unknown or 'none'}."
+    return ""
+
+
+def cannot_answer_problem(arguments) -> str:
+    """The form line when a cannot_answer call is not well formed, else "". Never raises.
+
+    Only one provider enforces the schema, so any JSON value can arrive in any field: each type
+    is checked before its value is read (security review F-3 of cant-tell-answers).
+    """
+    fields = {"reason_category", "explanation", "evidence_query_ids"}
+    if not isinstance(arguments, dict) or not set(arguments) <= fields:
+        return CANNOT_ANSWER_FORM
+    category, explanation = arguments.get("reason_category"), arguments.get("explanation")
+    if not isinstance(category, str) or category not in REASON_CATEGORIES:
+        return CANNOT_ANSWER_FORM
+    if not isinstance(explanation, str) or not explanation.strip():
+        return CANNOT_ANSWER_FORM
+    cited = arguments.get("evidence_query_ids", [])
+    if not isinstance(cited, list) or not all(isinstance(query_id, str) for query_id in cited):
+        return CANNOT_ANSWER_FORM
     return ""
 
 
@@ -106,7 +143,7 @@ class Toolbox:
         handlers = {"list_tables": self.list_tables, "describe_table": self.describe_table,
                     "query_metric": self.query_metric, "run_sql": self.run_sql}
         if name not in handlers:
-            return ToolOutcome(f"Unknown tool '{name}'. Tools: {', '.join(handlers)}, {SUBMIT_ANSWER}.", True)
+            return ToolOutcome(f"Unknown tool '{name}'. Tools: {', '.join(handlers)}, {SUBMIT_ANSWER}, {CANNOT_ANSWER}.", True)
         if name == "query_metric":
             # The request is passed whole: "from" is a Python keyword, and check_request reports its fields.
             return self.query_metric(arguments)
