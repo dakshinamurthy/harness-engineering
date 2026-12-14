@@ -1,0 +1,57 @@
+# In force from 2026-12-07. Approved by the user: "Yes, approve and start". Same terms as model-retry's contract.
+feature: sql-lints
+
+goals:
+  - id: G-1
+    goal: The two existing lints work from the parsed query, not its text.
+    checks: ["pytest green", "R-001, R-002, R-003, R-007 tests pass"]
+    modules: [harness/checks.py, harness/tools.py]
+  - id: G-2
+    goal: Each lint has at least one case the text version got wrong and the new one gets right.
+    checks: ["pytest green", "C-1 to C-7 tests pass"]
+    modules: [tests/test_guardrails_and_checks.py]
+  - id: G-3
+    goal: The metric-SQL exemption is no longer needed, or is kept with a stated reason.
+    checks: ["R-004 tests pass"]
+    modules: [harness/checks.py, README.md]
+
+invariants:
+  - { id: I-1, rule: No existing test is deleted or has an assertion weakened. }
+  - { id: I-2, rule: "Tests stay offline (no model, server or network)." }
+  - { id: I-3, rule: "Code limits hold: functions <= 40 lines, files <= 300, nesting <= 3, complexity <= 10, <= 4 parameters." }
+  - { id: I-4, rule: "The two warning sentences, the prompt, the tool text, the SQL guardrails, the result checks, the answer gate and the scorecard format are unchanged." }
+  - { id: I-5, rule: No new dependency. }
+  - { id: I-6, rule: Lints only warn; no query is blocked by a lint. }
+
+non_goals:
+  - New lints or catalog fields.
+  - Checking the value a required filter compares against.
+  - Following a table through a WITH block or subquery (deferred).
+
+hard_stops:
+  - Any merge, branch deletion, push or history rewrite.
+  - Any git commit not covered by standing_approvals below.
+  - Any call to a paid model API (the user runs paid commands).
+  - Reading, printing or storing a real API key, or reading the user's terminal when a key may be on screen.
+  - Any change to an approved requirement, design decision or plan decision, including creating, splitting or moving modules beyond the approved design.
+  - Any change to the system prompt or a tool description.
+  - Deleting files outside the task.
+  - Skipping the checkpoint after a task.
+
+standing_approvals:
+  - id: SA-1
+    allows: Committing a finished task, an approved amendment, or a review fix round, on the feature branch, then reporting at the checkpoint.
+    when: ["the arbiter ruled it inside or edge", "the whole suite is green", "the commit holds only that work's files and the feature's .sdlc records"]
+    never: ["main", "anything untracked that the work did not create", "evals/results/"]
+
+verified_means:
+  - The suite is green on the commit.
+  - "`lint_sql` run from the command line on C-1 to C-7 and on each catalog metric gives the required result."
+  - "The real-model run is the user's; whether it is a merge condition is the user's decision at the merge (Q-E)."
+
+instruction_check:
+  - If a direct user instruction would touch a hard stop, ask the arbiter once for a safer route before acting, and tell the user which route was taken.
+
+budgets:
+  attempts_per_task: 2
+  sandbox_tokens_per_task: 200000
