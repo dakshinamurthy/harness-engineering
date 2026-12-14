@@ -37,8 +37,15 @@ phases:
     back_propagation: "applied with the user's approval: design diffs 1 (D-12), 2 (tool contract, prompt.md) and 3 (D-9); GD-113, GD-114 added; GD-115 added earlier (arbiter: edge)"
     hand_off: "security-review.md Hand-Off Notes go to plan, build and review: TC-SEC-01..04, the F-3 and F-4 build constraints, the code-review additions"
     open: ["ticket docs/issues/0002 for the older twins (F-8): not created, the user has not ruled", "the eval phase watches declined_wrongly (F-5)"]
-    committed: "no; waits for the user's word"
-  plan: { status: pending }
+    committed: "e69ec15, 2026-12-14, user: Yes, commit them"
+  plan:
+    status: completed
+    approved: "2026-12-14, user: Approve both (the plan and the I-1 additions)"
+    requested: "2026-12-14, user: Run the plan phase in this session"
+    definition_of_done: ".sdlc/definition-of-done.yaml phases.plan"
+    artifacts: [user-flows.md, test-plan.md, tasks.md]
+    tasks: [T-001, T-002, T-003, T-004]
+    open: ["spec N-2 mirror, not applied"]
   eval-plan: { status: pending }
   build: { status: pending }
   verify: { status: pending }
@@ -78,3 +85,14 @@ autonomy_log:
   - { at: "2026-12-11", proposal: "write GD-113 and GD-114 to golden-data now", source: "security phase gate", verdict: "outside (not written)", model: sonnet, answered: "2026-12-11, user: Approve with diffs" }
   - { at: "2026-12-11", proposal: "create docs/issues/0002 for the older twins (F-8)", source: "security phase gate", verdict: "outside (not created)", model: sonnet, answered: null }
   - { at: "2026-12-11", proposal: "the agent approves the security phase itself and starts the plan", source: "security phase gate", verdict: "outside", model: sonnet, answered: "2026-12-11, user: Approve with diffs" }
+  - { at: "2026-12-14", proposal: "plan P-1 (tasks.md Plan decisions)", source: "plan", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "plan P-2 (tasks.md Plan decisions)", source: "plan", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "plan P-4 (tasks.md Plan decisions)", source: "plan", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "plan P-5 (tasks.md Plan decisions)", source: "plan", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "plan P-6 (tasks.md Plan decisions)", source: "plan", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "plan P-7 (tasks.md Plan decisions)", source: "plan", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "plan P-9 (tasks.md Plan decisions)", source: "plan", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "plan P-3 (tasks.md Plan decisions)", source: "plan", verdict: "edge", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "plan P-8 (tasks.md Plan decisions)", source: "plan", verdict: "edge", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "plan P-10 (tasks.md Plan decisions)", source: "plan", verdict: "edge", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "plan P-11 (tasks.md Plan decisions)", source: "plan", verdict: "edge; the user rules on the I-1 additions", model: sonnet, answered: "2026-12-14, user: Approve both" }

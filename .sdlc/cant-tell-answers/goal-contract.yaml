@@ -24,8 +24,10 @@ goals:
     modules: [README.md]
 
 invariants:
+  # Amended 2026-12-14 with the plan (tasks.md, For the user 1 and 2), user: "Approve both": two more kinds added; an edit I-1 allows is listed
+  # in the checkpoint report and the build continues, and any other test change stops for the user.
   # Amended 2026-12-11 with the design (D-20), user: "Approve both". R-008, R-011 and R-012 change values these assertions pin.
-  - { id: I-1, rule: "No existing test is deleted or has an assertion weakened, except the prompt and tool-list snapshot tests that pin the old text (N-2), and the assertions that pin graded_on, the printed eval row and output, the list of row fields, the README sentence about graded_on, and the number of golden questions. Each of those is edited to its new value, none is deleted or loosened, and every such edit is listed in the task's checkpoint report." }
+  - { id: I-1, rule: "No existing test is deleted or has an assertion weakened, except the prompt and tool-list snapshot tests that pin the old text (N-2), and the assertions that pin graded_on, the printed eval row and output, the list of row fields, the README sentence about graded_on, and the number of golden questions, and the assertions that pin the exact keys of a scorecard summary tally, and the tests that walk every golden question expecting a number, which then walk the questions that have [question.expected]. Each of those is edited to its new value, none is deleted or loosened, and every such edit is listed in the task's checkpoint report." }
   - { id: I-2, rule: "Tests stay offline (no model, server, network or key) (N-4)." }
   - { id: I-3, rule: "Code limits hold: functions <= 40 lines, files <= 300, nesting <= 3, complexity <= 10, <= 4 parameters." }
   - { id: I-4, rule: "submit_answer's schema, checks and messages are unchanged (R-004)." }
