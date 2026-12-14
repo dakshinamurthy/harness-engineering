@@ -35,7 +35,25 @@ def connect(path: Path) -> duckdb.DuckDBPyConnection:
         if path.parent.name == "curated":
             raise FileNotFoundError(f"No curated file at {path}. Run: python -m harness init-lake --as-of DATE")
         raise FileNotFoundError(f"No warehouse at {path}. Run: python -m harness init-data")
-    return duckdb.connect(str(path), read_only=True)
+    config = {"autoload_known_extensions": False, "autoinstall_known_extensions": False}
+    con = duckdb.connect(str(path), read_only=True, config=config)
+    _confine_to(con, _readable_root(path))
+    return con
+
+
+def _readable_root(path: Path) -> Path:
+    """The folder model-written SQL may read: the lake root for a curated file, else the file's own folder."""
+    if path.parent.name == "curated":
+        return path.resolve().parent.parent
+    return path.resolve().parent
+
+
+def _confine_to(con: duckdb.DuckDBPyConnection, root: Path) -> None:
+    # read_only guards only the database file; without this, read_text() or httpfs reach any
+    # local file or URL (issue 0001, security review F-1). lock_configuration stops SQL undoing it.
+    con.execute("SET allowed_directories = ?", [[f"{root}/"]])
+    con.execute("SET enable_external_access = false")
+    con.execute("SET lock_configuration = true")
 
 
 def check_statement(sql: str) -> None:

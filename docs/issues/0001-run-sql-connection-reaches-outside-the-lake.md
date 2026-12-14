@@ -1,6 +1,6 @@
 # 0001: run_sql connection can read files and URLs outside the lake
 
-- **Status:** open
+- **Status:** fixed on `fix/run-sql-outside-lake` (2026-12-14): `sql_runner.connect` confines the connection to the lake root; tests in `tests/test_sql_runner_confinement.py`.
 - **Found:** 2026-12-10, security review of metric-layer (F-1, `.sdlc/metric-layer/security-review.md`)
 - **Severity:** Medium. References: OWASP LLM06 (excessive agency), LLM05 (improper output handling), CWE-73, CWE-918.
 - **Decision:** the user deferred this to a ticket on 2026-12-10 ("We can log it as a ticket and move on"). It is not part of the metric-layer design.
