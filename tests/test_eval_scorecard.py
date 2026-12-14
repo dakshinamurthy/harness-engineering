@@ -2,7 +2,7 @@
 
 import json
 import shutil
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import httpx2
@@ -12,7 +12,7 @@ import pytest
 from harness.__main__ import main
 from harness.config import Config, ModelProfile
 from harness.evals import load_questions, run_evals
-from harness.lake import LakeError
+from harness.lake import LakeError, build_lake
 from harness.models import ModelTurn, ModelUnavailable
 from harness.sql_runner import connect
 from tests.legacy_metric_sql import PROJECT_METRICS
@@ -60,11 +60,13 @@ def curated_files(curated_lake):
 
 
 def curated_project(root):
-    """Make `root` a project whose lake holds both curated files and whose metrics.toml is the project's (D-4)."""
-    curated = root / "data" / "lake" / "curated"
-    curated.mkdir(parents=True, exist_ok=True)
-    for path in LAKE.values():
-        shutil.copyfile(path, curated / path.name)
+    """Make `root` a project whose lake holds both curated files and whose metrics.toml is the project's (D-4).
+
+    Built, not copied: a curated file's views read its own lake's clean layer, and the
+    connection may read nothing outside that lake (issue 0001).
+    """
+    for day in LAKE:
+        build_lake(root / "data" / "lake", date.fromisoformat(day))
     shutil.copyfile(PROJECT_METRICS, root / "metrics.toml")
 
 

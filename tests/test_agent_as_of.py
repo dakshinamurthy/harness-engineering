@@ -2,7 +2,6 @@
 
 import json
 import os
-import shutil
 from datetime import date
 from pathlib import Path
 
@@ -14,7 +13,7 @@ from harness.__main__ import main
 from harness.app import FREE_SQL_CAVEAT, stamped
 from harness.catalog import TABLES
 from harness.config import load_config
-from harness.lake import LakeError, curated_file
+from harness.lake import LakeError, build_lake, curated_file
 from harness.loop import run_agent
 from harness.metrics import load_metrics
 from harness.sql_runner import connect
@@ -220,11 +219,14 @@ def test_injected_slice_and_where_key_are_refused_before_any_sql(monkeypatch, to
 # ---- Command line (E2E-001..005) ----
 
 def project(tmp_path, curated_lake, days=(MAY_14,), metrics_text=None):
-    """A project folder: harness.toml with a [lake] root, metrics.toml, and copies of the chosen curated files."""
-    curated = tmp_path / "lake" / "curated"
-    curated.mkdir(parents=True)
+    """A project folder: harness.toml with a [lake] root, metrics.toml, and its own lake with the chosen curated files.
+
+    Built, not copied: a curated file's views read its own lake's clean layer, and the
+    connection may read nothing outside that lake (issue 0001).
+    """
+    (tmp_path / "lake" / "curated").mkdir(parents=True)
     for day in days:
-        shutil.copyfile(curated_lake[day], curated / curated_lake[day].name)
+        build_lake(tmp_path / "lake", day)
     (tmp_path / "metrics.toml").write_text(metrics_text or PROJECT_METRICS.read_text())
     config_file = tmp_path / "harness.toml"
     config_file.write_text('default_model = "local"\n[lake]\nroot = "lake"\n[models.local]\n'
