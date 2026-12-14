@@ -58,7 +58,8 @@ phases:
     definition_of_done: ".sdlc/definition-of-done.yaml phases.build_per_task"
     tasks:
       T-001: {status: done, at: 2026-12-14, suite: "885 passed offline", tests_added: 64, loop_lines: 290, snapshots_edited: ["prompt pin (tests/test_loop.py:431)", "tool-list snapshot (tests/test_loop.py:473-479)"], arbiter: "inside (sonnet)", guard: "bob-guard.py not found at bob.module_path; checked by hand"}
-    next: T-002
+      T-002: {status: done, at: 2026-12-14, suite: "892 passed offline", tests_added: 7, loop_lines: 290, assertions_edited: none, arbiter: "inside (sonnet)", guard: "bob-guard.py not found at bob.module_path; checked by hand"}
+    next: T-003
   verify: { status: pending }
   review: { status: pending }
 autonomy_log:
@@ -120,3 +121,7 @@ autonomy_log:
   - { at: "2026-12-14", proposal: "T-001: _rejected and _named helpers shared with submit_answer, messages unchanged", source: "build T-001", verdict: "inside", model: sonnet, answered: null }
   - { at: "2026-12-14", proposal: "T-001: constants CANNOT_ANSWER_FORM and ALREADY_ACCEPTED", source: "build T-001", verdict: "inside", model: sonnet, answered: null }
   - { at: "2026-12-14", proposal: "T-001: tests read tool replies by wrapping AgentRun._handle", source: "build T-001", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "commit T-002 under SA-1 (app.py, __main__.py, tests/test_ask_cannot_answer.py, tasks.md, progress.yaml)", source: "build T-002", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "T-002: D-12 built as written, so an explanation over about 580 characters loses its as-of ending on screen; reported to the user", source: "build T-002", verdict: "edge", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "T-002: helpers stamped_decline and _print_cannot_answer, constant EXPLANATION_WIDTH", source: "build T-002", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "T-002: two of the seven new tests pin behaviour that already held", source: "build T-002", verdict: "inside", model: sonnet, answered: null }

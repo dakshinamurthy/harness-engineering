@@ -42,7 +42,7 @@ graph LR
 | ID | Title | Blocked by | Wave | Complexity | Stacks | Status |
 |----|-------|-----------|------|-----------|--------|--------|
 | T-001 | The agent can finish with `cannot_answer` | None | 1 | M | backend-python | done |
-| T-002 | `ask` prints a can't-tell answer with its as-of date | T-001 | 2 | S | backend-python | pending |
+| T-002 | `ask` prints a can't-tell answer with its as-of date | T-001 | 2 | S | backend-python | done |
 | T-003 | Evals hold unanswerable questions and grade five outcomes | T-001 | 2 | M | backend-python | pending |
 | T-004 | The scorecard counts outcomes; `compare` proof; README | T-003 | 3 | S | backend-python | pending |
 
@@ -101,13 +101,15 @@ graph LR
 **What it delivers:** `harness ask` on a run that finished with `cannot_answer` prints `Can't tell (<category>): <explanation> As of DATE.` and exits 0.
 
 **Acceptance criteria:**
-- [ ] `app.ask` stamps an accepted can't-tell answer after the loop: " As of YYYY-MM-DD." on the explanation and `answer["as_of"]`; no free-SQL caveat. An answered run is stamped as today.
-- [ ] `_print_result` prints the can't-tell line and, when ids were cited, an Evidence line. The explanation is printed in this one place, through `compare_read.clean(text, limit=600)`. `harness/compare_read.py` is imported, not edited (I-9).
-- [ ] `_ask` returns 0 for status `cannot_answer`; a failed run still prints "No answer: …" and returns 1.
-- [ ] The trace keeps the full explanation.
-- [ ] Whole suite green offline.
+- [x] `app.ask` stamps an accepted can't-tell answer after the loop: " As of YYYY-MM-DD." on the explanation and `answer["as_of"]`; no free-SQL caveat. An answered run is stamped as today.
+- [x] `_print_result` prints the can't-tell line and, when ids were cited, an Evidence line. The explanation is printed in this one place, through `compare_read.clean(text, limit=600)`. `harness/compare_read.py` is imported, not edited (I-9).
+- [x] `_ask` returns 0 for status `cannot_answer`; a failed run still prints "No answer: …" and returns 1.
+- [x] The trace keeps the full explanation.
+- [x] Whole suite green offline.
 
 **Existing assertions edited:** none expected.
+
+**Files changed (built 2026-12-14, suite 892 passed offline):** `harness/app.py` (53 → 64 lines: `stamped_decline`), `harness/__main__.py` (150 → 167: `_print_cannot_answer`, `EXPLANATION_WIDTH`, the exit code), `tests/test_ask_cannot_answer.py` (new, 7 tests). Existing assertions edited: none. Note for review: an explanation longer than about 580 characters is cut at 600 on screen, so its " As of DATE." ending is not shown there (D-12 as written); the answer and the trace hold it.
 
 ---
 

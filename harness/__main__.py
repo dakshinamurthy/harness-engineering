@@ -8,11 +8,16 @@ import duckdb
 
 from harness.app import ask
 from harness.compare import CompareError, check_comparable, compare, read_scorecard
+from harness.compare_read import clean
 from harness.compare_text import render
 from harness.config import ConfigError, load_config
 from harness.evals import EvalSetupError, run_evals
 from harness.lake import LakeError, build_lake, parse_as_of
+from harness.tools import CANNOT_ANSWER
 from harness.warehouse import build_warehouse
+
+# Longest printed explanation (security F-1): one or two sentences fit with room to spare.
+EXPLANATION_WIDTH = 600
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -51,16 +56,27 @@ def _repeat_count(text: str) -> int:
 
 def _print_result(result, trace_path: Path) -> None:
     print()
-    if result.status != "answered":
-        print(f"No answer: {result.reason}")
-    else:
+    if result.status == "answered":
         answer = result.answer
         print(answer["answer"])
         print(f"\nHeadline: {answer['headline_value']:,}   Evidence: {', '.join(answer['evidence_query_ids'])}")
         for caveat in answer["caveats"]:
             print(f"Caveat: {caveat}")
+    elif result.status == CANNOT_ANSWER:
+        _print_cannot_answer(result.answer)
+    else:
+        print(f"No answer: {result.reason}")
     print(f"\nSteps {result.steps}, tool calls {result.tool_calls}, warnings {len(result.warnings)}, usage {result.usage}")
     print(f"Trace: {trace_path}")
+
+
+def _print_cannot_answer(answer: dict) -> None:
+    # The explanation is the model's own text and is printed only here: cleaned and cut, so it cannot redraw
+    # the terminal or forge a headline (cant-tell-answers D-12, security F-1). The trace keeps the full text.
+    print(f"Can't tell ({answer['reason_category']}): {clean(answer['explanation'], limit=EXPLANATION_WIDTH)}")
+    cited = answer.get("evidence_query_ids", [])
+    if cited:
+        print(f"\nEvidence: {', '.join(cited)}")
 
 
 def _print_comparison(old_path: str, new_path: str) -> int:
@@ -106,7 +122,8 @@ def _ask(config, question: str, as_of_text: str) -> int:
         print(f"harness: error: {error}", file=sys.stderr)
         return 2
     _print_result(result, trace_path)
-    return 0 if result.status == "answered" else 1
+    # A can't-tell answer is a valid answer, not a failure (D-12).
+    return 0 if result.status in ("answered", CANNOT_ANSWER) else 1
 
 
 def main() -> int:
