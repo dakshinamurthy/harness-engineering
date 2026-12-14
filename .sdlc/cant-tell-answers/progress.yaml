@@ -73,7 +73,14 @@ phases:
       app_up: "green: .venv/bin/python -m harness --help exits 0 and lists the five commands"
       smoke: "green: 8 of 8 steps, no model call (closed port for --model local, the tests' scripted model for the rest)"
     not_covered: ["the real-model eval at --repeat 3 is the user's run", "a real pre-feature scorecard (evals/results/ is not opened); a hand-made one was used"]
-  review: { status: pending }
+  review:
+    status: completed
+    completed_at: 2026-12-14
+    commit_reviewed: 4295bfd
+    review_model: "Claude Opus 5.5 (code written by Fable 5.2); models.review unset, model given by the starting session"
+    artifacts: [review-code.md]
+    verdict: "Approve with follow-ups: 0 Critical, 0 Major, 2 Minor (F-1 --only skips the both-or-neither check on unselected questions; F-2 spec N-2 lags I-1), 3 Nit"
+    open: ["F-1 and F-2 are the user's to schedule", "real-model eval at --repeat 3 is the user's run"]
 autonomy_log:
   - { at: "2026-12-11", proposal: "design D-1 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
   - { at: "2026-12-11", proposal: "design D-2 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
@@ -141,3 +148,4 @@ autonomy_log:
   - { at: "2026-12-14", proposal: "commit T-003 under SA-1 (evals.py, scorecard.py, golden.toml, README.md, tests/test_eval_outcomes.py, the I-1 edits in four test files, tasks.md, progress.yaml)", source: "build T-003", verdict: "edge", goal: G-3, reasons: ["I-1 kept: every existing-test edit is of a named kind, to a new value, none loosened", "I-2..I-9 kept; loop.py and compare*.py untouched", "edge: tests-first seen only as a collection error", "edge: wording of the check_questions lines and the counts line are build choices within D-13 and D-19", "edge: a failed row's reason dropped the old fallback; restored after the ruling, so reasons are as before"], model: sonnet, answered: null }
   - { at: "2026-12-14", proposal: "commit T-004 under SA-1 (scorecard.py, README.md, tests/test_scorecard_outcomes.py, the I-1 edits in tests/test_scorecard.py and tests/test_eval_cli.py, tasks.md, progress.yaml)", source: "build T-004", verdict: "inside", goal: "G-4, G-5", reasons: ["I-1 kept: three edits, all the summary-tally kind, none loosened", "I-2..I-9 kept; compare*.py, loop.py and docs/architecture.md untouched", "suite re-run by the arbiter: 935 passed", "README statements match evals.py and tools.py; the submit-budget sentence was not checked against loop.py, a test supports it", "the N-3 tests pin behaviour that held since T-003"], model: sonnet, answered: null }
   - { at: "2026-12-14", proposal: "commit the records of verify run-1 (verify/run-1/, progress.yaml) as one commit and rule the verify gate green under verified_means 1-3", source: "verify gate", verdict: "edge", goal: "verified_means (G-1..G-4 as evidence)", reasons: ["report matches suite.txt, launch.log and smoke-output.txt", "no production code or test changed; no model call; nothing written in the repo but verify/", "SA-1 names a task, an amendment or a fix round, not a verify run; edge because the commit holds only the feature's .sdlc records, is on the feature branch, and the task brief relayed by the parent session asked for it; the arbiter could not check that relay", "step 4's second exit code is tail's, the eval's own line says 8/8", "verified_means 4 (real-model eval) is the user's, not run"], model: sonnet, answered: null }
+  - { at: "2026-12-14", proposal: "commit review-code.md and progress.yaml (review completed)", source: "bob-review", verdict: "edge", goal: null, reasons: ["SA-1 names a task, amendment or review fix round, not a review record; the user asked for the review", "only the feature's .sdlc records change; suite green on 4295bfd", "F-1, F-2 left for the user"], model: sonnet, answered: null }
