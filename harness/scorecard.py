@@ -125,6 +125,8 @@ def _tally(rows: list) -> dict:
         "avg_input_tokens": _average([row.input_tokens for row in rows]),
         "avg_output_tokens": _average([row.output_tokens for row in rows]),
         "avg_seconds": _average([row.seconds for row in rows]),
+        # All five, zeros included, so a reader never has to tell "none" from "not counted" (cant-tell-answers D-16).
+        "outcomes": {outcome: sum(row.outcome == outcome for row in rows) for outcome in OUTCOMES},
     }
 
 

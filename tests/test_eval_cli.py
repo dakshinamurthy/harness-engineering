@@ -186,7 +186,7 @@ def test_summary_agrees_with_the_rows_of_a_mixed_eval(monkeypatch, tmp_path, war
     groups = [(summary["overall"], runs, 2, 6, 0.333), (summary["per_question"]["emea-march"], runs[:3], 2, 3, 0.667),
               (summary["per_question"]["completed-orders-jan"], runs[3:], 0, 3, 0.0)]
     for tally, group, passed, total, pass_rate in groups:
-        assert list(tally) == ["passed", "total", "pass_rate", *AVERAGES]
+        assert list(tally) == ["passed", "total", "pass_rate", *AVERAGES, "outcomes"]
         assert (tally["passed"], tally["total"], tally["pass_rate"]) == (passed, total, pass_rate)
         for average, field in AVERAGES.items():
             assert tally[average] == pytest.approx(mean_of(group, field), abs=0.0006)

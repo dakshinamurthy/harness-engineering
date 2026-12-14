@@ -14,6 +14,8 @@ from harness.scorecard import RunRow, claim, code_version, finish, scorecard_pat
 
 STARTED = datetime(2026, 12, 6, 19, 30, 0)
 SETUP = {"profile": {"name": "local"}, "repeat": 1, "question_ids": ["emea-march"]}
+# The rows built here carry no outcome, so every count is zero (cant-tell-answers D-16).
+NO_OUTCOME = {"correct": 0, "wrong_number": 0, "declined_rightly": 0, "declined_wrongly": 0, "failed": 0}
 
 
 def profile(name="local", model="qwen2.5:14b"):
@@ -95,10 +97,11 @@ def test_summarise_counts_reasons_by_exact_text_and_has_null_token_averages_with
     summary = summarise(rows)
     assert summary["failure_reasons"] == {"server down": 2, "Server down": 1}
     assert summary["overall"] == {"passed": 1, "total": 4, "pass_rate": 0.25, "avg_steps": 2.0,
-                                  "avg_input_tokens": None, "avg_output_tokens": None, "avg_seconds": 0.5}
+                                  "avg_input_tokens": None, "avg_output_tokens": None, "avg_seconds": 0.5,
+                                  "outcomes": NO_OUTCOME}
     assert summary["per_question"]["emea-march"] == {"passed": 1, "total": 2, "pass_rate": 0.5, "avg_steps": 2.5,
                                                      "avg_input_tokens": None, "avg_output_tokens": None,
-                                                     "avg_seconds": 0.3}
+                                                     "avg_seconds": 0.3, "outcomes": NO_OUTCOME}
     assert summary["per_question"]["emea-change"]["passed"] == 0
 
 

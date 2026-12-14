@@ -44,7 +44,7 @@ graph LR
 | T-001 | The agent can finish with `cannot_answer` | None | 1 | M | backend-python | done |
 | T-002 | `ask` prints a can't-tell answer with its as-of date | T-001 | 2 | S | backend-python | done |
 | T-003 | Evals hold unanswerable questions and grade five outcomes | T-001 | 2 | M | backend-python | done |
-| T-004 | The scorecard counts outcomes; `compare` proof; README | T-003 | 3 | S | backend-python | pending |
+| T-004 | The scorecard counts outcomes; `compare` proof; README | T-003 | 3 | S | backend-python | done |
 
 ---
 
@@ -182,12 +182,12 @@ Any other assertion of the kinds I-1 names that the build finds is edited the sa
 **What it delivers:** a finished scorecard holds the five outcome counts overall and per question, at `schema_version` 1, and never the explanation. `compare` refuses a pre-feature scorecard against a new one with its existing line, with no change to `compare`. The README describes `cannot_answer`, the unanswerable mark and the five outcomes.
 
 **Acceptance criteria:**
-- [ ] `_tally` gains `"outcomes"` with all five keys, zeros included; the counts add up to `total`.
-- [ ] The scorecard JSON of a declined run, and of a run that failed at the attempt limit after rejected can't-tell answers, does not contain the explanation text (N-3, I-7).
-- [ ] `compare` on a pre-feature scorecard holding the same question ids against a new one prints the "graded differently" refusal (with different ids `compare` refuses earlier, on the questions); two new scorecards with a null `expected` compare. `git diff main -- harness/compare.py harness/compare_read.py harness/compare_text.py` is empty (I-9).
-- [ ] README: the tools section names `cannot_answer`; the eval section describes the mark and the five outcomes; the architecture table row no longer says "graded on the headline number" (D-23). `docs/architecture.md` is not touched.
-- [ ] Verified, from the command line with no key set: the eight questions load, two unanswerable; a scripted eval writes a scorecard holding all five counts (contract `verified_means`).
-- [ ] Whole suite green offline.
+- [x] `_tally` gains `"outcomes"` with all five keys, zeros included; the counts add up to `total`.
+- [x] The scorecard JSON of a declined run, and of a run that failed at the attempt limit after rejected can't-tell answers, does not contain the explanation text (N-3, I-7).
+- [x] `compare` on a pre-feature scorecard holding the same question ids against a new one prints the "graded differently" refusal (with different ids `compare` refuses earlier, on the questions); two new scorecards with a null `expected` compare. `git diff main -- harness/compare.py harness/compare_read.py harness/compare_text.py` is empty (I-9).
+- [x] README: the tools section names `cannot_answer`; the eval section describes the mark and the five outcomes; the architecture table row no longer says "graded on the headline number" (D-23). `docs/architecture.md` is not touched.
+- [x] Verified, from the command line with no key set: the eight questions load, two unanswerable; a scripted eval writes a scorecard holding all five counts (contract `verified_means`).
+- [x] Whole suite green offline.
 
 **Existing tests that need the user's I-1 addition ("For the user" 1), found by the arbiter:**
 
@@ -197,6 +197,12 @@ Any other assertion of the kinds I-1 names that the build finds is edited the sa
 | `tests/test_eval_cli.py:176` | the exact list of a tally's keys | the same list plus `outcomes` |
 
 If a README-pinning assertion fails, it is of a kind I-1 names; it is edited and listed.
+
+**Files changed (built 2026-12-14, suite 935 passed offline):** `harness/scorecard.py` (164 → 166 lines: `"outcomes"` in `_tally`), `README.md` (the outcomes table and the mark in the eval section, the scorecard paragraph, the new section "When the data can't answer: `cannot_answer`", the Tools and Evals rows of the architecture table), `tests/test_scorecard_outcomes.py` (new, 7 tests), and the listed assertions in `tests/test_scorecard.py` and `tests/test_eval_cli.py`.
+
+**Existing assertions edited (all of the kind I-1 names, the exact keys of a summary tally):** `tests/test_scorecard.py`, `test_summarise_counts_reasons_by_exact_text_and_has_null_token_averages_without_usage`: the two exact tally dicts gain `"outcomes": NO_OUTCOME` (new constant, all five counts zero, because the rows built there carry no outcome). `tests/test_eval_cli.py`, `test_summary_agrees_with_the_rows_of_a_mixed_eval`: the key list gains `"outcomes"`. No README-pinning assertion failed.
+
+**Build choices (arbiter: inside):** the README had no tools section, so `cannot_answer` gets its own short section and a place in the Tools row; the pre-feature scorecard of E2E-005 is a new scorecard with the new fields stripped, `graded_on: headline_value` and a number for every `expected`; the empty `git diff main` over the compare modules and `docs/architecture.md` was checked by command, not by a test; the "different ids are refused earlier" clause rests on the existing `test_different_question_sets_are_refused_listing_the_ids_on_one_side_only`. The two N-3 tests failed first only on the missing `outcomes` key: the explanation was already absent since T-003, so they pin behaviour that held. Verified by command with no key set: eight questions load, two unanswerable. The scripted eval holding all five counts is `test_a_mixed_scripted_eval_writes_all_five_counts_at_schema_version_1` (it writes under `tmp_path`).
 
 ---
 

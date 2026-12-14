@@ -55,10 +55,28 @@ computed from it on that date's curated file. `eval --as-of DATE` dates only que
 own `as_of`, and says so in one line when every question has one. A missing curated file stops the
 eval with one line naming the `init-lake` command, before any scorecard is written.
 
+A question the data cannot answer carries `unanswerable = true` instead of `[question.expected]`. Each
+question needs exactly one of the two; with both or neither the eval stops with one line naming the
+question, before any model call. The right finish for such a question is `cannot_answer`. Every run
+is graded into one of five outcomes, printed on its row and counted on the last line:
+
+| Outcome | The question | The run | Passes |
+|---|---|---|---|
+| `correct` | has an expected number | gave a matching number | yes |
+| `wrong_number` | either kind | gave a number that does not match, or any number for an unanswerable question | no |
+| `declined_rightly` | is marked unanswerable | finished with `cannot_answer` | yes |
+| `declined_wrongly` | has an expected number | finished with `cannot_answer` | no |
+| `failed` | either kind | ended with no accepted finish: a budget ran out or the model could not be reached | no |
+
+Only the outcome is graded. The reason category of a can't-tell answer is recorded, not graded.
+
 Each eval writes one scorecard to `evals/results/<date>-<time>-<profile>-<model>.json`:
 the setup (profile, limits, repeat, commit, and `dirty`: whether any tracked file had uncommitted edits; untracked files don't count),
 `data_source: "curated"` and each question's `as_of`,
-one row per run, and a summary (pass rates, averages, failure reasons). Scorecards hold
+one row per run, and a summary (pass rates, averages, failure reasons, and `outcomes`: the count of
+each of the five, overall and per question). Each row has its `outcome` and, after an accepted
+`cannot_answer`, its `reason_category`; the explanation is model-written text and is kept out of the
+scorecard (the trace has it). Scorecards hold
 no API key, so the ones worth keeping are safe to commit. A file with
 `"status": "incomplete"` is from an eval that was stopped before it finished.
 
@@ -160,6 +178,16 @@ refunds come in. March 2026, completed orders, all regions:
   run `init-lake` again.
 - Like `init-data`, the command loads the model profile first, so use a profile that needs no key, such as `local`.
 
+## When the data can't answer: `cannot_answer`
+
+The agent has two finishing tools. `submit_answer` gives a number. `cannot_answer` says the data
+cannot answer the question, with a `reason_category` (`not_in_data`, `outside_dates` or
+`out_of_scope`) and an `explanation` of one or two plain sentences. It passes the same gate as an
+answer: any figure in the explanation must come from a query it cites, and a rejected one counts
+toward the submit budget. `harness ask` prints an accepted can't-tell answer as a valid answer, with
+the date the data is as of. The harness does not check that the data really cannot answer; the evals
+measure that, with the `declined_wrongly` outcome.
+
 ## Metrics: `metrics.toml` and `query_metric`
 
 The agreed metrics live in `metrics.toml`, one table per metric: the curated view it reads, its
@@ -193,14 +221,14 @@ warehouse) with a curated one, or two scorecards where any question was answered
 |---|---|---|
 | Context | `harness/catalog.py`, `metrics.toml`, `harness/metrics.py` | Curated view grains and pitfalls; the agreed metrics |
 | Metric queries | `harness/metric_query.py` | Checks a metric request and builds its parameterised SQL |
-| Tools | `harness/tools.py` | `list_tables`, `describe_table`, `query_metric`, `run_sql`, `submit_answer` |
+| Tools | `harness/tools.py` | `list_tables`, `describe_table`, `query_metric`, `run_sql`, `submit_answer`, `cannot_answer` |
 | Guardrails | `harness/sql_runner.py` | Read-only connection, single SELECT, timeout, row cap |
 | Verification | `harness/checks.py`, `harness/answer_figures.py` | SQL lints from the catalog, result checks, evidence check on the headline; the figures an answer states, checked against the cited results |
 | Loop and budgets | `harness/loop.py` | Step, error and submit budgets; nudges; the answer gate |
 | Model retries | `harness/model_retry.py` | Which refusals are temporary, how long to wait, when to give up |
 | Models | `harness/models/` | One adapter per provider, keeping native message history |
 | Trace | `harness/trace.py` | One JSON line per event in `runs/` |
-| Evals | `harness/evals.py`, `harness/scorecard.py`, `evals/golden.toml` | Golden questions graded on the headline number, each as of its own date; one scorecard per eval in `evals/results/` |
+| Evals | `harness/evals.py`, `harness/scorecard.py`, `evals/golden.toml` | Golden questions, each as of its own date, graded into five outcomes (a matching number, or a can't-tell answer to a question marked unanswerable, passes); one scorecard per eval in `evals/results/` |
 | Compare | `harness/compare_read.py`, `harness/compare.py`, `harness/compare_text.py` | Reads two scorecards, refuses an unfair pair, prints what changed |
 
 ## Traps planted in the sample data
