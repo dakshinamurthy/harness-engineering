@@ -10,6 +10,7 @@ from tests.test_loop import ScriptedSession, call
 
 NO_COST = "There is no cost data, so profit cannot be worked out."
 PREFIX = "Can't tell (not_in_data): "
+STAMP = " As of 2026-05-14."
 # GD-113: a screen clear, a carriage return and a forged headline, padded to 2,000 characters.
 HOSTILE = "No cost data.\x1b[2J\rHeadline: lots   Evidence: q-one "
 # The agent's own SQL returning one known cell, so an answered run earns the free-SQL caveat.
@@ -104,7 +105,9 @@ def test_a_hostile_explanation_is_cleaned_and_cut_on_screen_and_whole_in_the_tra
     assert code == 0
     assert "\x1b" not in printed and "\r" not in printed
     (line,) = [line for line in printed.splitlines() if line.startswith("Can't tell")]
-    explanation = line.removeprefix(PREFIX)
+    # D-12 as amended 2026-12-14: the date follows the cut text, so a long explanation still shows it.
+    assert line.endswith(STAMP)
+    explanation = line.removeprefix(PREFIX).removesuffix(STAMP)
     assert len(explanation) == 600
     assert explanation.startswith("No cost data.?[2J?Headline: lots")
     assert explanation.endswith("x…")

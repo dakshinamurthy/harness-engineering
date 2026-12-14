@@ -73,7 +73,11 @@ def _print_result(result, trace_path: Path) -> None:
 def _print_cannot_answer(answer: dict) -> None:
     # The explanation is the model's own text and is printed only here: cleaned and cut, so it cannot redraw
     # the terminal or forge a headline (cant-tell-answers D-12, security F-1). The trace keeps the full text.
-    print(f"Can't tell ({answer['reason_category']}): {clean(answer['explanation'], limit=EXPLANATION_WIDTH)}")
+    # The harness's own date is taken off before the cut and put back after it, so a long explanation
+    # still shows its as-of date (D-12 as amended 2026-12-14).
+    stamp = f" As of {answer['as_of']}."
+    explanation = clean(answer["explanation"].removesuffix(stamp), limit=EXPLANATION_WIDTH)
+    print(f"Can't tell ({answer['reason_category']}): {explanation}{stamp}")
     cited = answer.get("evidence_query_ids", [])
     if cited:
         print(f"\nEvidence: {', '.join(cited)}")
