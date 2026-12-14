@@ -35,7 +35,7 @@ Other texts the model sees (D-11):
 Replies to a `cannot_answer` call (design, "Tool contract"), each after "Answer rejected: ":
 
 - Form: "cannot_answer needs reason_category (one of not_in_data, outside_dates, out_of_scope) and explanation (one or two plain sentences, as text); evidence_query_ids is optional."
-- Unknown id: "evidence_query_ids names queries that did not run: [<ids>]. Cite ids of successful queries, or leave it out."
+- Unknown id: "evidence_query_ids names queries that did not run: [<ids>]. Cite ids of successful queries, or leave it out." At most 5 ids are named, each cut to 24 characters, then "and N more" (security F-2).
 - Figures: "these figures in explanation are not in the results of [<ids>]: <figures>. Quote only figures a cited query returned, or leave the figure out."
 
 Reply to a finishing call after the other kind was accepted in the same turn (D-9): "An answer was already accepted."

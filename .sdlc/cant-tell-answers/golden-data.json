@@ -200,5 +200,76 @@
    "N-5",
    "R-011"
   ]
+ },
+ {
+  "id": "GD-113",
+  "category": "adversarial",
+  "as_of": "2026-05-14",
+  "refined_in_phase": "security_review",
+  "input": {
+   "explanation": "contains a terminal escape sequence (ESC [2J) and a carriage return"
+  },
+  "expected": {
+   "status": "cannot_answer",
+   "ask_prints": "? in place of each non-printable character",
+   "esc_byte_in_stdout": false,
+   "trace_keeps_full_text": true
+  },
+  "requirements": [
+   "R-006",
+   "D-12"
+  ],
+  "linked_security_callouts": [
+   "F-1"
+  ]
+ },
+ {
+  "id": "GD-114",
+  "category": "adversarial",
+  "as_of": "2026-05-14",
+  "refined_in_phase": "security_review",
+  "input": {
+   "evidence_query_ids": "50 unknown ids of 200 characters each"
+  },
+  "expected": {
+   "rejected": true,
+   "ids_named": 5,
+   "id_characters": 24,
+   "then": "and 45 more",
+   "longer_id_in_failure_reason": false
+  },
+  "requirements": [
+   "R-001",
+   "D-4",
+   "N-3"
+  ],
+  "linked_security_callouts": [
+   "F-2"
+  ]
+ },
+ {
+  "id": "GD-115",
+  "category": "adversarial",
+  "as_of": "2026-05-14",
+  "input": {
+   "reason_category": [
+    "not_in_data"
+   ],
+   "explanation": "There is no cost column."
+  },
+  "expected": {
+   "rejected": true,
+   "reply": "the form line",
+   "raises": false,
+   "run_continues": true
+  },
+  "requirements": [
+   "R-002",
+   "D-3"
+  ],
+  "linked_security_callouts": [
+   "F-3"
+  ],
+  "refined_in_phase": "security_review"
  }
 ]

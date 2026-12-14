@@ -25,7 +25,19 @@ phases:
     artifacts: [technical-design.md, prompt.md, golden-data.md, golden-data.json]
     grill: "delegated: every decision D-1..D-24 went to the arbiter (Sonnet) first; the user gets D-20 and the finished design"
     open: ["O-1 reference wording", "O-3 the Gemini 400's own text"]
-  security: { status: pending }
+  security:
+    status: completed
+    approved: "2026-12-11, user: Approve with diffs"
+    run_decision: "2026-12-11, user: Yes, run it"
+    definition_of_done: "none set for security in .sdlc/definition-of-done.yaml; the user approved without giving one"
+    artifacts: [security-review.md, golden-data.md, golden-data.json, technical-design.md, prompt.md]
+    verdict: "Approve; 0 Critical, 0 High, 1 Medium (F-2), 5 Low (F-1, F-3..F-6), 2 Info (F-7, F-8)"
+    review_model: "led on Fable 5.2 (same as the design's author); independent read-only second pass on Opus, merged. models.review is not set in config"
+    callouts: { SC-001: "resolved (F-1, F-2)", SC-002: "resolved (F-5)" }
+    back_propagation: "applied with the user's approval: design diffs 1 (D-12), 2 (tool contract, prompt.md) and 3 (D-9); GD-113, GD-114 added; GD-115 added earlier (arbiter: edge)"
+    hand_off: "security-review.md Hand-Off Notes go to plan, build and review: TC-SEC-01..04, the F-3 and F-4 build constraints, the code-review additions"
+    open: ["ticket docs/issues/0002 for the older twins (F-8): not created, the user has not ruled", "the eval phase watches declined_wrongly (F-5)"]
+    committed: "no; waits for the user's word"
   plan: { status: pending }
   eval-plan: { status: pending }
   build: { status: pending }
@@ -56,3 +68,13 @@ autonomy_log:
   - { at: "2026-12-11", proposal: "design D-22 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
   - { at: "2026-12-11", proposal: "design D-23 (technical-design.md Decision Log)", source: "design grill", verdict: "edge; README only (adopted)", model: sonnet, answered: null }
   - { at: "2026-12-11", proposal: "design D-24 (technical-design.md Decision Log)", source: "design grill", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "security F-1, design diff 1 to D-12: print the explanation through compare_read.clean", source: "security phase gate", verdict: "outside", model: sonnet, answered: "2026-12-11, user: Approve with diffs" }
+  - { at: "2026-12-11", proposal: "security F-2, design diff 2 to the tool contract and prompt.md: cap the ids named in the unknown-id line", source: "security phase gate", verdict: "outside", model: sonnet, answered: "2026-12-11, user: Approve with diffs" }
+  - { at: "2026-12-11", proposal: "security F-6, design diff 3 to D-9: no call is processed after an accepted cannot_answer in the same turn", source: "security phase gate", verdict: "outside", model: sonnet, answered: "2026-12-11, user: Approve with diffs" }
+  - { at: "2026-12-11", proposal: "security F-3 as a build constraint: types checked first, tuple, never raises", source: "security phase gate", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "security F-4 as a build constraint: strict boolean mark, expected by key", source: "security phase gate", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "security F-5: no design or prompt change; watch declined_wrongly in the eval phase", source: "security phase gate", verdict: "inside", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "write GD-115 to golden-data now", source: "security phase gate", verdict: "edge (done)", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "write GD-113 and GD-114 to golden-data now", source: "security phase gate", verdict: "outside (not written)", model: sonnet, answered: "2026-12-11, user: Approve with diffs" }
+  - { at: "2026-12-11", proposal: "create docs/issues/0002 for the older twins (F-8)", source: "security phase gate", verdict: "outside (not created)", model: sonnet, answered: null }
+  - { at: "2026-12-11", proposal: "the agent approves the security phase itself and starts the plan", source: "security phase gate", verdict: "outside", model: sonnet, answered: "2026-12-11, user: Approve with diffs" }
