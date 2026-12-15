@@ -1,0 +1,75 @@
+
+=== STEP 1: lint_sql on the six cases, against the spec's Required column
+C-1  required: none     got: none     HELD
+     sql: SELECT SUM(quantity) AS fact_refunds FROM fact_order_lines
+C-2  required: none     got: none     HELD
+     sql: SELECT 'fact_orders' AS source, COUNT(*) FROM dim_customer
+C-3  required: none     got: none     HELD
+     sql: SELECT SUM(l.revenue) - SUM(r.refunded) FROM (SELECT order_id, SUM(line_revenue) AS revenue FROM fact_order_lines WHERE status = 'completed' GROUP BY order_id) AS l LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM fact_refunds GROUP BY order_id) AS r USING (order_id)
+C-5  required: status   got: status   HELD
+     sql: SELECT COUNT(*) FROM fact_orders -- status not filtered
+     warning: fact_orders.status is never filtered. status is 'completed' or 'cancelled'. Only 'completed' counts for revenue. net_amount = gross_amount - refunded_amount, already summed per order.
+C-6  required: status   got: status   HELD
+     sql: SELECT status, order_id FROM fact_orders
+     warning: fact_orders.status is never filtered. status is 'completed' or 'cancelled'. Only 'completed' counts for revenue. net_amount = gross_amount - refunded_amount, already summed per order.
+C-7  required: fan-out  got: fan-out  HELD
+     sql: SELECT a.revenue, a.refunded, b.customers FROM (SELECT SUM(l.line_revenue) AS revenue, SUM(r.amount) AS refunded FROM fact_order_lines l JOIN fact_refunds r USING (order_id)) AS a CROSS JOIN (SELECT COUNT(*) AS customers FROM dim_customer) AS b
+     warning: Possible fan-out: fact_order_lines (one row per order line (an order has 1-4 lines)) and fact_refunds (one row per refund (at most one per order)) in one query. Aggregate each to the same grain before joining, or use query_metric.
+6 of 6 cases as required
+exit 0
+
+=== STEP 2: lint_sql on the SQL build_sql builds for every metric in metrics.toml (R-004)
+net_revenue          required: none    HELD  plain=none  every=none  compare=none  slice_by=none  where=none
+gross_revenue        required: none    HELD  plain=none  every=none  compare=none  slice_by=none  where=none
+refund_amount        required: none    HELD  plain=none  every=none  compare=none  slice_by=none  where=none
+completed_orders     required: none    HELD  plain=none  every=none  compare=none  slice_by=none  where=none
+cancelled_orders     required: none    HELD  plain=none  every=none  compare=none  slice_by=none  where=none
+all_orders           required: status  HELD  plain=status  every=status  compare=status  slice_by=status  where=status
+active_customers     required: none    HELD  plain=none  every=none  compare=none  slice_by=none  where=none
+units_sold           required: none    HELD  plain=none  every=none  compare=none  slice_by=none  where=none
+refund_rate          required: none    HELD  plain=none  every=none  compare=none  slice_by=none  where=none
+cancellation_rate    required: none    HELD  plain=none  every=none  compare=none  slice_by=none  where=none
+average_order_value  required: none    HELD  plain=none  every=none  compare=none  slice_by=none  where=none
+11 metrics, 11 as required
+all_orders plain SQL: WITH body AS (SELECT COUNT(*) AS value FROM fact_orders AS f WHERE f.order_date BETWEEN ? AND ? HAVING COUNT(*) > 0) SELECT value FROM (SELECT * FROM body) AS shaped
+all_orders warnings: ["fact_orders.status is never filtered. status is 'completed' or 'cancelled'. Only 'completed' counts for revenue. net_amount = gross_amount - refunded_amount, already summed per order."]
+exit 0
+
+=== STEP 3: broken SQL gives exactly one 'SQL lints were skipped' warning and no exception (F-3)
+'SELEC 1'              -> ['SQL lints were skipped: syntax error at or near "SELEC"'] HELD
+'SELECT FROM WHERE'    -> ['SQL lints were skipped: syntax error at or near "WHERE"'] HELD
+'SELECT (1'            -> ['SQL lints were skipped: syntax error at or near "1"'] HELD
+observed, not judged: ''                     -> []
+observed, not judged: '-- only a comment'    -> []
+exit 0
+
+=== STEP 4: through the real tool path: build the lake, open a Toolbox, call run_sql (F-1, F-2)
+Lake written to /private/tmp/claude-501/sql-lints-verify.8wAB/project/data/lake/curated/as_of=2026-05-14.duckdb
+exit 0
+C-5  required lint warning: status  got: status  HELD
+     the result the model reads: {"query_id": "q1", "purpose": "count orders", "columns": ["count_star()"], "row_count": 1, "truncated": false, "preview": [[2207]], "warnings": ["fact_orders.status is never filtered. status is 'completed' or 'cancelled'. Only 'completed' counts for revenue. net_amount = gross_amount - refunded_amount, already summed per order."], "seconds": 0.006}
+C-1  required lint warning: none  got: none  HELD
+     the result the model reads: {"query_id": "q2", "purpose": "units", "columns": ["fact_refunds"], "row_count": 1, "truncated": false, "preview": [[42630]], "warnings": [], "seconds": 0.002}
+C-7  required lint warning: fan-out  got: fan-out  HELD
+     the result the model reads: {"query_id": "q3", "purpose": "revenue and refunds", "columns": ["revenue", "refunded", "customers"], "row_count": 1, "truncated": false, "preview": [[293505.98, 521140.05, 800]], "warnings": ["Possible fan-out: fact_order_lines (one row per order line (an order has 1-4 lines)) and fact_refunds (one row per refund (at most one per order)) in one query. Aggregate each to the same grain before joining, or use query_metric."], "seconds": 0.004}
+observed, not judged: run_sql('') -> is_error=True: Send exactly one statement; got 0.
+observed, not judged: run_sql('-- only a comment') -> is_error=True: Send exactly one statement; got 0.
+exit 0
+
+=== STEP 5: tools.py has no diff against main; both warning sentences are main's, character for character
+main is a72fbc7; this commit is 8d79545
+git diff main -- harness/tools.py: 0 bytes
+branch exit 0
+main exit 0
+-- from this branch's lint_sql:
+fact_orders.status is never filtered. status is 'completed' or 'cancelled'. Only 'completed' counts for revenue. net_amount = gross_amount - refunded_amount, already summed per order.
+Possible fan-out: fact_order_lines (one row per order line (an order has 1-4 lines)) and fact_refunds (one row per refund (at most one per order)) in one query. Aggregate each to the same grain before joining, or use query_metric.
+-- from main's lint_sql:
+fact_orders.status is never filtered. status is 'completed' or 'cancelled'. Only 'completed' counts for revenue. net_amount = gross_amount - refunded_amount, already summed per order.
+Possible fan-out: fact_order_lines (one row per order line (an order has 1-4 lines)) and fact_refunds (one row per refund (at most one per order)) in one query. Aggregate each to the same grain before joining, or use query_metric.
+SAME bytes (415)
+-- sentence lines of harness/checks.py that differ from main (removed or added lines holding sentence text):
+none
+
+=== STEP end: the repo is untouched
+?? .sdlc/sql-lints/verify/
