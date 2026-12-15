@@ -5,9 +5,9 @@ Lints and result checks only warn: the model reads the warning and decides.
 The evidence check is a hard gate: an answer that fails it is sent back.
 """
 
-import re
 from decimal import Decimal
 
+from harness import sql_tree
 from harness.catalog import FAN_OUT_PAIRS, TABLES
 from harness.sql_runner import QueryResult
 
@@ -15,21 +15,24 @@ from harness.sql_runner import QueryResult
 EVIDENCE_TOLERANCE = 0.005
 
 
-def tables_in(sql: str) -> set:
-    lowered = sql.lower()
-    return {name for name in TABLES if re.search(rf"\b{name}\b", lowered)}
-
-
 def lint_sql(sql: str) -> list:
-    """Warn about known traps, using what the catalog says about each table."""
+    """Warn about known traps, using what the catalog says about each table and what the parsed query reads."""
+    try:
+        tree = sql_tree.read(sql)
+        used = sql_tree.tables_read(tree)
+        filtered = sql_tree.condition_columns(tree)
+        joins = sql_tree.direct_joins(tree)
+    except sql_tree.UnreadableSql as unreadable:
+        # R-007: the query has already run; an unread tree costs the lints, never the result.
+        return [f"SQL lints were skipped: {unreadable}"]
     warnings = []
-    used = tables_in(sql)
-    for name in used:
+    # D-8: a fixed order (table name, then catalog pairs), so the model reads the same result on every run.
+    for name in sorted(used & set(TABLES)):
         column = TABLES[name].get("required_filter")
-        if column and not re.search(rf"\b{column}\b", sql.lower()):
+        if column and column not in filtered:
             warnings.append(f"{name}.{column} is never filtered. {TABLES[name]['notes']}")
     for left, right in FAN_OUT_PAIRS:
-        if left in used and right in used:
+        if any(left in joined and right in joined for joined in joins):
             warnings.append(
                 f"Possible fan-out: {left} ({TABLES[left]['grain']}) and {right} "
                 f"({TABLES[right]['grain']}) in one query. Aggregate each to the same grain "

@@ -16,9 +16,10 @@ phases:
   security: { status: skipped, skipped_by: user, verbatim: "Yes", at: 2026-12-15, reason: "the spec found no security callouts" }
   plan: { status: completed, completed_at: 2026-12-15, approval: { by: user, decision: approve, verbatim: "Yes", covers: "the plan; committing tasks.md and progress.yaml; starting T-001" }, tasks: 2, test_cases: 19, arbiter: "sonnet: 6 inside, P-4 edge", artifact: tasks.md }
   eval-plan: { status: skipped, reason: "not AI-driven" }
-  build: { status: in_progress, current_task: T-001, tasks: { T-001: { status: pending }, T-002: { status: pending } } }
+  build: { status: in_progress, current_task: T-002, tasks: { T-001: { status: done, completed_at: 2026-12-15, tests: "TC-001 to TC-018, 40 tests; suite 982 passed", files: [harness/sql_tree.py, harness/checks.py, tests/test_sql_lints.py] }, T-002: { status: pending } } }
   verify: { status: pending }
   review: { status: pending }
 autonomy_log:
   - { at: 2026-12-15, proposal: "design decisions D-1 to D-12", source: design, verdict: "9 inside, D-1 and D-11 edge, D-10 outside", goal: G-1, model: sonnet, answered: 2026-12-15 }
   - { at: 2026-12-15, proposal: "commit the amended spec and contract, the design and progress.yaml", source: design, verdict: edge, goal: G-1, reasons: ["SA-1 names amendments, not a design document"], model: sonnet, answered: 2026-12-15 }
+  - { at: 2026-12-15, proposal: "commit T-001 under SA-1 (sql_tree.py, checks.py, test_sql_lints.py, tasks.md, progress.yaml)", source: build, verdict: inside, goal: G-1, reasons: ["suite 982 passed, run by the arbiter", "no existing test edited; tools.py has no diff against main", "both warning sentences unchanged; code limits hold by reading", "guard script and linter not available, disclosed"], model: sonnet }

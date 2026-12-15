@@ -11,7 +11,7 @@
 
 | ID | Task | Needs | Size | Status |
 |---|---|---|---|---|
-| T-001 | The lints decide from the parsed query | - | M | pending |
+| T-001 | The lints decide from the parsed query | - | M | done (2026-12-15) |
 | T-002 | README says what the lints read and what they miss | T-001 | S | pending |
 
 ## User flows
@@ -67,6 +67,17 @@
 | TC-018 | `checks` no longer has `tables_in`; `harness/tools.py` has no diff against `main` (checked by command at the task's end, not by a test) | D-9, D-2 |
 
 Also required: the whole suite green with `tests/test_guardrails_and_checks.py` and `tests/test_agent_as_of.py` unedited (P-6).
+
+**Status:** done 2026-12-15. TC-001 to TC-018 pass (40 tests in `tests/test_sql_lints.py`); whole suite 982 passed; no existing test edited; `git diff main -- harness/tools.py` is empty.
+
+**Files changed:** `harness/sql_tree.py` (new), `harness/checks.py`, `tests/test_sql_lints.py` (new).
+
+**Build notes:**
+- Seams tested through: `sql_tree.read`, `tables_read`, `condition_columns`, `direct_joins`; `checks.lint_sql`; `Toolbox.run_sql`. `sql_tree._parse` is the one patched seam (P-4).
+- The tree matched the design's description. `direct_joins` returns one set per `JOIN` node as designed, so a chain `a JOIN b JOIN c` gives two sets (the whole chain and the inner join); `lint_sql` asks whether any set holds a pair, so each pair still warns once.
+- Beyond the design's wording: `read` also covers a `duckdb.Error` raised by the parse step (collapsed to one line), and the readers raise `UnreadableSql("unexpected parse tree")` for a table, column or join node of the wrong shape, by explicit checks and not by catching `KeyError` or `TypeError`.
+- Red first: 27 of the 40 new tests failed before the code was written. The 13 that passed against the text version pin behaviour it already had: C-7 (TC-011), TC-012, TC-013, TC-015 and TC-016.
+- Not run: BoB's guard script (not found on this machine) and a linter for the code limits (the project has none); the limits were checked by reading.
 
 ## T-002: README says what the lints read and what they miss
 
