@@ -13,10 +13,10 @@ source_control: { branch: feature/sql-lints, base_branch: main, created_at: 2026
 phases:
   spec: { status: completed, completed_at: 2026-12-07, approval: { by: user, decision: approve, verbatim: "Yes, approve", answers: { Q-A: "DuckDB's own parser, no new dependency", Q-B: "any condition on the column, anywhere in the query", Q-C: "direct join in one FROM only", Q-D: "one warning that lints were skipped", Q-E: "offline now; real-model run decided at the merge" } }, artifact: feature-spec.md }
   design: { status: completed, completed_at: 2026-12-15, approval: { by: user, decision: approve, verbatim: "Approved", covers: "the design; R-004 reworded to except all_orders (D-10); harness/sql_tree.py and tests/test_sql_lints.py added to G-1 and G-2; committing the records" }, spec_amendments: { at: 2026-12-15, by: user, verbatim: "Yes", items: ["curated table names", "R-004 reworded", "C-4 dropped, C-7 kept", "G-3 reworded"] }, grill: { rounds: 1, decisions: 12, answered_by: "arbiter (sonnet): 9 inside, 2 edge, 1 outside" }, prototype: "six cases and 10 of 11 metrics as required; all_orders warns", artifact: technical-design.md }
-  security: { status: pending }
-  plan: { status: pending }
+  security: { status: skipped, skipped_by: user, verbatim: "Yes", at: 2026-12-15, reason: "the spec found no security callouts" }
+  plan: { status: completed, completed_at: 2026-12-15, approval: { by: user, decision: approve, verbatim: "Yes", covers: "the plan; committing tasks.md and progress.yaml; starting T-001" }, tasks: 2, test_cases: 19, arbiter: "sonnet: 6 inside, P-4 edge", artifact: tasks.md }
   eval-plan: { status: skipped, reason: "not AI-driven" }
-  build: { status: pending }
+  build: { status: in_progress, current_task: T-001, tasks: { T-001: { status: pending }, T-002: { status: pending } } }
   verify: { status: pending }
   review: { status: pending }
 autonomy_log:
