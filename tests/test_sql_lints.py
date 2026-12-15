@@ -5,6 +5,7 @@ These tests use the curated table names and never the `warehouse_tables` fixture
 
 import json
 from datetime import date
+from pathlib import Path
 
 import duckdb
 import pytest
@@ -18,6 +19,7 @@ from harness.tools import Toolbox
 from tests.legacy_metric_sql import PROJECT_METRICS
 
 MAY_14 = date(2026, 5, 14)
+README = Path(__file__).resolve().parents[1] / "README.md"
 
 # Today's two sentences in full (P-7); the existing tests check only fragments of them.
 STATUS_WARNING = ("fact_orders.status is never filtered. status is 'completed' or 'cancelled'. "
@@ -239,3 +241,28 @@ def test_run_sql_carries_the_lint_warnings_the_model_reads(curated_lake, limits)
 # TC-018 (D-9): the other half, no diff in harness/tools.py, is checked by command at the task's end.
 def test_checks_no_longer_has_tables_in():
     assert not hasattr(checks, "tables_in")
+
+
+# TC-019 (R-008, D-12): the README's own section says what the lints read and each known limit.
+def test_readme_says_what_the_lints_read_and_what_they_miss():
+    readme = README.read_text(encoding="utf-8")
+    heading = "## SQL lints: what they read and what they miss\n"
+    assert heading in readme
+    section = readme.split(heading)[1].split("\n## ")[0]
+    for phrase in (
+        "parsed query",
+        "`harness/sql_tree.py`",
+        "**Required filter.**",
+        "**Fan-out.**",
+        "`SQL lints were skipped: <reason>`",
+        "inside any subquery",
+        "`COUNT(*) FILTER (WHERE status = ...)`",
+        "`CASE WHEN status = ...`",
+        "`status` condition on `fact_order_lines`",
+        "`UNION` with one unfiltered half",
+        "carried through a subquery or `WITH` block",
+        "`WITH` block named like a curated view",
+    ):
+        assert phrase in section, phrase
+    verification_row = next(line for line in readme.splitlines() if line.startswith("| Verification |"))
+    assert "`harness/sql_tree.py`" in verification_row

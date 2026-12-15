@@ -12,7 +12,7 @@
 | ID | Task | Needs | Size | Status |
 |---|---|---|---|---|
 | T-001 | The lints decide from the parsed query | - | M | done (2026-12-15) |
-| T-002 | README says what the lints read and what they miss | T-001 | S | pending |
+| T-002 | README says what the lints read and what they miss | T-001 | S | done (2026-12-15) |
 
 ## User flows
 
@@ -91,6 +91,16 @@ Also required: the whole suite green with `tests/test_guardrails_and_checks.py` 
 | Test | Proves | Covers |
 |---|---|---|
 | TC-019 | The README names the parsed query, both lints, the skip warning, `harness/sql_tree.py`, and each of the five known limits | R-008 |
+
+**Status:** done 2026-12-15. TC-019 passes (41 tests in `tests/test_sql_lints.py`); whole suite 983 passed; no existing test edited; no production code changed.
+
+**Files changed:** `README.md`, `tests/test_sql_lints.py`.
+
+**Build notes:**
+- Seam tested through: the text of `README.md`, read by TC-019 inside the new section "SQL lints: what they read and what they miss" and in the architecture table's Verification row. It catches a missing statement; it cannot tell whether a statement is true, so each one was also run against `checks.lint_sql` by hand (17 queries: the five limits, an alias, a string and a comment, a comma join, a chain, a subquery condition, a wrong value, broken SQL).
+- Red first: TC-019 failed on its first assertion, the section heading missing from the README, before the README was edited.
+- Beyond the task's list, all true of the code: the section says a condition inside any subquery or `WITH` block counts as filtering the table (the T-001 arbiter's suggestion; R-002, D-5), that the compared value is not checked, that `query_metric` results are not linted (`tools.py`), and that lints only warn (I-6).
+- Not run: BoB's guard script and a linter, as in T-001.
 
 ## Requirement and decision map
 
