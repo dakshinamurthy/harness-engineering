@@ -5,13 +5,16 @@ goals:
   - id: G-1
     goal: The two existing lints work from the parsed query, not its text.
     checks: ["pytest green", "R-001, R-002, R-003, R-007 tests pass"]
-    modules: [harness/checks.py, harness/tools.py]
+    # harness/sql_tree.py added with the design (user, 2026-12-15: "Approved").
+    modules: [harness/checks.py, harness/tools.py, harness/sql_tree.py]
   - id: G-2
     goal: Each lint has at least one case the text version got wrong and the new one gets right.
-    checks: ["pytest green", "C-1 to C-7 tests pass"]
-    modules: [tests/test_guardrails_and_checks.py]
+    checks: ["pytest green", "C-1 to C-3 and C-5 to C-7 tests pass"]
+    # tests/test_sql_lints.py added with the design (user, 2026-12-15: "Approved").
+    modules: [tests/test_guardrails_and_checks.py, tests/test_sql_lints.py]
   - id: G-3
-    goal: The metric-SQL exemption is no longer needed, or is kept with a stated reason.
+    # Reworded 2026-12-15 (user: "Yes"): the exemption was already removed by the metric layer.
+    goal: The SQL the harness builds for each metric passes the lints with no exemption, or an exemption is kept with a stated reason.
     checks: ["R-004 tests pass"]
     modules: [harness/checks.py, README.md]
 
@@ -46,7 +49,7 @@ standing_approvals:
 
 verified_means:
   - The suite is green on the commit.
-  - "`lint_sql` run from the command line on C-1 to C-7 and on each catalog metric gives the required result."
+  - "`lint_sql` run from the command line on the six cases (C-1 to C-3, C-5 to C-7) and on the built SQL of each metric in metrics.toml gives the required result."
   - "The real-model run is the user's; whether it is a merge condition is the user's decision at the merge (Q-E)."
 
 instruction_check:

@@ -215,6 +215,39 @@ not a defined metric."
 `compare` refuses to compare a scorecard from before the metric layer (no `data_source`, so the
 warehouse) with a curated one, or two scorecards where any question was answered as of another date.
 
+## SQL lints: what they read and what they miss
+
+After `run_sql` runs a query, two lints add warnings to the result the model reads. They only warn:
+no query is blocked, and the model decides what to do. `query_metric` results are not linted.
+
+The lints read the parsed query: the tree DuckDB's own parser builds from the SQL, read by
+`harness/sql_tree.py`. The query is only parsed again, not run. A table or column name that appears
+only in an alias, a string or a comment does not count.
+
+- **Required filter.** For each table the query reads in a `FROM` or `JOIN` whose catalog entry names
+  a required filter (today `fact_orders.status`), the lint looks for a column of that name in a
+  `WHERE`, `HAVING`, `JOIN ... ON` or `USING`. With none, it warns that the column is never filtered.
+  A condition on the column inside any subquery or `WITH` block of the query counts as filtering the
+  table. The value compared against is not checked, so `status = 'cancelled'` passes.
+- **Fan-out.** For each pair of tables the catalog lists at different grains (today `fact_order_lines`
+  and `fact_refunds`), the lint warns when one join reads both directly: a `JOIN`, a comma join, or a
+  chain of joins with other tables between them. Summing each table in its own subquery and joining
+  the subqueries gives no warning.
+
+If the tree cannot be produced or read, the result carries one warning,
+`SQL lints were skipped: <reason>`, in place of the lint warnings, and is returned as usual.
+
+Known limits:
+
+- A filter written as `COUNT(*) FILTER (WHERE status = ...)` or `CASE WHEN status = ...` still gets
+  the status warning.
+- A `status` condition on `fact_order_lines` silences the warning for `fact_orders`: the lint matches
+  the column's name, not the table it belongs to.
+- A `UNION` with one unfiltered half is not caught.
+- A table carried through a subquery or `WITH` block without being summed, then joined to its pair, is
+  not caught.
+- A `WITH` block named like a curated view counts as that view.
+
 ## Where each harness layer lives
 
 | Layer | File | What it does |
@@ -223,7 +256,7 @@ warehouse) with a curated one, or two scorecards where any question was answered
 | Metric queries | `harness/metric_query.py` | Checks a metric request and builds its parameterised SQL |
 | Tools | `harness/tools.py` | `list_tables`, `describe_table`, `query_metric`, `run_sql`, `submit_answer`, `cannot_answer` |
 | Guardrails | `harness/sql_runner.py` | Read-only connection, single SELECT, timeout, row cap |
-| Verification | `harness/checks.py`, `harness/answer_figures.py` | SQL lints from the catalog, result checks, evidence check on the headline; the figures an answer states, checked against the cited results |
+| Verification | `harness/checks.py`, `harness/sql_tree.py`, `harness/answer_figures.py` | SQL lints from the catalog and the parsed query, result checks, evidence check on the headline; the figures an answer states, checked against the cited results |
 | Loop and budgets | `harness/loop.py` | Step, error and submit budgets; nudges; the answer gate |
 | Model retries | `harness/model_retry.py` | Which refusals are temporary, how long to wait, when to give up |
 | Models | `harness/models/` | One adapter per provider, keeping native message history |
