@@ -55,3 +55,28 @@ def scripted_model(turns: list) -> FunctionModel:
 def _summary(part) -> tuple:
     return (type(part).__name__, getattr(part, "tool_name", None), getattr(part, "outcome", None),
             getattr(part, "content", None))
+
+
+def retried(model: FunctionModel):
+    """What stands in for `open_model` in a test: the scripted model inside the real `RetryingModel`."""
+    from pydantic_agent.models import RetryingModel
+
+    return lambda profile, limits, trace, waited: RetryingModel(model, profile.api_key, limits, trace, waited)
+
+
+def scripted_ask(monkeypatch, config_file, turns: list, **ask_arguments) -> tuple:
+    """Run the second version's `ask` on a project folder with a scripted model in place of `open_model`.
+
+    Returns (RunResult, the trace's events, the scripted model). Quiet unless `echo=True` is passed;
+    the trace lands under the project's own `runs/`, so the caller's project must be a `tmp_path`.
+    """
+    import json
+
+    from harness.config import load_config
+    from pydantic_agent import app
+
+    model = scripted_model(turns)
+    monkeypatch.setattr("pydantic_agent.app.open_model", retried(model))
+    question = ask_arguments.pop("question", "EMEA March?")
+    result, path = app.ask(load_config(config_file), question, **{"echo": False, **ask_arguments})
+    return result, [json.loads(line) for line in path.read_text().splitlines()], model

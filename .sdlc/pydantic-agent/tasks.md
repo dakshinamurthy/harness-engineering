@@ -177,7 +177,7 @@ git diff --name-only main -- harness/ tests/
 | Field | Value |
 |:------|:------|
 | **Blocked by** | T-001 (the gate module, `AgentVersion`), T-002 (the package, the scripted model, `open_model`) |
-| **Status** | pending |
+| **Status** | done (2026-12-16; suite 1163 passed: 1095 + 68 new) |
 | **Size** | M |
 | **Test cases (written first)** | TC-040, TC-041, TC-042, TC-043, TC-044, TC-045, TC-046, TC-047, TC-048, TC-049, TC-050, TC-051, TC-SEC-02b, TC-SEC-03a, TC-SEC-07 |
 | **Requirements** | R-002, R-003, R-004, R-005, R-006, R-010; N-3, N-4 |
@@ -199,18 +199,18 @@ git diff --name-only main -- harness/ tests/
 | `tests/test_pydantic_ask.py` (new) | TC-042, TC-044 to TC-050, TC-SEC-02b |
 
 **Acceptance criteria.**
-- [ ] The model is offered exactly six tools whose names, descriptions and schemas equal `TOOL_SPECS` (TC-040). The system text equals `harness.loop.system_prompt(metrics, as_of)` (TC-042).
-- [ ] Every data tool call goes through `Toolbox.call`. No module in `pydantic_agent/` imports `duckdb`; the only connection comes from `harness.sql_runner.connect` (TC-043, TC-SEC-07, I-7).
-- [ ] A failed data call raises `ToolFailed(outcome.content)`: the harness's text, unchanged, and it counts as one failed tool call (D-6).
-- [ ] Arguments that arrive as the marker object (design D-5, A-1) give `ToolFailed("Arguments must be a JSON object.")`; any exception from `Toolbox.call` gives `ToolFailed(f"{name} failed: {type name}: {clean(text, 80)}")`; the validator checks for an object before the gate reads anything. Each counts once and raises nothing (TC-SEC-03a, F-3).
-- [ ] The validator calls `form_problem`, then `evidence_problem` (or `decline_problem`), and sends back `"Answer rejected: " + problem`. An unbacked headline is never accepted (TC-045, N-3).
-- [ ] A gate-accepted answer is pending in `RunState`. `run.py` sets `status` and `answer` only from the framework's final result. The validator never sets `RunResult.status`. A dropped answer is traced as `answer_superseded` and not counted (TC-SEC-02b, F-2).
-- [ ] After an accepted `cannot_answer`, a data tool in the same turn returns `harness.loop.ALREADY_ACCEPTED` without calling `Toolbox` and without counting (TC-051).
-- [ ] The trace holds the first version's event kinds and fields, in order. Nothing writes `repr(node)`, the message list or a `ModelResponse` to it. Model-written values in an echo summary go through `clean(value, 80)` (TC-047, F-6).
-- [ ] `RunResult` counts as the Data model section says: `tool_calls` includes finishing and failed calls; `recovered_tool_calls` is 0 (TC-048).
-- [ ] A profile that sets `recover_text_tool_calls = true` or `fallbacks` still runs; `ask` writes one `setting_ignored` trace event whose summary is echoed (TC-050, P-7).
-- [ ] The agent is built with `end_strategy` left at `'graceful'`, data tools `async` and `sequential=True`, tool functions returning plain `str`, and no `parallel_execution_mode`, `capabilities`, `toolsets`, MCP or `instrument` (TC-041).
-- [ ] N-3 and N-4 still hold. Whole suite green offline. Code limits hold; each new file under 300 lines. `harness/` unchanged since T-001.
+- [x] The model is offered exactly six tools whose names, descriptions and schemas equal `TOOL_SPECS` (TC-040). The system text equals `harness.loop.system_prompt(metrics, as_of)` (TC-042).
+- [x] Every data tool call goes through `Toolbox.call`. No module in `pydantic_agent/` imports `duckdb`; the only connection comes from `harness.sql_runner.connect` (TC-043, TC-SEC-07, I-7).
+- [x] A failed data call raises `ToolFailed(outcome.content)`: the harness's text, unchanged, and it counts as one failed tool call (D-6).
+- [x] Arguments that arrive as the marker object (design D-5, A-1) give `ToolFailed("Arguments must be a JSON object.")`; any exception from `Toolbox.call` gives `ToolFailed(f"{name} failed: {type name}: {clean(text, 80)}")`; the validator checks for an object before the gate reads anything. Each counts once and raises nothing (TC-SEC-03a, F-3).
+- [x] The validator calls `form_problem`, then `evidence_problem` (or `decline_problem`), and sends back `"Answer rejected: " + problem`. An unbacked headline is never accepted (TC-045, N-3).
+- [x] A gate-accepted answer is pending in `RunState`. `run.py` sets `status` and `answer` only from the framework's final result. The validator never sets `RunResult.status`. A dropped answer is traced as `answer_superseded` and not counted (TC-SEC-02b, F-2).
+- [x] After an accepted `cannot_answer`, a data tool in the same turn returns `harness.loop.ALREADY_ACCEPTED` without calling `Toolbox` and without counting (TC-051).
+- [x] The trace holds the first version's event kinds and fields, in order. Nothing writes `repr(node)`, the message list or a `ModelResponse` to it. Model-written values in an echo summary go through `clean(value, 80)` (TC-047, F-6).
+- [x] `RunResult` counts as the Data model section says: `tool_calls` includes finishing and failed calls; `recovered_tool_calls` is 0 (TC-048).
+- [x] A profile that sets `recover_text_tool_calls = true` or `fallbacks` still runs; `ask` writes one `setting_ignored` trace event whose summary is echoed (TC-050, P-7).
+- [x] The agent is built with `end_strategy` left at `'graceful'`, data tools `async` and `sequential=True`, tool functions returning plain `str`, and no `parallel_execution_mode`, `capabilities`, `toolsets`, MCP or `instrument` (TC-041).
+- [x] N-3 and N-4 still hold. Whole suite green offline. Code limits hold; each new file under 300 lines. `harness/` unchanged since T-001.
 
 **Must not.** Enforce a limit or map a failure reason beyond what these tests need (that is T-004): a run that would hit a limit may simply continue to the framework's own end in this task. Write `pydantic_agent/__main__.py` (T-005). Edit `models.py` except to fix a defect a test here exposes, which is reported. Copy any gate or tool code out of `harness/`. Edit any `harness/` file or existing test.
 
@@ -221,7 +221,7 @@ git diff --name-only main -- harness/ tests/
 wc -l pydantic_agent/*.py
 ```
 
-**Files changed:** *(filled in by the build)*
+**Files changed:** `pydantic_agent/tools.py` (new, 136 lines), `pydantic_agent/run.py` (new, 105), `pydantic_agent/app.py` (new, 64), `tests/test_pydantic_tools.py` (new, 225), `tests/test_pydantic_ask.py` (new, 296), `tests/pydantic_support.py` (+25: `retried`, `scripted_ask`). Build notes: (1) TC-SEC-03a follows design D-5 (A-1) over the test-plan row: a finishing tool with non-object arguments is one rejected finish, not a failed tool call. (2) `RunState` also holds `pending` (D-7) and `handled_calls` (D-11). (3) The framework budgets of D-8 are passed to `agent.iter(retries=...)` in `run.py`. (4) Nudge counting, stops, failed endings and reason texts are left to T-004; until then a framework error leaves `ask` unmapped.
 
 ---
 
