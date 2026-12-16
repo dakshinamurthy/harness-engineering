@@ -37,7 +37,7 @@ graph LR
 
 | ID | Title | Blocked by | Wave | Size | Status |
 |----|-------|-----------|------|------|--------|
-| T-001 | Both versions can share the gate, the eval run and the command line | None | 1 | M | pending |
+| T-001 | Both versions can share the gate, the eval run and the command line | None | 1 | M | done |
 | T-002 | PydanticAI is installed, its facts are proven, and each profile opens a model | None (built after T-001) | 2 | M | pending |
 | T-003 | The second version answers and declines by the harness's gate | T-001, T-002 | 3 | M | pending |
 | T-004 | The second version stops and fails by the harness's rules | T-003 | 4 | M | pending |
@@ -65,7 +65,7 @@ Every other file belongs to one task.
 | Field | Value |
 |:------|:------|
 | **Blocked by** | None |
-| **Status** | pending |
+| **Status** | done |
 | **Size** | M |
 | **Test cases (written first)** | TC-001, TC-002, TC-003, TC-004, TC-005, TC-006, TC-007, TC-008, TC-009, TC-010, TC-011 |
 | **Requirements** | The harness side of R-001, R-005, R-006, R-011; N-2, N-5 |
@@ -89,15 +89,15 @@ Every other file belongs to one task.
 | `tests/test_agent_version.py` (new) | TC-006 to TC-011 |
 
 **Acceptance criteria.**
-- [ ] TC-001 to TC-011 were written first, seen failing, and pass.
-- [ ] The 991 existing tests pass. `git diff --name-only main -- tests/` lists no existing file (CK-2).
-- [ ] The three tests the design names still pass as they are: `tests/test_loop.py:236-243` (one `_cited_results` call per submit), `tests/test_loop.py:247` (the docstring), `tests/test_cannot_answer.py:312` (`loop.NUDGE`).
-- [ ] Every message the gate returns is character for character today's (I-4). The moved code is moved, not copied: `loop.py` no longer defines it (TC-004).
-- [ ] `git diff --name-only main -- harness/` lists exactly the six files above (CK-3, N-5, I-6).
-- [ ] `setup_record` is unchanged (`tests/test_scorecard.py:196` pins it). `schema_version` stays 1. Scorecard file names are unchanged.
-- [ ] `python -m harness --help` still starts `usage: harness`; every existing `harness: error:` line is unchanged.
-- [ ] Nothing in `harness/` imports `pydantic_agent` or `pydantic_ai` (TC-011).
-- [ ] Code limits hold (CK-5). `run_evals` has six parameters and a `limit:` comment saying why.
+- [x] TC-001 to TC-011 were written first, seen failing, and pass.
+- [x] The 991 existing tests pass. `git diff --name-only main -- tests/` lists no existing file (CK-2).
+- [x] The three tests the design names still pass as they are: `tests/test_loop.py:236-243` (one `_cited_results` call per submit), `tests/test_loop.py:247` (the docstring), `tests/test_cannot_answer.py:312` (`loop.NUDGE`).
+- [x] Every message the gate returns is character for character today's (I-4). The moved code is moved, not copied: `loop.py` no longer defines it (TC-004).
+- [x] `git diff --name-only main -- harness/` lists exactly the six files above (CK-3, N-5, I-6).
+- [x] `setup_record` is unchanged (`tests/test_scorecard.py:196` pins it). `schema_version` stays 1. Scorecard file names are unchanged.
+- [x] `python -m harness --help` still starts `usage: harness`; every existing `harness: error:` line is unchanged.
+- [x] Nothing in `harness/` imports `pydantic_agent` or `pydantic_ai` (TC-011).
+- [x] Code limits hold (CK-5). `run_evals` has six parameters and a `limit:` comment saying why.
 
 **Must not.** Install anything. Import `pydantic_ai`. Edit any existing test file. Touch any `harness/` file outside the six. Change the prompt, a tool description, a gate message or `setup_record`. Create `pydantic_agent/`.
 
@@ -108,7 +108,7 @@ git diff --name-only main -- harness/ tests/
 .venv/bin/python -m harness --help
 ```
 
-**Files changed:** *(filled in by the build)*
+**Files changed:** `harness/answer_gate.py` (new), `harness/loop.py`, `harness/app.py`, `harness/evals.py`, `harness/__main__.py`, `harness/compare.py`, `tests/test_answer_gate.py` (new), `tests/test_agent_version.py` (new). Whole suite on 2026-12-16: 1026 passed (991 existing, unedited, plus 35 new). Arbiter (Sonnet): inside. Not run: BoB's guard script, which was not found on this machine. `_print_comparison` and `_init_lake` gained a `name` parameter so every `error:` line carries the version's name.
 
 ---
 

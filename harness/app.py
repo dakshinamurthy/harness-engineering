@@ -1,6 +1,8 @@
 """Wires one question through the harness: curated file, metrics, tools, model, trace, loop."""
 
+from dataclasses import dataclass
 from datetime import date
+from typing import Callable
 
 from harness.config import Config, public_profile
 from harness.lake import curated_file
@@ -40,6 +42,20 @@ def ask(config: Config, question: str, echo: bool = True, trace_label: str = "",
     elif result.status == CANNOT_ANSWER:
         result.answer = stamped_decline(result.answer, toolbox)
     return result, trace.path
+
+
+@dataclass(frozen=True)
+class AgentVersion:
+    """One version of the agent: the name its command line and scorecards carry, and its `ask`.
+
+    The eval run and the command line take one of these, so a second version reuses both
+    (docs/adr/0004-a-second-agent-version-shares-the-gate-tools-and-evals.md; pydantic-agent design D-3).
+    """
+    name: str
+    ask: Callable[..., tuple]
+
+
+HARNESS = AgentVersion("harness", ask)
 
 
 def stamped_decline(answer: dict, toolbox: Toolbox) -> dict:

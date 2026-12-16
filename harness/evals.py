@@ -7,9 +7,11 @@ strict and cheap. The trace of each run holds the rest (every turn and tool call
 
 import tomllib
 from datetime import date, datetime
+from functools import partial
 from pathlib import Path
+from typing import Callable
 
-from harness.app import ask
+from harness.app import HARNESS, AgentVersion
 from harness.config import Config
 from harness.lake import LakeError, curated_file, parse_as_of
 from harness.loop import RunResult
@@ -139,11 +141,14 @@ def outcome_of(question: dict, expected: float | None, result: RunResult) -> str
     return "correct" if got is not None and is_match(expected, float(got), question) else "wrong_number"
 
 
-def grade_one(config: Config, question: dict, expected: float | None, repeat: int) -> RunRow:
-    """One run of a question, on the curated file of its `as_of` (a date by now, from lake_files)."""
+def grade_one(ask: Callable[..., tuple], question: dict, expected: float | None, repeat: int) -> RunRow:
+    """One run of a question, on the curated file of its `as_of` (a date by now, from lake_files).
+
+    `ask` is the version's, already bound to the config (pydantic-agent design D-3).
+    """
     # The id is in the label because the trace's own slug is cut short, so two long questions could share it (R-012).
     label = f"{question['id']}-r{repeat}"
-    result, trace_path = ask(config, question["question"], echo=False, trace_label=label, as_of=question["as_of"])
+    result, trace_path = ask(question["question"], echo=False, trace_label=label, as_of=question["as_of"])
     got = result.answer.get("headline_value") if result.status == "answered" else None
     outcome = outcome_of(question, expected, result)
     return RunRow(
@@ -189,20 +194,25 @@ def _print_totals(config: Config, rows: list) -> None:
     print(f"Outcomes: {counts}")
 
 
-def _run_all(config: Config, questions: list, expected: list, repeat: int) -> list:
+def _run_all(ask: Callable[..., tuple], questions: list, expected: list, repeat: int) -> list:
     rows = []
     for question, value in zip(questions, expected):
         for number in range(1, repeat + 1):
             # A failed run comes back as a failed row; only a bug raises, and that leaves the scorecard incomplete.
-            row = grade_one(config, question, value, number)
+            row = grade_one(ask, question, value, number)
             _print_row(row, repeat)
             rows.append(row)
     return rows
 
 
-# limit: five parameters; the design adds as_of to run_evals' existing four (D-4, technical-design.md Backend table).
-def run_evals(config: Config, path: Path, only: str = "", repeat: int = 1, as_of: date | None = None) -> list:
-    """Run each selected question `repeat` times, each as of its own date, and write the scorecard. Returns the rows."""
+# limit: six parameters; the design adds as_of to run_evals' existing four (D-4, technical-design.md Backend table),
+# and pydantic-agent adds the version to run, keyword-only so no caller passes it by position (its design D-3).
+def run_evals(config: Config, path: Path, only: str = "", repeat: int = 1, as_of: date | None = None, *,
+              version: AgentVersion = HARNESS) -> list:
+    """Run each selected question `repeat` times with `version`, each as of its own date, and write the scorecard.
+
+    Returns the rows.
+    """
     # Before the lake lookup and the claim: a bad mark would decide which finish passes (D-13). Every question
     # in the file, not only the one --only selects, so a bad mark does not wait for a full run (review F-1).
     check_questions(load_questions(path))
@@ -216,12 +226,15 @@ def run_evals(config: Config, path: Path, only: str = "", repeat: int = 1, as_of
     expected = [None if _unanswerable(question) else expected_value(config, question) for question in questions]
     setup = setup_record(config, [question["id"] for question in questions], repeat,
                          {question["id"]: question["as_of"].isoformat() for question in questions})
+    # Set here, not in setup_record, whose keys tests/test_scorecard.py pins. A scorecard without the key is
+    # from the first version (pydantic-agent design D-4).
+    setup["agent"] = version.name
     scorecard = scorecard_path(config.root / "evals" / "results", config.model, datetime.now())
     claim(scorecard, setup)
     # --repeat has no upper bound, so the size and target of the run are stated before it starts costing (A3).
     print(f"{len(questions) * repeat} runs ({len(questions)} questions x {repeat}) "
           f"with {config.model.name} ({config.model.model})")
-    rows = _run_all(config, questions, expected, repeat)
+    rows = _run_all(partial(version.ask, config), questions, expected, repeat)
     finish(scorecard, setup, rows)
     print(f"\nScorecard: {scorecard}")
     _print_totals(config, rows)

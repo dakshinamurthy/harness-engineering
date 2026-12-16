@@ -116,7 +116,8 @@ def _notices(old: dict, new: dict) -> list:
     notices = [*_differing("profile", old["profile"], new["profile"]),
                *_differing("limits", old.get("limits", {}), new.get("limits", {})),
                *_differing("repeat", {"repeat": old["repeat"]}, {"repeat": new["repeat"]}),
-               *_differing("answer_checks", _answer_checks(old), _answer_checks(new))]
+               *_differing("answer_checks", _answer_checks(old), _answer_checks(new)),
+               *_differing("agent", _agent(old), _agent(new))]
     old_code, new_code = old.get("code", {}), new.get("code", {})
     # An unknown commit cannot be said to differ from anything; it gets its own notice below.
     if None not in (old_code.get("commit"), new_code.get("commit")):
@@ -128,6 +129,13 @@ def _notices(old: dict, new: dict) -> list:
         if code.get("dirty") is True:
             notices.append({"kind": "dirty", "side": side})
     return notices
+
+
+def _agent(setup: dict) -> dict:
+    """The agent version that wrote the scorecard."""
+    # A scorecard from before the second version has no such key: the first version wrote it
+    # (.sdlc/pydantic-agent/technical-design.md, D-4).
+    return {"agent": setup.get("agent", "harness")}
 
 
 def _answer_checks(setup: dict) -> dict:
