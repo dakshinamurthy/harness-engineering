@@ -79,6 +79,9 @@ def test_condition_columns_finds_a_column_in_where_having_on_and_using(sql):
     "SELECT status FROM fact_orders WHERE order_id > 0",
     "SELECT COUNT(*) FILTER (WHERE status = 'completed') FROM fact_orders",
     "SELECT SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) FROM fact_orders",
+    "SELECT COUNT(*) FROM fact_orders o WHERE o.order_id IN (SELECT status FROM dim_customer)",
+    "SELECT COUNT(*) FROM fact_orders o JOIN dim_customer c ON c.customer_id = (SELECT max(status) FROM dim_product)",
+    "SELECT COUNT(*) FROM fact_orders GROUP BY region HAVING COUNT(*) > (SELECT status FROM dim_customer ORDER BY status)",
 ])
 def test_condition_columns_ignores_the_select_list_filter_and_case(sql):
     assert "status" not in sql_tree.condition_columns(sql_tree.read(sql))
@@ -89,10 +92,20 @@ def test_condition_columns_ignores_the_select_list_filter_and_case(sql):
     "SELECT 1 FROM fact_order_lines l JOIN fact_refunds r USING (order_id)",
     "SELECT 1 FROM fact_order_lines l, fact_refunds r WHERE l.order_id = r.order_id",
     "SELECT 1 FROM Fact_Order_Lines l JOIN dim_product p USING (product_id) LEFT JOIN FACT_REFUNDS r USING (order_id)",
+    # Review finding 4: one of the pair sits in a join nested on the right side.
+    "SELECT 1 FROM fact_order_lines l JOIN (dim_customer c JOIN fact_refunds r ON true) ON true",
 ])
 def test_direct_joins_gives_one_set_holding_the_pair(sql):
     holding = [joined for joined in sql_tree.direct_joins(sql_tree.read(sql)) if PAIR <= joined]
     assert len(holding) == 1
+
+
+# Review finding 4: the whole pair nested on a join's right side. Both the inner and the outer join hold it.
+def test_direct_joins_finds_the_pair_nested_on_the_right_side_of_a_join():
+    sql = "SELECT 1 FROM dim_customer c JOIN (fact_order_lines l JOIN fact_refunds r USING (order_id)) ON true"
+    holding = [joined for joined in sql_tree.direct_joins(sql_tree.read(sql)) if PAIR <= joined]
+    assert len(holding) == 2
+    assert checks.lint_sql(sql) == [FAN_OUT_WARNING]
 
 
 def test_direct_joins_does_not_look_inside_joined_subqueries():
@@ -212,6 +225,30 @@ def test_an_unreadable_tree_gives_one_skip_warning_and_no_exception(monkeypatch)
     assert checks.lint_sql(BOTH) == ["SQL lints were skipped: unexpected parse tree"]
 
 
+# Review finding 5 (design, "Unreadable tree"): only UnreadableSql becomes a skip warning, so a bug in a reader fails loudly.
+def test_an_unexpected_error_from_a_reader_is_not_turned_into_a_skip_warning(monkeypatch):
+    def broken(tree):
+        raise KeyError("a bug in the reader")
+    monkeypatch.setattr(sql_tree, "tables_read", broken)
+    with pytest.raises(KeyError, match="a bug in the reader"):
+        checks.lint_sql(C5)
+
+
+# Review finding 1 (R-002, Q-B): the select list of a subquery inside a condition is not a condition;
+# the subquery's own WHERE still is.
+def test_a_subquery_select_list_inside_where_is_not_a_filter():
+    assert checks.lint_sql(
+        "SELECT COUNT(*) FROM fact_orders o WHERE o.order_id IN (SELECT status FROM dim_customer)"
+    ) == [STATUS_WARNING]
+
+
+def test_a_subquery_inside_where_that_filters_status_still_counts():
+    assert checks.lint_sql(
+        "SELECT COUNT(*) FROM fact_orders "
+        "WHERE order_id IN (SELECT order_id FROM fact_orders WHERE status = 'completed')"
+    ) == []
+
+
 # TC-015 (R-005, P-7)
 def test_both_warning_sentences_are_todays_text_in_full():
     assert checks.lint_sql("SELECT SUM(net_amount) FROM fact_orders") == [STATUS_WARNING]
@@ -262,6 +299,9 @@ def test_readme_says_what_the_lints_read_and_what_they_miss():
         "`UNION` with one unfiltered half",
         "carried through a subquery or `WITH` block",
         "`WITH` block named like a curated view",
+        "`QUALIFY status = ...`",
+        "`SEMI` or `ANTI` join",
+        "`LATERAL` subquery",
     ):
         assert phrase in section, phrase
     verification_row = next(line for line in readme.splitlines() if line.startswith("| Verification |"))

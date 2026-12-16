@@ -45,7 +45,7 @@ def condition_columns(tree: dict) -> set:
             conditions.append(node.get("condition"))
             columns.update(_name(column) for column in _list(node.get("using_columns")))
         for condition in conditions:
-            columns.update(_column(found) for found in _nodes(condition) if found.get("class") == "COLUMN_REF")
+            columns.update(_column(found) for found in _own_nodes(condition) if found.get("class") == "COLUMN_REF")
     return columns
 
 
@@ -71,6 +71,19 @@ def _nodes(value):
     if isinstance(value, list):
         for item in value:
             yield from _nodes(item)
+
+
+def _own_nodes(condition):
+    """Every dict of a condition, stopping at a subquery written inside it."""
+    # Review finding 1: a nested query's select list is not a condition. Its own WHERE, HAVING and
+    # joins are still counted, because condition_columns visits every node of the tree (Q-B).
+    if isinstance(condition, dict):
+        yield condition
+        nested = "subquery" if condition.get("class") == "SUBQUERY" else None
+        condition = [value for key, value in condition.items() if key != nested]
+    if isinstance(condition, list):
+        for item in condition:
+            yield from _own_nodes(item)
 
 
 def _joined_tables(node) -> set:

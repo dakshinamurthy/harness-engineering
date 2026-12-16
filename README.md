@@ -247,6 +247,10 @@ Known limits:
 - A table carried through a subquery or `WITH` block without being summed, then joined to its pair, is
   not caught.
 - A `WITH` block named like a curated view counts as that view.
+- A filter written in `QUALIFY`, as in `QUALIFY status = ...`, still gets the status warning.
+- A `SEMI` or `ANTI` join of `fact_order_lines` and `fact_refunds` still gets the fan-out warning,
+  though it cannot multiply rows.
+- A `LATERAL` subquery that joins `fact_refunds` to each row of `fact_order_lines` is not caught.
 
 ## Where each harness layer lives
 
