@@ -39,8 +39,8 @@ graph LR
 |----|-------|-----------|------|------|--------|
 | T-001 | Both versions can share the gate, the eval run and the command line | None | 1 | M | done |
 | T-002 | PydanticAI is installed, its facts are proven, and each profile opens a model | None (built after T-001) | 2 | M | done |
-| T-003 | The second version answers and declines by the harness's gate | T-001, T-002 | 3 | M | pending |
-| T-004 | The second version stops and fails by the harness's rules | T-003 | 4 | M | pending |
+| T-003 | The second version answers and declines by the harness's gate | T-001, T-002 | 3 | M | done |
+| T-004 | The second version stops and fails by the harness's rules | T-003 | 4 | M | done |
 | T-005 | `python -m pydantic_agent` runs `ask` and `eval`; parity is proven; the README compares the two | T-001, T-004 | 5 | M | pending |
 
 ## Files touched by more than one task
@@ -244,23 +244,23 @@ wc -l pydantic_agent/*.py
 
 | File | Change |
 |---|---|
-| `pydantic_agent/run.py` | `RunStopped(reason)`; the nudge count; framework-made tool failures counted; `UsageLimits(request_limit=max_steps)` and the framework budgets set to `max_steps`; one mapping from each framework error to a D-16 reason |
+| `pydantic_agent/run.py` | The nudge count (`RunStopped(reason)` itself is defined in `tools.py`: `run.py` imports `tools.py`, so the reverse would be a circular import); framework-made tool failures counted; `UsageLimits(request_limit=max_steps)` and the framework budgets set to `max_steps`; one mapping from each framework error to a D-16 reason |
 | `pydantic_agent/tools.py` | The data tool and the validator raise `RunStopped` when `max_tool_errors` or `max_submit_attempts` is reached; `RunState` gains the model profile so `run.py` can build the provider's wording and remove the key (P-6) |
 | `tests/pydantic_support.py` | Adds turns that raise the framework's error types, and a `RetryingModel`-wrapped scripted model |
 | `tests/test_pydantic_limits.py` (new) | TC-060 to TC-065, TC-SEC-02a |
 | `tests/test_pydantic_failures.py` (new) | TC-066 to TC-069, TC-SEC-01a, TC-SEC-05 |
 
 **Acceptance criteria.**
-- [ ] Each limit stops the run with the first version's words and no further model request: `"{n} failed tool calls; stopping."`, `"Answer rejected {n} times. Last reason: {problem}"`, `"The model kept stopping without submitting an answer."`, `"Step budget of {max_steps} used up without an accepted answer."` (TC-060 to TC-064).
-- [ ] Failed tool calls are counted across all tools, including an unknown tool name and arguments that are not JSON, which the framework handles itself (TC-061).
-- [ ] The three counters are independent and no framework budget ends a run first (TC-065).
-- [ ] Two replies with no tool call are tolerated, each traced as `nudge`; the third fails the run (TC-063, D-10).
-- [ ] Every row of the D-16 table gives its exact text, for both providers where the text differs, with `" (after {n} retries)"` when retries were used up (TC-066 to TC-068).
-- [ ] Every text taken from a framework or SDK error goes through `safe_error_text(text, profile.api_key)` and then `clean(text, 300)`. `str(error)`, `repr(error)`, `.body`, `.headers` and `__cause__` are never used (TC-SEC-01a, TC-069, F-1).
-- [ ] An accepted `cannot_answer` followed in the same turn by a failing `run_sql`, one short of `max_tool_errors`, ends `cannot_answer` (TC-SEC-02a).
-- [ ] A model-written tool name with an escape sequence is printed cleaned and kept whole in the trace (TC-SEC-05, F-6).
-- [ ] No framework exception type leaves `ask`; a plain bug (`RuntimeError`) still raises (TC-068).
-- [ ] Every test of T-003 still passes unedited. Whole suite green offline. Code limits hold; `run.py` and `tools.py` each under 300 lines. `harness/` unchanged since T-001.
+- [x] Each limit stops the run with the first version's words and no further model request: `"{n} failed tool calls; stopping."`, `"Answer rejected {n} times. Last reason: {problem}"`, `"The model kept stopping without submitting an answer."`, `"Step budget of {max_steps} used up without an accepted answer."` (TC-060 to TC-064).
+- [x] Failed tool calls are counted across all tools, including an unknown tool name and arguments that are not JSON, which the framework handles itself (TC-061).
+- [x] The three counters are independent and no framework budget ends a run first (TC-065).
+- [x] Two replies with no tool call are tolerated, each traced as `nudge`; the third fails the run (TC-063, D-10).
+- [x] Every row of the D-16 table gives its exact text, for both providers where the text differs, with `" (after {n} retries)"` when retries were used up (TC-066 to TC-068).
+- [x] Every text taken from a framework or SDK error goes through `safe_error_text(text, profile.api_key)` and then `clean(text, 300)`. `str(error)`, `repr(error)`, `.body`, `.headers` and `__cause__` are never used (TC-SEC-01a, TC-069, F-1).
+- [x] An accepted `cannot_answer` followed in the same turn by a failing `run_sql`, one short of `max_tool_errors`, ends `cannot_answer` (TC-SEC-02a).
+- [x] A model-written tool name with an escape sequence is printed cleaned and kept whole in the trace (TC-SEC-05, F-6).
+- [x] No framework exception type leaves `ask`; a plain bug (`RuntimeError`) still raises (TC-068).
+- [x] Every test of T-003 still passes unedited. Whole suite green offline. Code limits hold; `run.py` and `tools.py` each under 300 lines. `harness/` unchanged since T-001. *One exception, ruled inside by the arbiter: `test_tc045_the_frameworks_budgets_do_not_end_a_run_of_several_rejections` now sets its own `max_submit_attempts=9`; its assertion is unchanged, and the default limit of 3 is TC-065's.*
 
 **Must not.** Use the framework's retry budgets as the limits. Set a custom nudge text or end the run on text (D-10's rejected alternative). Pass a framework message through as a reason. Swallow an exception without a reason. Edit `models.py`, `app.py`, any `harness/` file or any existing test. If `run.py` would pass 295 lines, stop and ask: no module is split without the user's word.
 
@@ -271,7 +271,7 @@ git diff --name-only main -- harness/ tests/
 wc -l pydantic_agent/*.py
 ```
 
-**Files changed:** *(filled in by the build)*
+**Files changed (2026-12-16; suite 1200 passed = 1163 + 37 new).** `pydantic_agent/run.py` (105 to 184 lines), `pydantic_agent/tools.py` (136 to 158), `tests/pydantic_support.py` (additions), `tests/test_pydantic_limits.py` (new), `tests/test_pydantic_failures.py` (new), `tests/test_pydantic_ask.py` (one test's setup), and the records. The builder stopped with the suite at 1198 passed, 1 failed; the orchestrator finished it: the setup edit above, and the D-16 last row widened to any other `ModelAPIError` (user, 2026-12-16: "Approved") with one test seen failing first. `RunStopped` is defined in `tools.py`. Differences from the first version found here, for the README in T-005: (1) a tool failure that reaches the limit followed by a valid finishing call in the same turn ends `failed`, where the first version ends with the finishing call's status and a reason also set; (2) the detail after `Model server error N:` and `Anthropic API error N:` is the framework's message (`status_code: N, model_name: ..., body: ...`), not the provider's own, so `compare` groups the same provider error differently for the two versions.
 
 ---
 

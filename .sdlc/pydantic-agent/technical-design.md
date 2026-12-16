@@ -134,7 +134,7 @@ No stored data changes shape except one key: scorecard `setup.agent` (text, `"ha
 | Connection error | `"Can't reach {address}. Is the local server running?"` (address through `without_credentials`) or `"Can't reach the Anthropic API: {detail}"` |
 | Anthropic authentication error | `"No Anthropic credentials. Run `ant auth login` or set ANTHROPIC_API_KEY."` |
 | `ContentFilterError` | `"The model declined the request."` (as `:88`) |
-| Any other `UnexpectedModelBehavior` | `"PydanticAI stopped the run: "` plus the cleaned error text |
+| Any other `UnexpectedModelBehavior`, and any other `ModelAPIError` (for example a request deadline; row widened at T-004, see `progress.yaml`) | `"PydanticAI stopped the run: "` plus the cleaned error text |
 
 Every text taken from a framework or SDK error, whatever attribute it came from, goes through `harness.models.safe_error_text(text, profile.api_key)` and then `harness.compare_read.clean(text, 300)` before it reaches a reason, a trace, a scorecard or the terminal. `str(error)`, `repr(error)`, `.headers` and `__cause__` are never used: `str()` appends the response body, and for `ModelHTTPError` even `.message` carries it (probed). Model-written values in a trace echo line go through `clean(value, 80)` (security F-1, F-6).
 

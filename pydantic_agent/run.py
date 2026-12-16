@@ -5,25 +5,93 @@ import json
 import time
 
 from pydantic_ai import Agent
-from pydantic_ai.messages import TextPart, ToolCallPart
+from pydantic_ai.exceptions import (ContentFilterError, ModelAPIError, ModelAuthenticationError,
+                                    ModelConnectionError, ModelHTTPError, UnexpectedModelBehavior,
+                                    UsageLimitExceeded)
+from pydantic_ai.messages import RetryFeedbackPart, TextPart, ToolCallPart
 from pydantic_ai.usage import UsageLimits
 
 from harness.compare_read import clean
+from harness.config import without_credentials
 from harness.loop import RunResult
-from pydantic_agent.models import RetryingModel
-from pydantic_agent.tools import SUMMARY_WIDTH, RunState
+from harness.model_retry import TEMPORARY_STATUSES
+from harness.models import safe_error_text
+from pydantic_agent.models import REASON_LIMIT, RetryingModel
+from pydantic_agent.tools import SUMMARY_WIDTH, RunState, RunStopped, count_failed_call
+
+ALLOWED_NUDGES = 2
 
 
 def run_agent(agent: Agent, model: RetryingModel, state: RunState, question: str) -> RunResult:
     started = time.monotonic()
-    # One event loop per run: the tools are async only so the framework keeps them on this thread (D-5).
-    asyncio.run(_step(agent, model, state, question))
+    reason = _failure_reason(agent, model, state, question)
     result = state.result
+    if reason:
+        # Written here, outside the handler that caught the error: an interrupt raised while tracing would
+        # otherwise print the provider's raw error as its context (security F-1).
+        result.status, result.answer, result.reason = "failed", {}, reason
+        state.trace.event("run_failed", reason)
     result.seconds = time.monotonic() - started
     result.model_retries, result.retry_wait_seconds = model.waited.retries, model.waited.seconds
     state.trace.event("run_end", f"{result.status} after {result.steps} step(s), {result.tool_calls} tool call(s)",
                       status=result.status, reason=result.reason, usage=result.usage)
     return result
+
+
+def _failure_reason(agent: Agent, model: RetryingModel, state: RunState, question: str) -> str:
+    """Run to the end. "" when the framework ended with an accepted answer, else why the run failed (D-16).
+
+    Anything not named here is a bug of ours and is raised, not turned into a failed run.
+    """
+    try:
+        # One event loop per run: the tools are async only so the framework keeps them on this thread (D-5).
+        asyncio.run(_step(agent, model, state, question))
+    except RunStopped as stop:
+        return stop.reason
+    except UsageLimitExceeded:
+        # Only the request limit is set (D-8), so this is the step budget; the framework's own text is not used.
+        return f"Step budget of {state.limits.max_steps} used up without an accepted answer."
+    except ContentFilterError:
+        return "The model declined the request."
+    except (ModelHTTPError, ModelConnectionError) as error:
+        return _model_error_reason(error, state)
+    except (ModelAPIError, UnexpectedModelBehavior) as error:
+        # Also a model error that is neither a status nor a connection error, such as a request deadline:
+        # left to raise, it would leave an eval's scorecard incomplete (D-16, last row).
+        return "PydanticAI stopped the run: " + _detail(error, state)
+    return ""
+
+
+def _model_error_reason(error: ModelAPIError, state: RunState) -> str:
+    """The first version's words for a provider that refused or could not be reached (D-16)."""
+    anthropic = state.profile.provider == "anthropic"
+    if anthropic and isinstance(error, ModelAuthenticationError):
+        return "No Anthropic credentials. Run `ant auth login` or set ANTHROPIC_API_KEY."
+    # Before the connection check: the framework's HTTP timeout error is of both kinds, and it has a status.
+    if isinstance(error, ModelHTTPError):
+        return _status_reason(error, state)
+    if anthropic:
+        return f"Can't reach the Anthropic API: {_detail(error, state)}"
+    return f"Can't reach {without_credentials(state.profile.base_url)}. Is the local server running?"
+
+
+def _status_reason(error: ModelHTTPError, state: RunState) -> str:
+    prefix = "Anthropic API error" if state.profile.provider == "anthropic" else "Model server error"
+    reason = f"{prefix} {error.status_code}: {_detail(error, state)}"
+    retries = state.limits.max_model_retries
+    # RetryingModel lets a temporary status out only once every retry is used (D-12), so the count is the
+    # limit; worded as harness/model_retry.py words it.
+    if error.status_code in TEMPORARY_STATUSES and retries:
+        reason += " (after 1 retry)" if retries == 1 else f" (after {retries} retries)"
+    return reason
+
+
+def _detail(error, state: RunState) -> str:
+    """A framework error's text, safe for a reason, a trace, a scorecard and the terminal (security F-1).
+
+    `.message` only: str() and .body carry the provider's whole reply, which may echo the key.
+    """
+    return clean(safe_error_text(error.message, state.profile.api_key), REASON_LIMIT)
 
 
 async def _step(agent: Agent, model: RetryingModel, state: RunState, question: str) -> None:
@@ -82,10 +150,21 @@ def _record_request(state: RunState, request) -> None:
                           answer=state.pending[1])
         state.pending = ()
     for part in request.parts:
+        if isinstance(part, RetryFeedbackPart) and part.retry.cause == "no_output":
+            _count_nudge(state)
         sent_back_by_framework = (getattr(part, "outcome", None) == "retried"
                                   and part.tool_call_id not in state.handled_calls)
         if sent_back_by_framework:
             _count_framework_failure(state, part.tool_name)
+
+
+def _count_nudge(state: RunState) -> None:
+    # The reply had no tool call and the framework is sending its own fixed text; two are allowed and the
+    # third fails the run, as in the first version (D-10).
+    state.nudges += 1
+    if state.nudges > ALLOWED_NUDGES:
+        raise RunStopped("The model kept stopping without submitting an answer.")
+    state.trace.event("nudge", "model stopped early; asked it to continue or submit")
 
 
 def _count_framework_failure(state: RunState, tool_name: str) -> None:
@@ -93,9 +172,9 @@ def _count_framework_failure(state: RunState, tool_name: str) -> None:
     # the model's text, so the trace holds only the name (D-11; security review, implementation constraints).
     name = clean(tool_name, SUMMARY_WIDTH)
     state.result.tool_calls += 1
-    state.result.tool_errors += 1
     state.trace.event("tool_result", f"{name}: ERROR sent back by the framework (unknown tool or arguments not JSON)",
                       name=name, is_error=True)
+    count_failed_call(state)
 
 
 def _accept_final_result(state: RunState, final) -> None:

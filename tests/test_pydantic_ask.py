@@ -17,7 +17,7 @@ from harness.lake import LakeError
 from harness.loop import system_prompt
 from harness.metrics import load_metrics
 from harness.tools import CANNOT_ANSWER_FORM
-from tests.pydantic_support import retried, scripted_ask, scripted_model, tool_calls
+from tests.pydantic_support import configure, retried, scripted_ask, scripted_model, tool_calls
 from tests.test_agent_as_of import EMEA_MARCH, GD_001_VALUE, MAY_14, project
 
 STAMP = " As of 2026-05-14."
@@ -86,8 +86,9 @@ def test_tc045_an_unbacked_figure_in_the_text_counts_as_a_text_rejection(monkeyp
 
 
 # D-8: the framework's own budget (one retry by default) must not end a run before the harness's counters.
+# The harness's own limit is set above the four rejections scripted here; its default of 3 is TC-065's (T-004).
 def test_tc045_the_frameworks_budgets_do_not_end_a_run_of_several_rejections(monkeypatch, tmp_path, curated_lake):
-    config_file = project(tmp_path, curated_lake)
+    config_file = configure(project(tmp_path, curated_lake), max_submit_attempts=9)
     turns = ([tool_calls(("run_sql", TWO_STATEMENTS))] * 4 + [tool_calls(("run_sql", TOTAL_SQL))]
              + [tool_calls(("submit_answer", answer(123.0)))] * 4 + [tool_calls(("submit_answer", answer()))])
     result, _, _ = scripted_ask(monkeypatch, config_file, turns)

@@ -19,6 +19,17 @@ NOT_AN_OBJECT_REPLY = "Arguments must be a JSON object."
 SUMMARY_WIDTH = 80
 
 
+class RunStopped(Exception):
+    """One of the harness's limits was reached: run.py ends the run as failed with `reason` (D-9, D-16).
+
+    It lives here, not in run.py, because the tools raise it and run.py already imports this module.
+    """
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
 @dataclass
 class RunState:
     """One run's counters and its pending answer, shared by the tools, the gate and the stepping loop (D-8)."""
@@ -93,8 +104,16 @@ def _failed_call(state: RunState, name: str, arguments: dict, reply: str) -> Too
     """Trace and count one failed data tool call; returns what to raise so the model gets `reply` unchanged."""
     state.trace.event("tool_result", f"{name}: ERROR {clean(reply, SUMMARY_WIDTH)}",
                       name=name, input=arguments, output=reply, is_error=True)
-    state.result.tool_errors += 1
+    count_failed_call(state)
     return ToolFailed(reply)
+
+
+def count_failed_call(state: RunState) -> None:
+    """One more failed tool call, ours or framework-made; at `max_tool_errors` the run stops (D-8, D-11)."""
+    state.result.tool_errors += 1
+    if state.result.tool_errors >= state.limits.max_tool_errors:
+        # The first version's words (harness/loop.py, _count_error): `compare` groups failures by them.
+        raise RunStopped(f"{state.result.tool_errors} failed tool calls; stopping.")
 
 
 def _gate(ctx: RunContext[RunState], output):
@@ -109,6 +128,9 @@ def _gate(ctx: RunContext[RunState], output):
         if figures:
             state.result.text_rejections += 1
         state.trace.event("answer_rejected", problem, answer=output)
+        if state.finish_attempts >= state.limits.max_submit_attempts:
+            # The first version's words (harness/loop.py, _rejected), counted by us and not by the framework (D-8).
+            raise RunStopped(f"Answer rejected {state.finish_attempts} times. Last reason: {problem}")
         raise ModelRetry(f"Answer rejected: {problem}")
     as_of = state.toolbox.as_of.isoformat()
     if ctx.tool_name == CANNOT_ANSWER:

@@ -80,3 +80,26 @@ def scripted_ask(monkeypatch, config_file, turns: list, **ask_arguments) -> tupl
     question = ask_arguments.pop("question", "EMEA March?")
     result, path = app.ask(load_config(config_file), question, **{"echo": False, **ask_arguments})
     return result, [json.loads(line) for line in path.read_text().splitlines()], model
+
+
+def http_error(status: int, body="busy", category=None):
+    """The framework's error for a 4xx or 5xx reply, optionally also of one of its error categories."""
+    from pydantic_ai.exceptions import ModelHTTPError
+
+    return ModelHTTPError.for_category(category, status_code=status, model_name="m", body=body)
+
+
+def connection_error(text: str = "Connection error."):
+    """The framework's error for a provider that could not be reached."""
+    from pydantic_ai.exceptions import ModelConnectionError
+
+    return ModelConnectionError("m", text)
+
+
+def configure(config_file, profile: str = "", **limits):
+    """Rewrite a test project's harness.toml with these [limits] and, when given, these profile lines."""
+    profile = profile or 'provider = "openai_compatible"\nmodel = "m"\napi_key = "sk-test-SECRET"\n'
+    limit_lines = "".join(f"{name} = {value}\n" for name, value in limits.items())
+    config_file.write_text(f'default_model = "local"\n[lake]\nroot = "lake"\n[limits]\n{limit_lines}'
+                           f"[models.local]\n{profile}")
+    return config_file
