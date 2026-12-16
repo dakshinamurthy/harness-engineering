@@ -1,0 +1,68 @@
+# In force from 2026-12-16. Approved by the user: "Approve".
+feature: pydantic-agent
+
+goals:
+  - id: G-1
+    goal: A second version of the agent, built on PydanticAI, answers and declines by the same rules as the first.
+    checks: ["pytest green", "R-001 to R-010 tests pass"]
+    modules: [pydantic_agent/, tests/]
+  - id: G-2
+    goal: Both versions run the same golden questions and write scorecards that `harness compare` accepts.
+    checks: ["pytest green", "R-011 and R-012 tests pass"]
+    modules: [pydantic_agent/, tests/]
+  - id: G-3
+    goal: The same scripted model replies give the same outcome in both versions, for each of the five outcomes.
+    checks: ["R-013 test passes"]
+    modules: [tests/]
+  - id: G-4
+    goal: The README says how to run the second version and what the framework handles, hides and changes.
+    checks: ["R-015 test passes"]
+    modules: [README.md]
+
+invariants:
+  - { id: I-1, rule: No existing test is deleted or has an assertion weakened. }
+  - { id: I-2, rule: "Tests stay offline (no model, server or network)." }
+  - { id: I-3, rule: "Code limits hold: functions <= 40 lines, files <= 300, nesting <= 3, complexity <= 10, <= 4 parameters." }
+  - { id: I-4, rule: "The prompt, the tool text, the SQL guardrails, the lints, the result checks, the answer gate's rules and messages, the golden questions and the five outcomes are unchanged." }
+  # Approved 2026-12-16 ("Approved"): pydantic-ai-slim[openai,anthropic]==2.81.0 and the 11 packages of technical-design.md D-17.
+  - { id: I-5, rule: "No new dependency other than pydantic-ai and what it pulls in, at the versions the user approved at design." }
+  # The list (user, 2026-12-16: "Approved"): harness/answer_gate.py (new), harness/loop.py, harness/app.py, harness/evals.py,
+  # harness/__main__.py, harness/compare.py, each only as technical-design.md D-2 to D-4 describe.
+  - { id: I-6, rule: "No file under harness/ changes beyond the list the user approved at design." }
+  - { id: I-7, rule: Every data tool of the second version runs through harness.tools.Toolbox. }
+
+non_goals:
+  - Replacing or removing the first version.
+  - pydantic-evals, multi-turn conversation, streaming, typed result models, Logfire or OpenTelemetry tracing.
+  - A counting real-model comparison (the user's run).
+
+hard_stops:
+  - Any merge, branch deletion, push or history rewrite.
+  - Any git commit not covered by standing_approvals below.
+  - Any call to a model API, paid or free (the user runs real-model commands).
+  - Reading, printing or storing a real API key, or reading the user's terminal when a key may be on screen.
+  - Installing, upgrading or removing any package before the user approved the list, or any package not on it.
+  - Any change to an approved requirement, design decision or plan decision, including creating, splitting or moving modules beyond the approved design.
+  - Any change to the system prompt, a tool description or evals/golden.toml.
+  - Opening evals/results/ or runs/ from a sandboxed session.
+  - Deleting files outside the task.
+  - Skipping the checkpoint after a task.
+
+standing_approvals:
+  - id: SA-1
+    allows: Committing a finished task, an approved amendment, or a review fix round, on the feature branch, then reporting at the checkpoint.
+    when: ["the arbiter ruled it inside or edge", "the whole suite is green", "the commit holds only that work's files and the feature's .sdlc records"]
+    never: ["main", "anything untracked that the work did not create", "evals/results/", "runs/"]
+
+verified_means:
+  - The whole suite is green on the commit.
+  - "`python -m pydantic_agent --model local eval --repeat 2` with no model server running writes a complete scorecard of failed rows and exits 1."
+  - "`python -m pydantic_agent --help` exits 0."
+  - "The real-model run is the user's; whether it is a merge condition is the user's decision at the merge."
+
+instruction_check:
+  - If a direct user instruction would touch a hard stop, ask the arbiter once for a safer route before acting, and tell the user which route was taken.
+
+budgets:
+  attempts_per_task: 2
+  sandbox_tokens_per_task: 200000
