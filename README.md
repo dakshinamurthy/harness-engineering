@@ -254,6 +254,90 @@ Known limits:
   though it cannot multiply rows.
 - A `LATERAL` subquery that joins `fact_refunds` to each row of `fact_order_lines` is not caught.
 
+## The second version: `pydantic_agent` on PydanticAI
+
+The same agent, built a second time on the PydanticAI framework so the two can be compared.
+It uses the same prompt, the same six tools, the same answer gate, the same limits, the same trace and the same evals.
+Only the loop, the model sessions and the retries are new.
+
+```bash
+.venv/bin/python -m pydantic_agent ask "Why did EMEA net revenue drop in March 2026?"
+.venv/bin/python -m pydantic_agent --model local eval --repeat 2
+.venv/bin/python -m harness compare <scorecard of harness> <scorecard of pydantic_agent>
+```
+
+Flags, profiles, printed lines and exit codes are the first version's.
+A scorecard names its version in `setup.agent`, and `compare` prints an `agent differs: harness → pydantic_agent` notice.
+
+### Lines of code
+
+Counted with `wc -l` on 2026-12-16. Comments and blank lines are included.
+
+| Job | First version | Lines | Second version | Lines |
+|---|---|---|---|---|
+| The loop: steps, limits, endings | `harness/loop.py` | 204 | `pydantic_agent/run.py` and `pydantic_agent/tools.py` | 184 + 158 = 342 |
+| Model sessions | `harness/models/` (three files) | 271 | `pydantic_agent/models.py` | 134 |
+| Retries | `harness/model_retry.py` | 56 | in `pydantic_agent/models.py` | counted above |
+| Total | | 531 | | 476 |
+
+`pydantic_agent/app.py` (64 lines), `__init__.py` (12) and `__main__.py` (9) wire it up; the package is 561 lines in all.
+Both versions also share `harness/answer_gate.py` (106 lines) and `harness/tools.py`.
+The framework does not make the loop shorter here: the 342 lines mostly translate between its rules and the harness's.
+It halves the model sessions.
+
+### What the framework handles
+
+- Talking to each provider: message history, tool calls, tool results and token counts.
+- Checking tool arguments against each tool's schema before a tool runs.
+- Sending a failed tool call or a rejected answer back to the model.
+- Asking again when the model replies with text and no tool call.
+- Stopping when the request budget is used up.
+
+### What it hides
+
+- The words of the nudge. They cannot be changed.
+- How an error is written for each provider (below).
+- That every request forces a tool call (below).
+- Its own budgets for retries. The harness sets them as high as the step budget, so only the harness's limits end a run.
+- What it does with a turn the harness would treat differently: a second finishing call, an unknown tool, arguments that are not JSON.
+
+### What was captured on the wire
+
+The requests were captured offline on 2026-12-16 with pydantic-ai-slim 2.81.0, at the SDK's HTTP client, with a mock transport.
+`tests/test_pydantic_requests.py` pins each point.
+
+- **Prompt.** The framework adds no text to the system prompt or to the question. The system text is exactly `harness.loop.system_prompt(...)` and the first user message is exactly the question.
+- **Tools.** Exactly the six tools are sent, with the harness's names and descriptions. No native tool or other capability is sent.
+- **Forced tool call.** Every request tells the model it must call a tool: `tool_choice` is `"required"` for an OpenAI-compatible server and `{"type": "any"}` for Claude. The first version sends no `tool_choice`, so its model may reply in text.
+- **Error results.** For Claude, a failed tool call or a rejected answer goes back as the harness's own text with `is_error: true`. An OpenAI-compatible server gets the text wrapped as JSON, `{"error":"<text>"}`. The first version sends it as `ERROR: <text>`.
+- **Strict tool schemas.** Not sent to Claude. The first version sends `strict: true` on all six tools to Claude. An OpenAI-compatible server gets `strict: true` on four tools (`list_tables`, `describe_table`, `run_sql`, `submit_answer`); the first version sends it on none.
+- **`fallbacks`.** Not sent. No `fallbacks` field and no beta header leave the machine.
+- **A model refusal.** A refusal with no content ends the run with `The model declined the request.`, as in the first version. A refusal that comes with text is treated as a text-only reply and nudged.
+- **Other fields.** An OpenAI-compatible server gets `max_completion_tokens`, where the first version sends `max_tokens`. For Claude, the prompt and the last tool are marked for caching, and `effort` is sent as `output_config`.
+- **The key.** It goes only to the profile's own host.
+
+### Behaviour that differs from the first version
+
+1. **The nudge.** After a text-only reply the framework sends its own fixed text, "Please include your response in a tool call.", not the harness's nudge sentence. Claude gets it inside `<system>` tags in a user turn; an OpenAI-compatible server gets it as a `system` message. The count is the same: two are allowed, the third fails the run.
+2. **Settings not carried over.** Tool calls a local model writes as text are not recovered: `recover_text_tool_calls` is ignored and `recovered_tool_calls` is always 0. The `fallbacks` setting is ignored. Each is noted by a `setting_ignored` trace event. Strict tool schemas are not sent to Claude.
+3. **An accepted answer can be dropped (retry wins).** If one turn holds an accepted finishing call and a tool call whose arguments are not JSON, the framework drops the answer and asks again. The trace shows `answer_superseded`. The first version lets the answer stand.
+4. **A tool failure at the limit beats a finish in the same turn.** If a tool failure reaches `max_tool_errors` and a valid finishing call follows in the same turn, the run ends `failed`. The first version ends with the finishing call's status and a failure reason also set.
+5. **Provider error text.** The detail after `Model server error N:` and `Anthropic API error N:` is the framework's message (`status_code: N, model_name: ..., body: ...`), not the provider's own. So `harness compare` groups the same provider error differently for the two versions.
+6. **Wrong-typed tool arguments.** For example `run_sql` with `sql` as a list. Here it is a counted failed tool call. The first version crashes (`docs/issues/0006-wrong-typed-tool-arguments-crash-the-run.md`).
+7. **A second finishing call in the same turn** is skipped by the framework and not counted.
+8. **More commands than asked for.** `python -m pydantic_agent` also offers `init-data`, `init-lake` and `compare`, because it shares the first version's command line. They do the same thing under either name.
+9. **Error results sent to the model** are written differently for each provider. See "Error results" above.
+10. **Unknown tools and arguments that are not JSON** are answered by the framework with its own message. The harness counts them as failed tool calls, and the trace holds only the tool name.
+11. **A tool call is forced on every request.** See "Forced tool call" above. A model that obeys never replies in text, so the nudge is rarer here.
+12. **A refusal that comes with text** is nudged, and after the third the run fails with `The model kept stopping without submitting an answer.` The first version ends at once with `The model declined the request.`
+13. **`max_completion_tokens`** replaces `max_tokens` for an OpenAI-compatible server. An older local server may ignore the new name.
+
+### What is the same
+
+One test feeds the same scripted replies to both versions (`tests/test_pydantic_parity.py`).
+For each of the five outcomes (`correct`, `wrong_number`, `declined_rightly`, `declined_wrongly`, `failed`) the status, the answer, the failure reason and the counts of steps, tool calls, rejected answers, failed tool calls and warnings are equal.
+Nothing here has been run against a real model yet.
+
 ## Where each harness layer lives
 
 | Layer | File | What it does |

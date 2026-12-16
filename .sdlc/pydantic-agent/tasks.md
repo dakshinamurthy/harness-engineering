@@ -41,7 +41,7 @@ graph LR
 | T-002 | PydanticAI is installed, its facts are proven, and each profile opens a model | None (built after T-001) | 2 | M | done |
 | T-003 | The second version answers and declines by the harness's gate | T-001, T-002 | 3 | M | done |
 | T-004 | The second version stops and fails by the harness's rules | T-003 | 4 | M | done |
-| T-005 | `python -m pydantic_agent` runs `ask` and `eval`; parity is proven; the README compares the two | T-001, T-004 | 5 | M | pending |
+| T-005 | `python -m pydantic_agent` runs `ask` and `eval`; parity is proven; the README compares the two | T-001, T-004 | 5 | M | done |
 
 ## Files touched by more than one task
 
@@ -280,7 +280,7 @@ wc -l pydantic_agent/*.py
 | Field | Value |
 |:------|:------|
 | **Blocked by** | T-001 (`main(version)`, `run_evals(version=)`, the compare notice), T-004 (a complete agent) |
-| **Status** | pending |
+| **Status** | done (2026-12-16) |
 | **Size** | M |
 | **Test cases (written first)** | E2E-001, E2E-002, E2E-003, E2E-004, E2E-005, E2E-006, E2E-007, E2E-008, TC-080, TC-081, TC-082, TC-083, TC-084, TC-085, TC-089, TC-SEC-01b, TC-SEC-03b |
 | **Requirements** | R-001, R-008, R-011, R-012, R-013, R-015; R-004 on the wire (Q-1) |
@@ -304,17 +304,17 @@ wc -l pydantic_agent/*.py
 | `tests/test_pydantic_readme.py` (new) | TC-085 |
 
 **Acceptance criteria.**
-- [ ] `ask` prints the answer, the as-of date and the trace path with the first version's exit codes (E2E-001 to E2E-003). An unset key variable is one `pydantic_agent: error:` line, exit 2, with no model built (E2E-007).
-- [ ] `eval` writes a scorecard in the first version's format with `setup.agent == "pydantic_agent"`; `harness compare` accepts one scorecard from each version and prints the agent notice (E2E-004, E2E-006).
-- [ ] With the model unreachable, `eval --repeat 2` writes a complete scorecard of 16 failed rows and exits 1 (E2E-005, R-012).
-- [ ] TC-081 passes for `correct`, `wrong_number`, `declined_rightly`, `declined_wrongly` and `failed` (R-013, G-3). If a pair differs, the build stops and reports; the fix, if any, is in the module that owns the behaviour and is named in the checkpoint.
-- [ ] TC-083: the system text and the first user message sent to both provider kinds equal `system_prompt()` and the question, and exactly six tools are sent. **If the framework adds text, the build stops and the result goes to the user** (Q-1 (e), design).
-- [ ] TC-084 pins what was observed for Q-1 (a) to (d), and the README states the same.
-- [ ] The README section names all four things R-015 asks for and every difference (TC-085). Its line counts are taken with `wc -l` on this commit (P-10). The install line from T-002 is untouched.
-- [ ] `docs/architecture.md` has the two rows. Nothing in `harness/` imports `pydantic_agent` (TC-011 still green).
-- [ ] No scorecard row, summary key or printed line holds the key or an ESC byte (TC-SEC-01b). A run that meets non-object arguments still leaves a complete scorecard (TC-SEC-03b).
-- [ ] `pydantic_agent/` holds exactly the six modules of D-1, each under 300 lines (TC-089).
-- [ ] N-1 to N-6 hold: whole suite green with no key set and no network; no existing test edited; `harness/` diff is the six files of T-001.
+- [x] `ask` prints the answer, the as-of date and the trace path with the first version's exit codes (E2E-001 to E2E-003). An unset key variable is one `pydantic_agent: error:` line, exit 2, with no model built (E2E-007).
+- [x] `eval` writes a scorecard in the first version's format with `setup.agent == "pydantic_agent"`; `harness compare` accepts one scorecard from each version and prints the agent notice (E2E-004, E2E-006).
+- [x] With the model unreachable, `eval --repeat 2` writes a complete scorecard of 16 failed rows and exits 1 (E2E-005, R-012).
+- [x] TC-081 passes for `correct`, `wrong_number`, `declined_rightly`, `declined_wrongly` and `failed` (R-013, G-3). If a pair differs, the build stops and reports; the fix, if any, is in the module that owns the behaviour and is named in the checkpoint.
+- [x] TC-083: the system text and the first user message sent to both provider kinds equal `system_prompt()` and the question, and exactly six tools are sent. **If the framework adds text, the build stops and the result goes to the user** (Q-1 (e), design).
+- [x] TC-084 pins what was observed for Q-1 (a) to (d), and the README states the same.
+- [x] The README section names all four things R-015 asks for and every difference (TC-085). Its line counts are taken with `wc -l` on this commit (P-10). The install line from T-002 is untouched.
+- [x] `docs/architecture.md` has the two rows. Nothing in `harness/` imports `pydantic_agent` (TC-011 still green).
+- [x] No scorecard row, summary key or printed line holds the key or an ESC byte (TC-SEC-01b). A run that meets non-object arguments still leaves a complete scorecard (TC-SEC-03b).
+- [x] `pydantic_agent/` holds exactly the six modules of D-1, each under 300 lines (TC-089).
+- [x] N-1 to N-6 hold: whole suite green with no key set and no network; no existing test edited; `harness/` diff is the six files of T-001.
 
 **Must not.** Call a real model or open a real connection: requests are allowed only inside TC-083 and TC-084, against the mock transport. Open `evals/results/` or `runs/` in the repo (tests write to `tmp_path`). Edit `evals/golden.toml`, the prompt, any `harness/` file, any existing test, or the README's install line. Add a second eval run or command line to `pydantic_agent/` (D-3's rejected alternative). Add `pydantic-evals` or any other package.
 
@@ -327,7 +327,7 @@ wc -l harness/loop.py harness/model_retry.py harness/models/*.py pydantic_agent/
 ```
 Then, in the verify phase (CK-7): `.venv/bin/python -m pydantic_agent --model local eval --repeat 2` with no model server running writes a complete scorecard of 16 failed rows and exits 1.
 
-**Files changed:** *(filled in by the build)*
+**Files changed (2026-12-16; suite 1259 passed = 1200 + 59 new).** `pydantic_agent/__main__.py` (new, 9 lines), `README.md` (the section on the second version), `docs/architecture.md` (two rows and the one-way rule), `tests/pydantic_support.py` (additions: `as_session`, `as_function_model`, `model_by_question`, `run_command`), `tests/test_pydantic_cli.py`, `tests/test_pydantic_parity.py`, `tests/test_pydantic_requests.py`, `tests/test_pydantic_readme.py` (all new), and the records. No file under `harness/` and no other `pydantic_agent/` module changed. Seen failing first: the eight E2E cases and TC-089 (no entry point). Passed on their first run (P-12): TC-080, TC-081, TC-082, TC-SEC-01b, TC-SEC-03b. TC-083 and TC-084 pin what an exploratory capture showed; TC-085 was written after the README text. Q-1, captured with `httpx2.MockTransport` on the real SDK clients (P-9, no fallback needed): (e) no text is added to the system prompt or the question; (f) exactly six tools, no native tool; (a) Claude gets the harness's text with `is_error: true`, an OpenAI-compatible server gets `{"error":"<text>"}`; (b) no `strict` to Claude, `strict: true` on four tools to an OpenAI-compatible server; (c) `fallbacks` is not sent; (d) a refusal with no content ends the run as declined, a refusal with text is nudged. Found beyond Q-1, for the user: every request forces a tool call (`tool_choice` `"required"` or `{"type": "any"}`); an OpenAI-compatible server gets the nudge as a `system` message, not in `<system>` tags; `max_completion_tokens` replaces `max_tokens`. The task's stop rule ("if the framework adds text") was not triggered, since no text is added to the prompt or the question; the build went on and reports these.
 
 ---
 

@@ -103,3 +103,50 @@ def configure(config_file, profile: str = "", **limits):
     config_file.write_text(f'default_model = "local"\n[lake]\nroot = "lake"\n[limits]\n{limit_lines}'
                            f"[models.local]\n{profile}")
     return config_file
+
+
+def as_session(turns: list):
+    """Neutral turns, each a list of (tool name, arguments), as the first version's scripted session (D-18)."""
+    from harness.models import ModelTurn, ToolCall
+    from tests.test_loop import ScriptedSession
+
+    return ScriptedSession([
+        ModelTurn("", [ToolCall(f"c{index}-{name}", name, arguments) for name, arguments in turn], "tool_use")
+        for index, turn in enumerate(turns)])
+
+
+def as_function_model(turns: list) -> FunctionModel:
+    """The same neutral turns as the second version's scripted model (D-18)."""
+    return scripted_model([tool_calls(*turn) for turn in turns])
+
+
+def model_by_question(scripts: dict) -> FunctionModel:
+    """A model for an eval: `scripts` maps a question's text to its turns, replayed for every run of it.
+
+    It keeps no state, so repeats and any order of questions work: the turn is picked by counting the
+    replies already in the conversation. A turn that is an Exception is raised.
+    """
+    def reply(messages, info):
+        question = messages[0].parts[-1].content
+        turn = scripts[question][sum(isinstance(message, ModelResponse) for message in messages)]
+        if isinstance(turn, Exception):
+            raise turn
+        return ModelResponse(parts=list(turn))
+
+    return FunctionModel(reply)
+
+
+def run_command(monkeypatch, *arguments) -> int:
+    """Run `python -m pydantic_agent <arguments>` in this process and return its exit code (plan P-2).
+
+    The real `pydantic_agent/__main__.py` runs, and a model replaced in `pydantic_agent.app` stays replaced,
+    which a subprocess could not offer.
+    """
+    import runpy
+
+    monkeypatch.setattr("sys.argv", ["pydantic_agent", *(str(argument) for argument in arguments)])
+    try:
+        runpy.run_module("pydantic_agent", run_name="__main__")
+    except SystemExit as stop:
+        return stop.code
+    raise AssertionError("python -m pydantic_agent returned without an exit code")

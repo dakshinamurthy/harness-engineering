@@ -9,6 +9,7 @@ How the data agent harness fits together, as the metric-layer design leaves it (
 | `harness/__main__.py` | Command line: init-data, init-lake, ask, eval, compare | everything below |
 | `harness/app.py` | Wires one question: curated file, metrics, tools, model, trace, loop; stamps the accepted answer with the as-of date and the free-SQL caveat | config, lake, metrics, loop, tools, models, trace, sql_runner |
 | `harness/loop.py` | Agent loop; gates answers (headline and text checks) | checks, answer_figures, tools, metrics, catalog, models, trace |
+| `harness/answer_gate.py` | The answer gate both agent versions call: form, headline and figure checks on a finishing call (ADR 0004) | checks, answer_figures, tools |
 | `harness/tools.py` | Tools: list_tables, describe_table, query_metric, run_sql, submit_answer | catalog, checks, metric_query, sql_runner |
 | `harness/metrics.py` | Loads and checks `metrics.toml` | — |
 | `harness/metric_query.py` | Checks a metric request and builds parameterised SQL | metrics, sql_runner |
@@ -19,6 +20,7 @@ How the data agent harness fits together, as the metric-layer design leaves it (
 | `harness/warehouse.py` | Generates the sample business (kept for init-data and the lake build) | — |
 | `harness/evals.py`, `scorecard.py`, `compare*.py` | Golden evals, scorecards, comparing them | app, metric_query, lake |
 | `harness/config.py`, `models.py`, `model_retry.py`, `trace.py` | Settings, model adapters, retries, trace log | — |
+| `pydantic_agent/` | The second agent version, on PydanticAI: `__main__.py` (command line), `app.py` (wires one question), `run.py` (steps one run and words its ending), `tools.py` (run state, six tools, the gate as output validator), `models.py` (profile to model, retries) | harness `__main__`, app, tools, answer_gate, loop (for `RunResult`, `system_prompt`), trace, config, lake, metrics, sql_runner, compare_read, models (`safe_error_text`), model_retry |
 
 ## Data stores
 
@@ -29,5 +31,7 @@ How the data agent harness fits together, as the metric-layer design leaves it (
 - `evals/results/`, `runs/` — scorecards and traces.
 
 ## Boundaries
+
+The dependency between the two agent versions runs one way: `pydantic_agent/` imports `harness/`, and nothing in `harness/` imports `pydantic_agent` or `pydantic_ai` (ADR 0004; pinned by `tests/test_agent_version.py`).
 
 Model text reaches SQL only through `run_sql` on a read-only connection, or as bound parameters in `metric_query` (ADR 0002).
