@@ -65,4 +65,5 @@ instruction_check:
 
 budgets:
   attempts_per_task: 2
-  sandbox_tokens_per_task: 200000
+  # Raised for T-002 to T-005 by the user on 2026-12-16 ("Yes"): T-001 used about 177,000 and T-002's first attempt 193,000.
+  sandbox_tokens_per_task: 350000

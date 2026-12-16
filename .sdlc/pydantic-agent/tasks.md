@@ -38,7 +38,7 @@ graph LR
 | ID | Title | Blocked by | Wave | Size | Status |
 |----|-------|-----------|------|------|--------|
 | T-001 | Both versions can share the gate, the eval run and the command line | None | 1 | M | done |
-| T-002 | PydanticAI is installed, its facts are proven, and each profile opens a model | None (built after T-001) | 2 | M | pending |
+| T-002 | PydanticAI is installed, its facts are proven, and each profile opens a model | None (built after T-001) | 2 | M | done |
 | T-003 | The second version answers and declines by the harness's gate | T-001, T-002 | 3 | M | pending |
 | T-004 | The second version stops and fails by the harness's rules | T-003 | 4 | M | pending |
 | T-005 | `python -m pydantic_agent` runs `ask` and `eval`; parity is proven; the README compares the two | T-001, T-004 | 5 | M | pending |
@@ -117,7 +117,7 @@ git diff --name-only main -- harness/ tests/
 | Field | Value |
 |:------|:------|
 | **Blocked by** | None (built after T-001 so the refactor lands on a clean environment) |
-| **Status** | pending |
+| **Status** | done |
 | **Size** | M |
 | **Test cases (written first)** | TC-020, TC-022, TC-023, TC-024, TC-025, TC-026, TC-027, TC-028, TC-029, TC-030, TC-031, TC-034, TC-035, TC-036, TC-037, TC-038, TC-SEC-04, TC-SEC-06 |
 | **Requirements** | R-008, R-009 (at the model), R-014; N-1, N-4, N-6 |
@@ -145,16 +145,18 @@ git diff --name-only main -- harness/ tests/
 | `tests/test_pydantic_models.py` (new) | TC-020, TC-034 to TC-037, TC-SEC-04, TC-SEC-06 |
 
 **Acceptance criteria.**
-- [ ] The install ran once, after the tests were written, with the exact command above. `uv pip list` before and after shows the 11 packages of D-17 added and none of the 23 others changed. `uv pip check` passes (CK-4, N-6, I-5).
-- [ ] The README lists all 11 at their installed versions, and TC-020 compares them with what is installed (F-5).
-- [ ] Each probe passes without any change to its assertion. If one fails after the install, the build stops and reports which design fact is wrong (P-5).
-- [ ] TC-031 (amendment A-1): without the wrapper, arguments `[]`, `"x"`, `1`, `null` make the framework raise out of the run (the fact); through `RetryingModel` the same reply reaches a tool function as the marker object and raises nothing. Text that is not JSON is passed through unchanged. T-003 builds its guard on the marker.
-- [ ] `RetryingModel` retries only the statuses in `harness.model_retry.TEMPORARY_STATUSES`, waits by `limits.model_retry_waits`, respects `retry_after` up to `RETRY_AFTER_CAP`, writes the `model_retry` notice and adds to `Waited`, as `harness/model_retry.py` does (TC-034, TC-035).
-- [ ] No retry notice, trace line or printed line holds the key or a control character: every text from an error goes through `safe_error_text(text, profile.api_key)` and then `clean(...)`; `str(error)`, `repr(error)`, `.body`, `.headers` and `__cause__` are not used (TC-036, F-1).
-- [ ] `open_model` builds `AsyncOpenAI(base_url=profile.base_url or None, api_key=profile.api_key, max_retries=0)` and `AsyncAnthropic(max_retries=0)`; it never passes a model name string to the framework; it refuses an empty key for `openai_compatible` with `ConfigError` (TC-037, TC-SEC-04, P-11).
-- [ ] After `import pydantic_agent` the banner and the version check are off, and a scripted run writes nothing under the cache folder (TC-SEC-06).
-- [ ] No test makes a request: `ALLOW_MODEL_REQUESTS` is False for the suite (TC-038). No test reads a key from the environment.
-- [ ] Whole suite green offline. Code limits hold. `git diff --name-only main -- harness/` is unchanged from T-001.
+- [x] The install ran once, after the tests were written, with the exact command above. `uv pip list` before and after shows the 11 packages of D-17 added and none of the 23 others changed. `uv pip check` passes (CK-4, N-6, I-5).
+- [x] The README lists all 11 at their installed versions, and TC-020 compares them with what is installed (F-5).
+- [x] Each probe passes without any change to its assertion. If one fails after the install, the build stops and reports which design fact is wrong (P-5). *Attempt 1 stopped here on 2026-12-16: TC-027 and TC-031 stated two facts inexactly. The user approved the corrected wording in `test-plan.md` and design D-5 and D-10 ("Yes"); attempt 2 brings those two tests in line with the corrected rows and changes no other probe.*
+- [x] TC-031 (amendment A-1): without the wrapper, the JSON texts `[]`, `"x"`, `1`, `null` make the framework raise out of the run for a data tool, and for a finishing tool make it send its own validation message without calling our validator (the fact, as corrected); through `RetryingModel` the same reply reaches a tool function as the marker object and raises nothing. Text that is not JSON is passed through unchanged. T-003 builds its guard on the marker.
+- [x] `RetryingModel` retries only the statuses in `harness.model_retry.TEMPORARY_STATUSES`, waits by `limits.model_retry_waits`, respects `retry_after` up to `RETRY_AFTER_CAP`, writes the `model_retry` notice and adds to `Waited`, as `harness/model_retry.py` does (TC-034, TC-035).
+- [x] No retry notice, trace line or printed line holds the key or a control character: every text from an error goes through `safe_error_text(text, profile.api_key)` and then `clean(...)`; `str(error)`, `repr(error)`, `.body`, `.headers` and `__cause__` are not used (TC-036, F-1).
+- [x] `open_model` builds `AsyncOpenAI(base_url=profile.base_url or None, api_key=profile.api_key, max_retries=0)` and `AsyncAnthropic(max_retries=0)`; it never passes a model name string to the framework; it refuses an empty key for `openai_compatible` with `ConfigError` (TC-037, TC-SEC-04, P-11).
+- [x] After `import pydantic_agent` the banner and the version check are off, and a scripted run writes nothing under the cache folder (TC-SEC-06).
+- [x] No test makes a request: `ALLOW_MODEL_REQUESTS` is False for the suite (TC-038). No test reads a key from the environment.
+- [x] Whole suite green offline. Code limits hold. `git diff --name-only main -- harness/` is unchanged from T-001.
+
+**Files changed (2026-12-16, attempt 2; suite 1095 passed = 1026 + 69 new).** `README.md`, `pydantic_agent/__init__.py`, `pydantic_agent/models.py`, `tests/pydantic_support.py`, `tests/test_pydantic_framework_facts.py`, `tests/test_pydantic_models.py`. Notes: `RetryingModel(wrapped, api_key, limits, trace, waited)` keeps five parameters with a `limit:` comment; in TC-031 a Python list sent to a finishing tool gets the framework's wording "Input should be a valid dictionary" where JSON text gets "Input should be an object"; the Anthropic settings include `anthropic_cache_instructions` and `anthropic_cache_tool_definitions`.
 
 **Must not.** Run any install command but the one above, or run it twice. Install with `pip`. Call a model. Read or print an environment variable whose name contains KEY, TOKEN or SECRET (tests may set or delete one with `monkeypatch`). Write `tools.py`, `run.py`, `app.py` or `__main__.py`. Edit `tests/conftest.py` or any `harness/` file. Call `instrument_all`, `prices.update_in_background` or `logfire.configure`. Change a probe's assertion to make it pass.
 

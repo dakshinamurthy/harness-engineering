@@ -10,11 +10,13 @@ Profiles in `harness.toml`: `claude` (the default), `sonnet`, `local` and `gemin
 ## Run it
 
 ```bash
-uv venv .venv && uv pip install --python .venv/bin/python duckdb anthropic openai pytest
+uv venv .venv && uv pip install --python .venv/bin/python duckdb anthropic openai pytest "pydantic-ai-slim[openai,anthropic]==2.81.0"
 .venv/bin/python -m harness --model local init-lake
 .venv/bin/python -m harness --model local init-lake --as-of 2026-04-30
 .venv/bin/python -m harness ask "Why did EMEA net revenue drop in March 2026?"
 ```
+
+PydanticAI brought these 11 packages, as installed on 2026-12-16: pydantic-ai-slim==2.81.0 pydantic-graph==2.81.0 genai-prices==0.3.0 griffelib==2.4.1 logfire-api==6.2.0 tiktoken==0.14.0 regex==2026.12.10 requests==2.34.2 urllib3==2.8.1 certifi==2026.11.20 charset-normalizer==3.5.3
 
 Claude needs credentials: `ant auth login` (or set `ANTHROPIC_API_KEY`).
 
