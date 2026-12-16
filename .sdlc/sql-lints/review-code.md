@@ -137,3 +137,24 @@ Approve: no Critical or Major finding. The behaviour the spec asked for holds on
 ## Hand-off to PR Plan
 
 Nothing is pushed and the project has no CI; the branch merges locally on the user's word. One concern, one change: suggested as a single merge of `feature/sql-lints`. Files out of scope: none.
+
+## Fix round (2026-12-16)
+
+On `fix/sql-lints-review`, cut from `main` at `7885b76` (the feature branch is already merged; the user approved the fix round on this new branch: "Yes, start fixes"). Written by Claude Fable 5.2. No model was called and no key was read. Whole suite: **991 passed** (983 before, 8 new).
+
+| # | Outcome | What changed |
+|---|---|---|
+| 1 | Fixed (code, test-first) | `condition_columns` now walks each condition with `_own_nodes`, which stops at a subquery written inside it (`class: SUBQUERY`, key `subquery`). The nested query's own `WHERE`, `HAVING` and joins still count, because `condition_columns` visits every node of the tree (Q-B). Tests: `... WHERE o.order_id IN (SELECT status FROM dim_customer)` gives the status warning (failed first: `[] == [STATUS_WARNING]`); `... WHERE order_id IN (SELECT order_id FROM fact_orders WHERE status = 'completed')` gives none; three queries added to TC-002's "ignores" list (subquery under `WHERE`, `ON` and `HAVING`), all three failed first. No requirement or design decision changed. |
+| 2 | README only | Known limit added: a `SEMI` or `ANTI` join of the pair still gets the fan-out warning. Code unchanged: R-003 says "any join type". |
+| 3 | README only | Known limit added: a filter in `QUALIFY` still gets the status warning. Code unchanged: Q-B names three clauses. |
+| 4 | Test added; passed without a code change | The reviewer's query (`dim_customer c JOIN (fact_order_lines l JOIN fact_refunds r ...)`) could not join TC-003's parameters as suggested: that test asserts exactly one join holds the pair, and here two do (the inner join and the outer one), which is correct. It has its own test (two joins hold the pair; `lint_sql` gives the fan-out warning once). That query alone does not catch the reviewed break ("only a base table on a join's right side"), because the inner join still holds the pair; so `fact_order_lines l JOIN (dim_customer c JOIN fact_refunds r ON true) ON true` was added to TC-003's parameters, where the pair exists only across the outer join. With the break applied in a scratch copy, both new tests fail. |
+| 5 | Test added; passed without a code change | `tables_read` patched to raise `KeyError`; `lint_sql` must raise it. With `except Exception` applied in a scratch copy, the test fails. |
+| 6 | README only | Known limit added: a `LATERAL` subquery joining the pair is not caught. Code unchanged (D-6). |
+| 7 | Left alone | As the review suggested. |
+| 8 | Left alone | Unobservable with one required filter in the catalog. |
+
+README lines added under "Known limits", each run through `checks.lint_sql` (`QUALIFY status = 'completed'`: status warning; `SEMI JOIN` and `ANTI JOIN` of the pair: fan-out warning; comma `LATERAL` and `JOIN LATERAL` of the pair: no warning). TC-019 gained three phrases and lost none.
+
+Limits after the change: `harness/sql_tree.py` 116 lines; `_own_nodes` 11 lines, nesting 2, one parameter. `harness/checks.py` and `harness/tools.py` are unchanged.
+
+Not checked: a real-model run; cyclomatic complexity with a standard tool (none installed); DuckDB versions other than 2.0.1.
