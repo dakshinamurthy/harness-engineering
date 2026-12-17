@@ -188,8 +188,14 @@ def test_the_slice_map_matches_the_slices_metrics_toml_may_name():
 # GD-009, TC-SEC-07 (F-5)
 
 def test_an_injection_where_value_is_bound_and_matches_nothing(curated):
-    result = figure(curated, {"metric": "net_revenue", "where": {"region": "EMEA' OR 1=1 --"}, **MARCH})
-    assert result.rows == []
+    # Issue 0002: a value the slice does not hold is now refused before the metric's SQL runs, so "matches
+    # nothing" is the refusal; build_sql still binds the value for the case where it would run.
+    request = {"metric": "net_revenue", "where": {"region": "EMEA' OR 1=1 --"}, **MARCH}
+    with pytest.raises(QueryRejected) as caught:
+        figure(curated, request)
+    assert str(caught.value) == """region has no value "EMEA' OR 1=1 --". Values: AMER, APAC, EMEA."""
+    sql, params = build_sql(request, METRICS["net_revenue"], METRICS)
+    assert "1=1" not in sql and "EMEA' OR 1=1 --" in params
 
 
 @pytest.mark.parametrize("request_", [

@@ -38,7 +38,8 @@ TOOL_SPECS = [
      "description": "Columns, types, grain, notes and 3 sample rows for one table.",
      "input_schema": _schema({"table": {"type": "string"}}, ["table"])},
     {"name": "query_metric",
-     "description": "Get a defined metric. The harness writes the SQL. Returns a query_id, columns, a preview and warnings.",
+     "description": "Get a defined metric. The harness writes the SQL. from and to are dates (YYYY-MM-DD), both "
+                    "inclusive. compare requires every. Returns a query_id, columns, a preview and warnings.",
      "input_schema": _schema({
          "metric": {"type": "string"},
          "from": {"type": "string"},
@@ -70,7 +71,8 @@ TOOL_SPECS = [
          ["answer", "headline_value", "evidence_query_ids", "caveats"])},
     {"name": CANNOT_ANSWER,
      "description": "Finish when the data cannot answer the question. reason_category is not_in_data, outside_dates "
-                    "or out_of_scope. explanation is one or two plain sentences; quote only figures a cited query "
+                    "(dates before the data starts, after the as-of date, or for which no data has arrived yet) or "
+                    "out_of_scope. explanation is one or two plain sentences; quote only figures a cited query "
                     "returned.",
      "input_schema": _schema({
          "reason_category": {"type": "string", "enum": list(REASON_CATEGORIES)},
@@ -174,8 +176,9 @@ class Toolbox:
             return ToolOutcome(str(error), True)
         except Exception as error:  # noqa: BLE001 - F-2: never raises past call; the loop traces and counts it
             return ToolOutcome(f"query_metric failed: {type(error).__name__}: {str(error)[:200]}", True)
-        # Warnings from the result only: the harness wrote this SQL, so SQL lints do not apply (design, tool contract).
-        result.warnings = checks.check_result(result)
+        # No SQL lints: the harness wrote this SQL (design, tool contract). run_metric's own warning, that the
+        # period is incomplete, comes first (issue 0003).
+        result.warnings = result.warnings + checks.check_metric_result(result)
         query_id = self._store(result)
         self.metric_query_ids.add(query_id)
         return self._outcome(query_id, result, metric=request["metric"])

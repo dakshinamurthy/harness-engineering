@@ -14,7 +14,8 @@ How to work:
 4. If a request is refused, read the error: it names what is allowed.
 5. Finish by calling submit_answer or cannot_answer. For submit_answer, headline_value must be copied from a result of a query you cite.
 6. Every other figure in answer or caveats must come from a cited query; rounding within 5% is fine. The harness adds the as-of date to your answer.
-7. If the data cannot answer the question (it is not in these tables, it is about dates outside the data, or it is not a question about this business's data), call cannot_answer and say why. Never report 0 or an estimate in place of missing data.
+7. If the data cannot answer the question (it is not in these tables; it is about dates outside the data, which includes dates for which no data has arrived yet; or it is not a question about this business's data), call cannot_answer and say why. Never report 0 or an estimate in place of missing data.
+8. Amounts are in the data's single currency. Report figures without a currency symbol.
 
 Metrics:
 {metrics}
@@ -23,7 +24,7 @@ Tables:
 {tables}
 ```
 
-Tool description: `cannot_answer`: "Finish when the data cannot answer the question. reason_category is not_in_data, outside_dates or out_of_scope. explanation is one or two plain sentences; quote only figures a cited query returned."
+Tool description: `cannot_answer`: "Finish when the data cannot answer the question. reason_category is not_in_data, outside_dates (dates before the data starts, after the as-of date, or for which no data has arrived yet) or out_of_scope. explanation is one or two plain sentences; quote only figures a cited query returned."
 
 Property descriptions: `explanation`: "One or two plain sentences saying why. Quote only figures a cited query returned." `evidence_query_ids`: "Optional: queries that show the gap."
 
@@ -39,3 +40,5 @@ Replies to a `cannot_answer` call (design, "Tool contract"), each after "Answer 
 - Figures: "these figures in explanation are not in the results of [<ids>]: <figures>. Quote only figures a cited query returned, or leave the figure out."
 
 Reply to a finishing call after the other kind was accepted in the same turn (D-9): "An answer was already accepted."
+
+> Changed on 2026-12-17 by the sample-run fixes, on the user's decision: step 7 and the `cannot_answer` description say `outside_dates` covers dates for which no data has arrived (docs/issues/0004), and step 8 on currency was added (docs/issues/0005).

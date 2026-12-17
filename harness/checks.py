@@ -41,14 +41,41 @@ def lint_sql(sql: str) -> list:
     return warnings
 
 
+# query_metric's compare columns: null by design in a row whose previous_value is null (D-3).
+COMPARISON_COLUMNS = ("previous_value", "change", "percent_change")
+
+
 def check_result(result: QueryResult) -> list:
+    return _size_warnings(result) + _null_warnings(result, result.rows)
+
+
+def check_metric_result(result: QueryResult) -> list:
+    """check_result for a query_metric result: a period with no previous period is not warned about.
+
+    Its three comparison columns are null because nothing came before it, which the model cannot act
+    on (docs/issues/0005, finding 4). A null beside a previous value, or in any other column, still warns.
+    """
+    if "previous_value" not in result.columns:
+        return check_result(result)
+    previous = result.columns.index("previous_value")
+    return _size_warnings(result) + _null_warnings(result, [row for row in result.rows if row[previous] is not None])
+
+
+def _size_warnings(result: QueryResult) -> list:
     warnings = []
     if not result.rows:
         warnings.append("The query returned no rows. Check filters and value spellings (e.g. 'EMEA', 'DE').")
     if result.truncated:
         warnings.append(f"Result cut off at {len(result.rows)} rows. Aggregate in SQL instead of fetching rows.")
+    return warnings
+
+
+def _null_warnings(result: QueryResult, compared_rows: list) -> list:
+    """One warning per column with nulls; a comparison column counts them in `compared_rows` only."""
+    warnings = []
     for index, column in enumerate(result.columns):
-        nulls = sum(1 for row in result.rows if row[index] is None)
+        rows = compared_rows if column in COMPARISON_COLUMNS else result.rows
+        nulls = sum(1 for row in rows if row[index] is None)
         if nulls:
             warnings.append(f"Column '{column}' has {nulls} null value(s) out of {len(result.rows)}.")
     return warnings

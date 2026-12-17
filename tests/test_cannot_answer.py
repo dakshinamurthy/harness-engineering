@@ -34,8 +34,10 @@ UNKNOWN_TOOL = "Unknown tool 'nope'. Tools: list_tables, describe_table, query_m
 NO_COST = "There is no cost data, so profit cannot be worked out."
 SIXTH_SPEC = {
     "name": "cannot_answer",
+    # docs/issues/0004 reworded outside_dates.
     "description": "Finish when the data cannot answer the question. reason_category is not_in_data, outside_dates "
-                   "or out_of_scope. explanation is one or two plain sentences; quote only figures a cited query "
+                   "(dates before the data starts, after the as-of date, or for which no data has arrived yet) or "
+                   "out_of_scope. explanation is one or two plain sentences; quote only figures a cited query "
                    "returned.",
     "input_schema": {
         "type": "object",

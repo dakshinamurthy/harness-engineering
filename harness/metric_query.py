@@ -10,8 +10,10 @@ from datetime import date, timedelta
 
 import duckdb
 
+from harness import metric_data
 from harness.config import Limits
 from harness.lake import LakeError, parse_as_of
+from harness.metric_data import show as _show
 from harness.metrics import FILTER, MEASURE, Metric
 from harness.sql_runner import QueryRejected, QueryResult, run_query
 from harness.warehouse import START
@@ -20,7 +22,6 @@ FIELDS = ("metric", "from", "to", "slice_by", "where", "every", "compare", "shar
 REQUIRED = ("metric", "from", "to")
 PERIODS = ("day", "week", "month", "quarter")
 MAX_WHERE_VALUES = 50  # F-2: caps an IN list; approved with the plan (2026-12-10)
-SHOWN_CHARACTERS = 60
 
 # Slice name -> (the dimension it needs, its SQL column). `f` is the metric's fact view.
 SLICES = {
@@ -43,8 +44,16 @@ def run_metric(con: duckdb.DuckDBPyConnection, request, metrics: dict[str, Metri
     problem = check_request(request, metrics, as_of)
     if problem:
         raise QueryRejected(problem)
-    sql, params = build_sql(request, metrics[request["metric"]], metrics)
-    return run_query(con, sql, limits, params)
+    metric = metrics[request["metric"]]
+    # Issues 0002, 0003: the names are allowed; now ask the curated file whether it holds what they point at.
+    late, incomplete = metric_data.arrival_gap(con, request, metric, metrics)
+    problem = metric_data.value_problem(con, request.get("where", {})) or late
+    if problem:
+        raise QueryRejected(problem)
+    sql, params = build_sql(request, metric, metrics)
+    result = run_query(con, sql, limits, params)
+    result.warnings = [incomplete] if incomplete else []
+    return result
 
 
 def check_request(request, metrics: dict[str, Metric], as_of: date) -> str:
@@ -270,9 +279,3 @@ def _day(text: str) -> date | None:
 
 def _is_string_list(value) -> bool:
     return isinstance(value, list) and all(isinstance(item, str) for item in value)
-
-
-def _show(value, quoted: bool = True) -> str:
-    """The model's value for an error message, cut short so a huge value cannot flood the context."""
-    text = repr(value) if quoted else str(value)
-    return text if len(text) <= SHOWN_CHARACTERS else text[: SHOWN_CHARACTERS - 3] + "..."

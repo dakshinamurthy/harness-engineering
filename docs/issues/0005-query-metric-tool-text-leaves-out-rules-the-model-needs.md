@@ -1,6 +1,6 @@
 # 0005: the query_metric tool text leaves out rules the model needs, and comparisons add noisy warnings
 
-- **Status:** open.
+- **Status:** fixed on branch `fix/sample-run-issues` (2026-12-17): the `query_metric` description says `compare` requires `every` and that `from` and `to` are inclusive; prompt step 8 says amounts are in the data's single currency and are reported without a symbol; a period with no previous period no longer warns about its null comparison columns.
 - **Found:** 2026-12-16, sample-question run with a Claude subagent as the model (traces `runs/20261216-162931-*-q1.jsonl` to `-q5.jsonl`).
 - **Severity:** Low. Each gap cost wasted calls or a guess; no answer was wrong.
 - **Decision:** the user asked for tickets on 2026-12-16 ("Yes, write them up as tickets"). These smaller findings are grouped here by the orchestrator; nothing is built.

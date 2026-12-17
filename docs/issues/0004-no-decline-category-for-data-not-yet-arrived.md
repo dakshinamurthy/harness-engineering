@@ -1,6 +1,6 @@
 # 0004: cannot_answer has no reason category for data that has not arrived yet
 
-- **Status:** open.
+- **Status:** fixed on branch `fix/sample-run-issues` (2026-12-17): option 1: the three categories stay; step 7 of the system prompt and the `cannot_answer` description now say `outside_dates` covers dates for which no data has arrived yet.
 - **Found:** 2026-12-16, sample-question run with a Claude subagent as the model (trace `runs/20261216-162931-what-was-net-revenue-in-emea-in-may-2026-q5.jsonl`).
 - **Severity:** Low. The answer was right; only the label is imprecise. Reason categories are recorded in scorecards but not graded.
 - **Decision:** the user asked for a ticket on 2026-12-16 ("Yes, write them up as tickets"). Nothing is built.

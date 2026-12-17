@@ -1,6 +1,6 @@
 # 0003: the empty-result warning points at spelling when the real cause is data that has not arrived
 
-- **Status:** open.
+- **Status:** fixed on branch `fix/sample-run-issues` (2026-12-17): option 1 plus the straddle case: a request that starts after the last arrival day of the metric's table is refused with that day, and one that straddles it returns its rows with a warning that the period is incomplete; `harness/metric_data.py`.
 - **Found:** 2026-12-16, sample-question run with a Claude subagent as the model (trace `runs/20261216-162931-what-was-net-revenue-in-emea-in-may-2026-q5.jsonl`).
 - **Severity:** Low to Medium. The agent in this run recovered; a weaker model could follow the hint, retry spellings, and then report 0.
 - **Decision:** the user asked for a ticket on 2026-12-16 ("Yes, write them up as tickets"). Nothing is built.

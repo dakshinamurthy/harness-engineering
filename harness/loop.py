@@ -29,7 +29,8 @@ How to work:
 4. If a request is refused, read the error: it names what is allowed.
 5. Finish by calling submit_answer or cannot_answer. For submit_answer, headline_value must be copied from a result of a query you cite.
 6. Every other figure in answer or caveats must come from a cited query; rounding within 5% is fine. The harness adds the as-of date to your answer.
-7. If the data cannot answer the question (it is not in these tables, it is about dates outside the data, or it is not a question about this business's data), call cannot_answer and say why. Never report 0 or an estimate in place of missing data.
+7. If the data cannot answer the question (it is not in these tables; it is about dates outside the data, which includes dates for which no data has arrived yet; or it is not a question about this business's data), call cannot_answer and say why. Never report 0 or an estimate in place of missing data.
+8. Amounts are in the data's single currency. Report figures without a currency symbol.
 
 Metrics:
 {metrics}

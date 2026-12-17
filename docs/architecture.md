@@ -12,7 +12,8 @@ How the data agent harness fits together, as the metric-layer design leaves it (
 | `harness/answer_gate.py` | The answer gate both agent versions call: form, headline and figure checks on a finishing call (ADR 0004) | checks, answer_figures, tools |
 | `harness/tools.py` | Tools: list_tables, describe_table, query_metric, run_sql, submit_answer | catalog, checks, metric_query, sql_runner |
 | `harness/metrics.py` | Loads and checks `metrics.toml` | — |
-| `harness/metric_query.py` | Checks a metric request and builds parameterised SQL | metrics, sql_runner |
+| `harness/metric_query.py` | Checks a metric request and builds parameterised SQL | metrics, metric_data, sql_runner |
+| `harness/metric_data.py` | Asks the curated file what a checked request points at: refuses a `where` value its slice does not hold and a period after the last arrival day; warns when a period straddles that day | metrics |
 | `harness/catalog.py` | Curated table grains and notes | — |
 | `harness/checks.py`, `answer_figures.py` | Lints, result checks, evidence checks | catalog, sql_runner |
 | `harness/sql_runner.py` | Read-only connection, one SELECT, timeout, row cap | config |
@@ -34,4 +35,4 @@ How the data agent harness fits together, as the metric-layer design leaves it (
 
 The dependency between the two agent versions runs one way: `pydantic_agent/` imports `harness/`, and nothing in `harness/` imports `pydantic_agent` or `pydantic_ai` (ADR 0004; pinned by `tests/test_agent_version.py`).
 
-Model text reaches SQL only through `run_sql` on a read-only connection, or as bound parameters in `metric_query` (ADR 0002).
+Model text reaches SQL only through `run_sql` on a read-only connection, or as bound parameters in `metric_query` (ADR 0002). `metric_data` writes its lookups from its own two maps of view names and compares the model's values in Python.

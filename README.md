@@ -184,7 +184,8 @@ refunds come in. March 2026, completed orders, all regions:
 
 The agent has two finishing tools. `submit_answer` gives a number. `cannot_answer` says the data
 cannot answer the question, with a `reason_category` (`not_in_data`, `outside_dates` or
-`out_of_scope`) and an `explanation` of one or two plain sentences. It passes the same gate as an
+`out_of_scope`) and an `explanation` of one or two plain sentences. `outside_dates` covers dates before
+the data starts, after the as-of date, and dates for which no data has arrived yet. It passes the same gate as an
 answer: any figure in the explanation must come from a query it cites, and a rejected one counts
 toward the submit budget. `harness ask` prints an accepted can't-tell answer as a valid answer, with
 the date the data is as of. The harness does not check that the data really cannot answer; the evals
@@ -206,6 +207,18 @@ sees the list in its prompt and asks for a figure with the `query_metric` tool:
 `compare: "previous"` and `share_of_total` are optional. Names are checked against `metrics.toml` and
 values are passed as parameters, never written into the SQL. A refused request comes back as one line
 naming what is allowed, for example the allowed slices or that `to` is after the as-of date.
+`from` and `to` are both inclusive, and `compare` requires `every`; the tool description says both.
+
+Two refusals come from the curated file itself (`harness/metric_data.py`). A `where` value the slice
+does not hold is refused with the values it does hold: `region has no value 'Americas'. Values: AMER,
+APAC, EMEA.` (at most 20 are listed, then "and N more"). A period that starts after the last day the
+metric's table received rows is refused with that day: `No orders have arrived after 2026-04-30; the
+request starts on 2026-05-01.` A period that straddles that day returns its rows with the warning
+`No orders have arrived after 2026-04-30; the period to 2026-05-14 is incomplete.`
+
+A result warns about nulls column by column, except the comparison columns (`previous_value`, `change`,
+`percent_change`) of a period that has no previous period, which are null by design. The prompt tells
+the agent that amounts are in the data's single currency and to report figures without a currency symbol.
 
 As of a date: `ask "…" --as-of 2026-04-30` answers from `as_of=2026-04-30.duckdb`; without it, from the
 newest curated file. Every accepted answer ends "As of YYYY-MM-DD." and the trace records the date.
@@ -345,6 +358,7 @@ Nothing here has been run against a real model yet.
 |---|---|---|
 | Context | `harness/catalog.py`, `metrics.toml`, `harness/metrics.py` | Curated view grains and pitfalls; the agreed metrics |
 | Metric queries | `harness/metric_query.py` | Checks a metric request and builds its parameterised SQL |
+| Metric data checks | `harness/metric_data.py` | Refuses a `where` value the slice does not hold and a period after the last arrival day; warns when a period straddles it |
 | Tools | `harness/tools.py` | `list_tables`, `describe_table`, `query_metric`, `run_sql`, `submit_answer`, `cannot_answer` |
 | Guardrails | `harness/sql_runner.py` | Read-only connection, single SELECT, timeout, row cap |
 | Verification | `harness/checks.py`, `harness/sql_tree.py`, `harness/answer_figures.py` | SQL lints from the catalog and the parsed query, result checks, evidence check on the headline; the figures an answer states, checked against the cited results |

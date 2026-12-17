@@ -120,7 +120,8 @@ def test_query_metric_stores_a_citable_query_and_notes_its_id(toolbox, limits, t
 
 
 def test_query_metric_warnings_come_from_the_result_only(toolbox):
-    nowhere = {**EMEA_MARCH, "where": {"region": "Nowhere"}, "slice_by": ["region"]}
+    # Issue 0002: an unknown value is now refused, so the empty result comes from two known values that never meet.
+    nowhere = {**EMEA_MARCH, "where": {"region": "EMEA", "country": "US"}, "slice_by": ["region"]}
     body = payload(toolbox.call("query_metric", nowhere))
     assert body["warnings"] == [checks.check_result(toolbox.queries["q1"])[0]] and "no rows" in body["warnings"][0]
 

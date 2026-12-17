@@ -1,6 +1,6 @@
 # 0002: query_metric accepts a filter value that does not exist and returns no rows
 
-- **Status:** open.
+- **Status:** fixed on branch `fix/sample-run-issues` (2026-12-17): `query_metric` refuses a `where` value its slice does not hold, in one line that lists the valid values (every slice checked; at most 20 listed, then "and N more"); `harness/metric_data.py`.
 - **Found:** 2026-12-16, sample-question run with a Claude subagent as the model (trace `runs/20261216-162931-why-did-net-revenue-in-the-americas-rise-q4.jsonl`).
 - **Severity:** Medium. A wrong spelling costs the agent turns, and a weaker model may report the empty result as zero or give up.
 - **Decision:** the user asked for a ticket on 2026-12-16 ("Yes, write them up as tickets"). Nothing is built.

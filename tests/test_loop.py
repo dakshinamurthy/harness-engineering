@@ -429,7 +429,9 @@ PROMPT_FILE = GOLDEN_FILE.parent / "prompt.md"
 # get_metric_definition and the warehouse catalog, which the agent no longer sees.
 # cant-tell-answers T-001 moved the prompt pin to its own prompt.md and added the sixth tool (R-005, D-10).
 METRIC_PROMPT_FILE = Path(__file__).resolve().parents[1] / ".sdlc/cant-tell-answers/prompt.md"
+# docs/issues/0005 (findings 1 and 2) added the two rules in the middle.
 QUERY_METRIC_DESCRIPTION = ("Get a defined metric. The harness writes the SQL. "
+                            "from and to are dates (YYYY-MM-DD), both inclusive. compare requires every. "
                             "Returns a query_id, columns, a preview and warnings.")
 
 
