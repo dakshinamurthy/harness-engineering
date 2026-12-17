@@ -1,0 +1,4 @@
+Lake written to /private/tmp/claude-501/s/073963734806/scratchpad/verify-pyd2/data/lake/curated/as_of=2026-05-14.duckdb
+exit=0
+Lake written to /private/tmp/claude-501/s/073963734806/scratchpad/verify-pyd2/data/lake/curated/as_of=2026-04-30.duckdb
+exit=0

@@ -1,0 +1,31 @@
+Comparing
+  old: evals/results/20261217-090115-local-qwen2.5-14b.json   local / qwen2.5:14b   2 runs per question
+  new: evals/results/20261217-090114-local-qwen2.5-14b.json   local / qwen2.5:14b   2 runs per question
+Notices
+  agent differs: harness → pydantic_agent
+  old has no code commit recorded (version unknown)
+  new has no code commit recorded (version unknown)
+
+question              passed old   new  change  steps old  new  diff  in-tokens old  new  diff  out-tokens old  new  diff  seconds old  new  diff
+emea-march                   0/2   0/2  0.0 pt        1.0  0.0  -1.0            n/a    0   n/a             n/a    0   n/a          0.0  0.0   0.0
+emea-change                  0/2   0/2  0.0 pt        1.0  0.0  -1.0            n/a    0   n/a             n/a    0   n/a          0.0  0.0   0.0
+emea-driver                  0/2   0/2  0.0 pt        1.0  0.0  -1.0            n/a    0   n/a             n/a    0   n/a          0.0  0.0   0.0
+completed-orders-jan         0/2   0/2  0.0 pt        1.0  0.0  -1.0            n/a    0   n/a             n/a    0   n/a          0.0  0.0   0.0
+online-share-april           0/2   0/2  0.0 pt        1.0  0.0  -1.0            n/a    0   n/a             n/a    0   n/a          0.0  0.0   0.0
+march-as-of-april            0/2   0/2  0.0 pt        1.0  0.0  -1.0            n/a    0   n/a             n/a    0   n/a          0.0  0.0   0.0
+emea-profit-march            0/2   0/2  0.0 pt        1.0  0.0  -1.0            n/a    0   n/a             n/a    0   n/a          0.0  0.0   0.0
+revenue-dec-2025             0/2   0/2  0.0 pt        1.0  0.0  -1.0            n/a    0   n/a             n/a    0   n/a          0.0  0.0   0.0
+overall                     0/16  0/16  0.0 pt        1.0  0.0  -1.0            n/a    0   n/a             n/a    0   n/a          0.0  0.0   0.0
+
+Failure reasons                                                                          old  new
+  overall               Can't reach http://127.0.0.1:9/v1. Is the local server running?   16   16
+  emea-march            Can't reach http://127.0.0.1:9/v1. Is the local server running?    2    2
+  emea-change           Can't reach http://127.0.0.1:9/v1. Is the local server running?    2    2
+  emea-driver           Can't reach http://127.0.0.1:9/v1. Is the local server running?    2    2
+  completed-orders-jan  Can't reach http://127.0.0.1:9/v1. Is the local server running?    2    2
+  online-share-april    Can't reach http://127.0.0.1:9/v1. Is the local server running?    2    2
+  march-as-of-april     Can't reach http://127.0.0.1:9/v1. Is the local server running?    2    2
+  emea-profit-march     Can't reach http://127.0.0.1:9/v1. Is the local server running?    2    2
+  revenue-dec-2025      Can't reach http://127.0.0.1:9/v1. Is the local server running?    2    2
+
+2 runs per question on each side. Differences this small can come from run-to-run variation alone.

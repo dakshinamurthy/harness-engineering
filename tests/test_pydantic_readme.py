@@ -34,6 +34,7 @@ DIFFERENCES = [
     "A refusal that comes with text",
     "`max_completion_tokens`",
     "Finishing arguments that are JSON but not an object",   # amendment A-1; review finding 3
+    "A run that ends on a model error reports one step fewer",  # review finding 4
 ]
 
 

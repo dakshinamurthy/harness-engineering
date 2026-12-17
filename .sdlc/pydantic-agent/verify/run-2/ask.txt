@@ -1,0 +1,9 @@
+[   0.0s] run_start      local (openai_compatible: qwen2.5:14b)
+[   0.0s] setting_ignored recover_text_tool_calls: set in the profile, not used by pydantic_agent
+[  0.09s] run_failed     Can't reach http://127.0.0.1:9/v1. Is the local server running?
+[  0.09s] run_end        failed after 0 step(s), 0 tool call(s)
+
+No answer: Can't reach http://127.0.0.1:9/v1. Is the local server running?
+
+Steps 0, tool calls 0, warnings 0, usage {'input_tokens': 0, 'output_tokens': 0}
+Trace: /private/tmp/claude-501/s/073963734806/scratchpad/verify-pyd2/runs/20261217-090117-what-was-total-net-revenue-in-emea-in-ma.jsonl
