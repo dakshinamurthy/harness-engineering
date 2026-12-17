@@ -156,6 +156,9 @@ def _record_request(state: RunState, request) -> None:
                                   and part.tool_call_id not in state.handled_calls)
         if sent_back_by_framework:
             _count_framework_failure(state, part.tool_name)
+    # Tool call ids are unique only within one reply: a server may send `call_0` every turn, so the ids of
+    # this reply must not hide a framework-made failure in a later one (review finding 1).
+    state.handled_calls.clear()
 
 
 def _count_nudge(state: RunState) -> None:

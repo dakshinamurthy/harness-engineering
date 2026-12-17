@@ -44,8 +44,8 @@ class RunState:
     # (status, answer) once the gate accepted a finish. It is not the run's answer until the framework ends
     # the run with it: the framework may drop it and ask the model again (D-7, security F-2).
     pending: tuple = ()
-    # Ids of the tool calls our own code answered, so the stepping loop can tell the ones the framework
-    # sent back itself and count them (D-11).
+    # Ids of the tool calls our own code answered in the newest reply, so the stepping loop can tell the
+    # ones the framework sent back itself and count them (D-11). run.py empties it after each reply.
     handled_calls: set = field(default_factory=set)
 
 

@@ -275,20 +275,20 @@ Counted with `wc -l` on 2026-12-16. Comments and blank lines are included.
 
 | Job | First version | Lines | Second version | Lines |
 |---|---|---|---|---|
-| The loop: steps, limits, endings | `harness/loop.py` | 204 | `pydantic_agent/run.py` and `pydantic_agent/tools.py` | 184 + 158 = 342 |
+| The loop: steps, limits, endings | `harness/loop.py` | 204 | `pydantic_agent/run.py` and `pydantic_agent/tools.py` | 187 + 158 = 345 |
 | Model sessions | `harness/models/` (three files) | 271 | `pydantic_agent/models.py` | 134 |
 | Retries | `harness/model_retry.py` | 56 | in `pydantic_agent/models.py` | counted above |
-| Total | | 531 | | 476 |
+| Total | | 531 | | 479 |
 
-`pydantic_agent/app.py` (64 lines), `__init__.py` (12) and `__main__.py` (9) wire it up; the package is 561 lines in all.
+`pydantic_agent/app.py` (64 lines), `__init__.py` (12) and `__main__.py` (9) wire it up; the package is 564 lines in all.
 Both versions also share `harness/answer_gate.py` (106 lines) and `harness/tools.py`.
-The framework does not make the loop shorter here: the 342 lines mostly translate between its rules and the harness's.
+The framework does not make the loop shorter here: the 345 lines mostly translate between its rules and the harness's.
 It halves the model sessions.
 
 ### What the framework handles
 
 - Talking to each provider: message history, tool calls, tool results and token counts.
-- Checking tool arguments against each tool's schema before a tool runs.
+- Reading tool arguments as JSON; for the two finishing tools, also that they are an object. It does not check them against the schema: the harness's `Toolbox` and gate do.
 - Sending a failed tool call or a rejected answer back to the model.
 - Asking again when the model replies with text and no tool call.
 - Stopping when the request budget is used up.
@@ -331,6 +331,7 @@ The requests were captured offline on 2026-12-16 with pydantic-ai-slim 2.81.0, a
 11. **A tool call is forced on every request.** See "Forced tool call" above. A model that obeys never replies in text, so the nudge is rarer here.
 12. **A refusal that comes with text** is nudged, and after the third the run fails with `The model kept stopping without submitting an answer.` The first version ends at once with `The model declined the request.`
 13. **`max_completion_tokens`** replaces `max_tokens` for an OpenAI-compatible server. An older local server may ignore the new name.
+14. **Finishing arguments that are JSON but not an object.** For example `submit_answer` or `cannot_answer` with `[1, 2]`. Here it is a rejected finish and counts toward `max_submit_attempts`. The first version counts it as a failed tool call, toward `max_tool_errors`.
 
 ### What is the same
 

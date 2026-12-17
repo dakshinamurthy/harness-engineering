@@ -8,7 +8,7 @@ How the data agent harness fits together, as the metric-layer design leaves it (
 |---|---|---|
 | `harness/__main__.py` | Command line: init-data, init-lake, ask, eval, compare | everything below |
 | `harness/app.py` | Wires one question: curated file, metrics, tools, model, trace, loop; stamps the accepted answer with the as-of date and the free-SQL caveat | config, lake, metrics, loop, tools, models, trace, sql_runner |
-| `harness/loop.py` | Agent loop; gates answers (headline and text checks) | checks, answer_figures, tools, metrics, catalog, models, trace |
+| `harness/loop.py` | Agent loop; counts, traces and ends runs; calls the answer gate | answer_gate, tools, metrics, catalog, models, model_retry, trace |
 | `harness/answer_gate.py` | The answer gate both agent versions call: form, headline and figure checks on a finishing call (ADR 0004) | checks, answer_figures, tools |
 | `harness/tools.py` | Tools: list_tables, describe_table, query_metric, run_sql, submit_answer | catalog, checks, metric_query, sql_runner |
 | `harness/metrics.py` | Loads and checks `metrics.toml` | — |

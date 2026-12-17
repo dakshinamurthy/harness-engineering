@@ -33,6 +33,7 @@ DIFFERENCES = [
     '`tool_choice` is `"required"`',                         # found by the capture
     "A refusal that comes with text",
     "`max_completion_tokens`",
+    "Finishing arguments that are JSON but not an object",   # amendment A-1; review finding 3
 ]
 
 
@@ -82,3 +83,18 @@ def test_the_architecture_map_has_the_gate_the_second_version_and_the_one_way_ru
     assert len([row for row in rows if row.startswith("| `harness/answer_gate.py` |")]) == 1
     assert len([row for row in rows if row.startswith("| `pydantic_agent/` |")]) == 1
     assert "nothing in `harness/` imports `pydantic_agent`" in text
+
+
+# Review finding 2: the framework reads arguments as JSON; the schema is not checked before a tool runs.
+def test_the_readme_does_not_say_the_framework_checks_arguments_against_the_schema(readme):
+    text = section(readme).split("### What the framework handles\n", 1)[1].split("\n### ", 1)[0]
+    assert "Checking tool arguments against each tool's schema" not in text
+    assert "It does not check them against the schema" in text
+
+
+# Review finding 5: the gate moved out of the loop, so the loop's row must not claim it.
+def test_the_architecture_map_row_of_the_loop_names_the_gate_it_calls():
+    text = (ROOT / "docs" / "architecture.md").read_text(encoding="utf-8")
+    [row] = [line for line in text.splitlines() if line.startswith("| `harness/loop.py` |")]
+    assert "gates answers" not in row and "answer_gate" in row
+    assert "checks" not in row.rsplit("|", 2)[1] and "answer_figures" not in row

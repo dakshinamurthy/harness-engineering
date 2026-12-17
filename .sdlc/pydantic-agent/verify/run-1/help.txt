@@ -1,0 +1,19 @@
+usage: pydantic_agent [-h] [--config CONFIG] [--model MODEL]
+                      [--model-id MODEL_ID]
+                      {init-data,init-lake,ask,eval,compare} ...
+
+A data analysis agent harness.
+
+positional arguments:
+  {init-data,init-lake,ask,eval,compare}
+    init-data           Build the sample warehouse.
+    init-lake           Build the lake: raw, cleaned and curated layers.
+    ask                 Ask one question.
+    eval                Run the golden questions.
+    compare             Show what changed between two scorecards.
+
+options:
+  -h, --help            show this help message and exit
+  --config CONFIG
+  --model MODEL         Model profile from harness.toml, e.g. claude or local.
+  --model-id MODEL_ID   Override the profile's model string.

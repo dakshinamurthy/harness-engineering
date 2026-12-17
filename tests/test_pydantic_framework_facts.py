@@ -218,9 +218,14 @@ def recording_agent(reached: list) -> Agent:
 def test_tc031_data_tool_arguments_that_are_not_an_object_make_the_framework_raise_out_of_the_run(arguments):
     reached = []
     model = scripted_model([tool_calls(("run_sql", arguments)), tool_calls(("submit_answer", GOOD))])
-    with pytest.raises((TypeError, AssertionError)):
+    # 2.81.0 raises a TypeError, except for JSON null, which trips an assert of the framework's own
+    # (tool_manager.py, `validated.validated_args is not None`).
+    raised = AssertionError if arguments == "null" else TypeError
+    with pytest.raises(raised):
         recording_agent(reached).run_sync("Q", model=model)
     assert reached == []
+    # Asked once: the error is the framework's, not the scripted model running out of turns.
+    assert len(model.requests) == 1
 
 
 @pytest.mark.parametrize("arguments", NOT_OBJECTS)

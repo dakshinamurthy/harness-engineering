@@ -60,6 +60,24 @@ def test_form_problem_of_a_well_formed_answer_is_empty():
     assert answer_gate.form_problem(GOOD, QUERIES) == ""
 
 
+# Contract I-4: the order of the checks is part of the gate. Each answer breaks two checks; the earlier one is told.
+TWO_PROBLEMS = {
+    "an unknown key and a text headline": ({**GOOD, "confidence": 1, "headline_value": "x"},
+                                           "Bad arguments for submit_answer: missing none, unknown ['confidence']."),
+    "a text headline and an answer that is not text": (
+        {**GOOD, "headline_value": "x", "answer": 5},
+        "headline_value must be a number, not text or another type; got 'x'."),
+    "a text headline and no ids": ({**GOOD, "headline_value": "x", "evidence_query_ids": []},
+                                   "headline_value must be a number, not text or another type; got 'x'."),
+    "an answer that is not text and no ids": ({**GOOD, "answer": 5, "evidence_query_ids": []}, NOT_TEXT),
+}
+
+
+@pytest.mark.parametrize("answer, problem", TWO_PROBLEMS.values(), ids=TWO_PROBLEMS.keys())
+def test_form_problem_reports_the_first_of_two_problems_in_the_gates_order(answer, problem):
+    assert answer_gate.form_problem(answer, QUERIES) == problem
+
+
 # TC-002
 def test_evidence_problem_names_a_headline_no_result_holds():
     answer = {**GOOD, "answer": "EMEA March net revenue.", "headline_value": 123.0}
