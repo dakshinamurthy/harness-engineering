@@ -288,14 +288,14 @@ Counted with `wc -l` on 2026-12-16. Comments and blank lines are included.
 
 | Job | First version | Lines | Second version | Lines |
 |---|---|---|---|---|
-| The loop: steps, limits, endings | `harness/loop.py` | 204 | `pydantic_agent/run.py` and `pydantic_agent/tools.py` | 189 + 158 = 347 |
-| Model sessions | `harness/models/` (three files) | 271 | `pydantic_agent/models.py` | 138 |
+| The loop: steps, limits, endings | `harness/loop.py` | 205 | `pydantic_agent/run.py` and `pydantic_agent/tools.py` | 193 + 158 = 351 |
+| Model sessions | `harness/models/` (three files) | 271 | `pydantic_agent/models.py` | 146 |
 | Retries | `harness/model_retry.py` | 56 | in `pydantic_agent/models.py` | counted above |
-| Total | | 531 | | 485 |
+| Total | | 532 | | 497 |
 
-`pydantic_agent/app.py` (64 lines), `__init__.py` (12) and `__main__.py` (9) wire it up; the package is 570 lines in all.
+`pydantic_agent/app.py` (64 lines), `__init__.py` (12) and `__main__.py` (9) wire it up; the package is 582 lines in all.
 Both versions also share `harness/answer_gate.py` (106 lines) and `harness/tools.py`.
-The framework does not make the loop shorter here: the 347 lines mostly translate between its rules and the harness's.
+The framework does not make the loop shorter here: the 351 lines mostly translate between its rules and the harness's.
 It halves the model sessions.
 
 ### What the framework handles

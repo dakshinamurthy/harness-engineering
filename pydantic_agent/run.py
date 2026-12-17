@@ -101,12 +101,16 @@ async def _step(agent: Agent, model: RetryingModel, state: RunState, question: s
     # The framework's own budgets are set as high as the step budget, so only our counters and the
     # request limit can end a run (D-8).
     budgets = {"tools": steps, "output": steps}
-    async with agent.iter(question, model=model, deps=state, retries=budgets,
-                          usage_limits=UsageLimits(request_limit=steps)) as run:
-        async for node in run:
-            _count_usage(state.result, run.usage)
-            _record_node(state, node)
-        _accept_final_result(state, run.result)
+    try:
+        async with agent.iter(question, model=model, deps=state, retries=budgets,
+                              usage_limits=UsageLimits(request_limit=steps)) as run:
+            async for node in run:
+                _count_usage(state.result, run.usage)
+                _record_node(state, node)
+            _accept_final_result(state, run.result)
+    finally:
+        # However the run ends, while this run's event loop is still open (see RetryingModel.close).
+        await model.close()
 
 
 def _record_node(state: RunState, node) -> None:

@@ -61,6 +61,14 @@ class RetryingModel(WrapperModel):
             retries += 1
             self._wait_before_retry(refusal, retries)
 
+    async def close(self) -> None:
+        """Close the provider client. Awaited inside the run's event loop: left open, its connections are
+        closed later on a loop that no longer exists, which prints "Event loop is closed" between runs."""
+        # A scripted model in the tests has no client.
+        client = getattr(self.wrapped, "client", None)
+        if client is not None:
+            await client.close()
+
     def _may_retry(self, error: ModelHTTPError, retries: int) -> bool:
         return error.status_code in TEMPORARY_STATUSES and retries < self.limits.max_model_retries
 
