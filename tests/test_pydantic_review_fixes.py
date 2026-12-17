@@ -8,6 +8,7 @@ from harness.loop import ALREADY_ACCEPTED
 from tests.pydantic_support import configure, scripted_ask, tool_calls
 from tests.test_agent_as_of import EMEA_MARCH, project
 
+QUESTION = "What was net revenue in EMEA in March 2026?"
 DECLINE = {"reason_category": "not_in_data", "explanation": "There is no cost data."}
 
 
@@ -59,3 +60,25 @@ def test_after_a_dropped_decline_a_data_tool_runs_again_and_the_drop_is_traced_o
     # run_sql sent back by the framework, the dropped decline, two data tools, the decline that stands.
     assert (result.tool_calls, result.tool_errors) == (5, 1)
 
+
+
+# Finding 4: a run that ends on a model error counts the request that failed, in both versions.
+def test_a_run_that_ends_on_a_model_error_has_the_same_step_count_in_both_versions(monkeypatch, tmp_path,
+                                                                                    curated_lake):
+    import harness.app
+    import pydantic_agent.app
+    from harness.config import load_config
+    from harness.models import ModelTurn, ModelUnavailable, ToolCall
+    from tests.pydantic_support import connection_error, retried, scripted_model
+    from tests.test_agent_as_of import MAY_14
+    from tests.test_loop import ScriptedSession
+
+    config = load_config(project(tmp_path, curated_lake))
+    first_turns = [ModelTurn("", [ToolCall("c0", "list_tables", {})], "tool_use"), ModelUnavailable("unreachable")]
+    second_turns = [tool_calls(("list_tables", {})), connection_error()]
+    monkeypatch.setattr("harness.app.open_session", lambda *arguments: ScriptedSession(first_turns))
+    monkeypatch.setattr("pydantic_agent.app.open_model", retried(scripted_model(second_turns)))
+    first, _ = harness.app.ask(config, QUESTION, echo=False, trace_label="first", as_of=MAY_14)
+    second, _ = pydantic_agent.app.ask(config, QUESTION, echo=False, trace_label="second", as_of=MAY_14)
+    assert (first.status, second.status) == ("failed", "failed")
+    assert (first.steps, first.tool_calls) == (second.steps, second.tool_calls) == (2, 1)

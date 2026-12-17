@@ -38,10 +38,14 @@ class RetryingModel(WrapperModel):
         self.limits = limits
         self.trace = trace
         self.waited = waited
+        # Requests the run asked for, retries of one request not counted. The framework's own count leaves
+        # out a request that ended in an error, which the first version counts as a step (review finding 4).
+        self.asked = 0
         # Kept only to take the key out of error text before it is written (security F-1).
         self._api_key = api_key
 
     async def request(self, messages, model_settings, model_request_parameters) -> ModelResponse:
+        self.asked += 1
         retries = 0
         while True:
             try:

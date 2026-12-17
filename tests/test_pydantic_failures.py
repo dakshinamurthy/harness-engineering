@@ -105,7 +105,9 @@ def test_tc068_every_framework_error_is_a_failed_run_with_the_tables_text(profil
     config_file = configure(project(tmp_path, curated_lake), profile)
     result, events, _ = scripted_ask(monkeypatch, config_file, [tool_calls(("list_tables", {})), error])
     assert_failed(result, events, reason)
-    assert (result.steps, result.tool_calls) == (1, 1)
+    # Two steps: the request that failed counts, as in the first version (review finding 4; the user's
+    # decision of 2026-12-17 changed this from 1).
+    assert (result.steps, result.tool_calls) == (2, 1)
 
 
 def test_tc068_a_plain_bug_is_raised_not_turned_into_a_failed_run(monkeypatch, tmp_path, curated_lake):

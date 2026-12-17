@@ -104,7 +104,7 @@ No stored data changes shape except one key: scorecard `setup.agent` (text, `"ha
 
 `RunState` (in memory, one per run): `toolbox`, `limits`, `trace`, `profile: harness.config.ModelProfile` (for the wording and key removal of D-16; plan P-6, user 2026-12-16: "Approved"), `result: harness.loop.RunResult`, `finish_attempts: int = 0`, `nudges: int = 0`.
 
-`RunResult` is filled as the first version fills it: `steps` = the framework's request count, `usage` = `{"input_tokens", "output_tokens"}` from its run usage, `tool_calls` = every tool call the model made, finishing calls included (our count, since the framework counts only successful data tools), `recovered_tool_calls` = 0, `model_retries` and `retry_wait_seconds` from `Waited`.
+`RunResult` is filled as the first version fills it: `steps` = the requests the run asked for, counted in `RetryingModel` so that one ending in an error counts as in the first version (review finding 4, the user's decision of 2026-12-17), `usage` = `{"input_tokens", "output_tokens"}` from its run usage, `tool_calls` = every tool call the model made, finishing calls included (our count, since the framework counts only successful data tools), `recovered_tool_calls` = 0, `model_retries` and `retry_wait_seconds` from `Waited`.
 
 ### Backend
 

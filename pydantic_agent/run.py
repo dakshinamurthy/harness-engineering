@@ -26,6 +26,8 @@ def run_agent(agent: Agent, model: RetryingModel, state: RunState, question: str
     started = time.monotonic()
     reason = _failure_reason(agent, model, state, question)
     result = state.result
+    # Not the framework's request count: that leaves out a request that failed (review finding 4).
+    result.steps = model.asked
     if reason:
         # Written here, outside the handler that caught the error: an interrupt raised while tracing would
         # otherwise print the provider's raw error as its context (security F-1).

@@ -275,14 +275,14 @@ Counted with `wc -l` on 2026-12-16. Comments and blank lines are included.
 
 | Job | First version | Lines | Second version | Lines |
 |---|---|---|---|---|
-| The loop: steps, limits, endings | `harness/loop.py` | 204 | `pydantic_agent/run.py` and `pydantic_agent/tools.py` | 187 + 158 = 345 |
-| Model sessions | `harness/models/` (three files) | 271 | `pydantic_agent/models.py` | 134 |
+| The loop: steps, limits, endings | `harness/loop.py` | 204 | `pydantic_agent/run.py` and `pydantic_agent/tools.py` | 189 + 158 = 347 |
+| Model sessions | `harness/models/` (three files) | 271 | `pydantic_agent/models.py` | 138 |
 | Retries | `harness/model_retry.py` | 56 | in `pydantic_agent/models.py` | counted above |
-| Total | | 531 | | 479 |
+| Total | | 531 | | 485 |
 
-`pydantic_agent/app.py` (64 lines), `__init__.py` (12) and `__main__.py` (9) wire it up; the package is 564 lines in all.
+`pydantic_agent/app.py` (64 lines), `__init__.py` (12) and `__main__.py` (9) wire it up; the package is 570 lines in all.
 Both versions also share `harness/answer_gate.py` (106 lines) and `harness/tools.py`.
-The framework does not make the loop shorter here: the 345 lines mostly translate between its rules and the harness's.
+The framework does not make the loop shorter here: the 347 lines mostly translate between its rules and the harness's.
 It halves the model sessions.
 
 ### What the framework handles
@@ -332,13 +332,11 @@ The requests were captured offline on 2026-12-16 with pydantic-ai-slim 2.81.0, a
 12. **A refusal that comes with text** is nudged, and after the third the run fails with `The model kept stopping without submitting an answer.` The first version ends at once with `The model declined the request.`
 13. **`max_completion_tokens`** replaces `max_tokens` for an OpenAI-compatible server. An older local server may ignore the new name.
 14. **Finishing arguments that are JSON but not an object.** For example `submit_answer` or `cannot_answer` with `[1, 2]`. Here it is a rejected finish and counts toward `max_submit_attempts`. The first version counts it as a failed tool call, toward `max_tool_errors`.
-15. **A run that ends on a model error reports one step fewer.** The first version counts the request that failed; the framework counts only requests that returned. A scorecard's average steps is lower here by one for each such run.
 
 ### What is the same
 
 One test feeds the same scripted replies to both versions (`tests/test_pydantic_parity.py`).
 For each of the five outcomes (`correct`, `wrong_number`, `declined_rightly`, `declined_wrongly`, `failed`) the status, the answer, the failure reason and the counts of steps, tool calls, rejected answers, failed tool calls and warnings are equal.
-The one exception is the step count of a run that ends on a model error (difference 15).
 Nothing here has been run against a real model yet.
 
 ## Where each harness layer lives
