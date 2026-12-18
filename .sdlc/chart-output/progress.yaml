@@ -91,6 +91,7 @@ phases:
     tasks:
       T-001: { status: completed, suite: "1656 passed", arbiter: edge, committed: true }
       T-002: { status: completed, suite: "1705 passed (orchestrator's own run)", arbiter: inside, committed: true }
+      T-003: { status: completed, suite: "1728 passed (orchestrator's own run)", arbiter: edge, committed: true }
     definition_of_done:
       source: ".sdlc/definition-of-done.yaml phases.build_per_task, chosen by the user on 2026-12-19: \"The project's existing lines\""
       lines:
@@ -144,4 +145,12 @@ autonomy_log:
         question: "The stylesheet declares --chart-grid in T-002 though it is first used in T-003 (a T-002 test asks for the colour). Acceptable?"
         effect_until_answered: "none; T-003 uses the variable"
     notes: ["chart code has no catch of its own in render_page; it relies on tile_trend handing it clean points (SA-4)", "values near the float limit are unguarded; no metric reaches them"]
+    action: "committed on feature/chart-output under standing approval SA-1"
+  - task: T-003
+    arbiter: { verdict: edge, model: sonnet, violations: none }
+    held_for_user:
+      - id: H-3
+        question: "The Trend pop-up's plain-words request is rebuilt from the trend's points and the tile (the SQL and parameters are the recorded ones). It cannot differ from what ran today, but the range rule now exists in two places and is pinned by a test for the sample range only. Accept it, or have the trend record the request that ran?"
+        effect_until_answered: "none on the page; the code review is asked to look at it"
+    test_edits: ["E-1 allow-list gains line, text, x, y, x1, x2, y1, y2", "E-3 button count 57 -> 96 (13 drawn trends x 3 buttons)", "E-6 read_dialogs narrowed to Query pop-ups", "this feature's own TC-SEC-12 test extended; nothing weakened"]
     action: "committed on feature/chart-output under standing approval SA-1"

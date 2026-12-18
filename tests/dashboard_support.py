@@ -239,7 +239,8 @@ def read_dialogs(html: str) -> dict:
     reader = Dialogs()
     reader.feed(html)
     reader.close()
-    return reader.dialogs
+    # chart-output E-6: a tile with a line has a Trend pop-up too; this gives the Query pop-ups, as it always said.
+    return {name: found for name, found in reader.dialogs.items() if str(name).endswith("-query")}
 
 
 class Controls(HTMLParser):

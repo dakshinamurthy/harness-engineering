@@ -1,7 +1,8 @@
-"""A tile's line as SVG written at build time, and the card's line area that holds it or says why there is none.
+"""A tile's line as SVG written at build time: the card's line area that holds it or says why there is none,
+and the Trend pop-up's full chart with its table of points.
 
-Design: .sdlc/chart-output/technical-design.md D-1, D-3, D-4, D-5, D-9, SA-2; plan decisions P-3, P-8, P-9;
-spec R-001, R-002, R-005, R-006; ADR 0006. No chart library and no script: the page holds finished markup.
+Design: .sdlc/chart-output/technical-design.md D-1, D-3, D-4, D-5, D-9, SA-2; plan decisions P-2, P-3, P-8, P-9;
+spec R-001, R-002, R-003, R-005, R-006; ADR 0006. No chart library and no script: the page holds finished markup.
 SA-2: a word (a title, a warning, a reason) goes only into element text or `aria-label`, through `text`.
 Geometry and `class` hold numbers this module formats and fixed words. Colours are in dashboard_page.css only.
 SA-4, I-12: the points come from dashboard_trends, so each value is None or a finite number.
@@ -23,6 +24,13 @@ MARGIN = 0.12
 # The latest month's dot is the larger one, so it stands out without a second colour (D-4).
 LATEST_RADIUS = 4
 DOT_RADIUS = 2.5
+# D-9: said under the full chart, because its scale is fitted to the data.
+SCALE_WORDS = "The scale fits the data and does not start at zero."
+# D-5: a month of the range with no value, in the table of points. A missing value is not zero.
+NO_ROWS_WORDS = "No rows"
+# How far a printed value sits left of the line's first month, and a printed word below its own place.
+TICK_GAP = 8
+TEXT_DROP = 4
 
 
 @dataclass(frozen=True)
@@ -35,10 +43,16 @@ class Frame:
     # The room kept clear left and right of the line, and above and below it.
     side: int
     edge: int
+    # Further room on the left for the scale's printed values and at the foot for the months' names.
+    # A frame with no foot has no axes (D-9: only the full chart prints them).
+    left: int = 0
+    foot: int = 0
 
 
 # The small line's size in the signed-off prototype (prototype/v2): no axes, so little room around it.
 SMALL = Frame("small", 268, 56, 6, 7)
+# The full chart's size in the prototype, with more room on the left: a currency value is longer than its made-up ones.
+FULL = Frame("full", 680, 260, 20, 14, left=80, foot=16)
 
 
 def small_line(trend: Trend, title: str, unit: str) -> list[str]:
@@ -59,6 +73,19 @@ def small_line(trend: Trend, title: str, unit: str) -> list[str]:
     return [f'<div class="trend-area" data-trend="{text(state)}">', *inside, "</div>"]
 
 
+def trend_body(trend: Trend, title: str, unit: str) -> list[str]:
+    """The chart-and-table part of a drawn trend's pop-up (R-003, P-2): dashboard_page hands it to `trend_dialog`."""
+    lines = [chart(trend.points, title, unit, FULL), f'<p class="scale">{text(SCALE_WORDS)}</p>']
+    if trend.message:
+        # D-3: the same warning as under the small line.
+        lines.append(f'<p class="trend-warning">{text(trend.message)}</p>')
+    lines += ['<table class="points">', "<thead><tr><th>Month</th><th>Value</th></tr></thead>", "<tbody>"]
+    for point in trend.points:
+        value = NO_ROWS_WORDS if point.value is None else format_value(point.value, unit)
+        lines.append(f"<tr><td>{text(short_month_label(point.month))}</td><td>{text(value)}</td></tr>")
+    return [*lines, "</tbody>", "</table>"]
+
+
 def chart(points: tuple[TrendPoint, ...], title: str, unit: str, frame: Frame) -> str:
     """One chart as an SVG element. The points must hold at least one value, as a drawn trend's do (D-5)."""
     places = _places(points, frame)
@@ -67,7 +94,9 @@ def chart(points: tuple[TrendPoint, ...], title: str, unit: str, frame: Frame) -
     values = [point.value for point in points if point.value is not None]
     # R-002, P-9 (b): the points counted are the months with a value; the latest is the last of them.
     name = f"{title} by month, {len(values)} points, latest {format_value(values[-1], unit)}"
-    marks = [_run_mark(run) for run in runs]
+    # The axes come first, so the line is drawn over the level lines.
+    marks = _axes(points, unit, frame) if frame.foot else []
+    marks += [_run_mark(run) for run in runs]
     marks.append(_circle("latest", runs[-1][-1], LATEST_RADIUS))
     # SA-2: no <title>, no xmlns, no style; the name is an attribute, escaped where it is placed.
     return (f'<svg class="chart {text(frame.name)}" role="img" aria-label="{text(name)}" '
@@ -77,19 +106,48 @@ def chart(points: tuple[TrendPoint, ...], title: str, unit: str, frame: Frame) -
 def _places(points: tuple[TrendPoint, ...], frame: Frame) -> list:
     """Where each month sits: (x, y) in the frame's units, or None for a gap. Months are spaced evenly (D-9)."""
     values = [float(point.value) for point in points if point.value is not None]
-    low, high = min(values), max(values)
+    bounds = (min(values), max(values))
+    return [None if point.value is None else (_across(index, len(points), frame), _down(point.value, bounds, frame))
+            for index, point in enumerate(points)]
+
+
+def _across(index: int, count: int, frame: Frame) -> float:
+    """How far right a month sits: the first at the line's left end, the last at its right end."""
+    start = frame.side + frame.left
+    return start + index * (frame.width - frame.side - start) / max(count - 1, 1)
+
+
+def _down(value, bounds: tuple, frame: Frame) -> float:
+    """How far down a value sits on the fitted scale (D-9): the highest near the top, the lowest near the foot."""
+    low, high = bounds
     # Equal values have no distance to take a share of; a margin of its own puts the flat line in the middle.
     margin = (high - low or 1.0) * MARGIN
-    step = (frame.width - 2 * frame.side) / max(len(points) - 1, 1)
-    room = frame.height - 2 * frame.edge
-    places = []
+    share = (high + margin - float(value)) / (high - low + 2 * margin)
+    return frame.edge + share * (frame.height - 2 * frame.edge - frame.foot)
+
+
+def _axes(points: tuple[TrendPoint, ...], unit: str, frame: Frame) -> list[str]:
+    """The full chart's level lines with their values, lowest first, and each month's name under its place (D-9)."""
+    values = [point.value for point in points if point.value is not None]
+    # The lowest and highest are the data's own values, printed as the table prints them; equal values are one level.
+    low, high = min(values), max(values)
+    levels = [low] if low == high else [low, (float(low) + float(high)) / 2, high]
+    left, right = _number(_across(0, 2, frame)), _number(_across(1, 2, frame))
+    marks = []
+    for level in levels:
+        down = _down(level, (float(low), float(high)), frame)
+        marks.append(f'<line class="grid" x1="{left}" x2="{right}" y1="{_number(down)}" y2="{_number(down)}"/>'
+                     f'<text class="tick" x="{_number(frame.side + frame.left - TICK_GAP)}" '
+                     f'y="{_number(down + TEXT_DROP)}">{text(format_value(level, unit))}</text>')
     for index, point in enumerate(points):
-        if point.value is None:
-            places.append(None)
-            continue
-        down = (high + margin - float(point.value)) / (high - low + 2 * margin)
-        places.append((frame.side + index * step, frame.edge + down * room))
-    return places
+        marks.append(f'<text class="month" x="{_number(_across(index, len(points), frame))}" '
+                     f'y="{_number(frame.height - TEXT_DROP)}">{text(_axis_month(index, point.month))}</text>')
+    return marks
+
+
+def _axis_month(index: int, month) -> str:
+    # The year is named where it starts: on the first month and on each January. The table names it on every row.
+    return short_month_label(month) if index == 0 or month.month == 1 else MONTH_NAMES[month.month - 1][:3]
 
 
 def _run_mark(run: list) -> str:

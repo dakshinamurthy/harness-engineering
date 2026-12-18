@@ -1,9 +1,11 @@
-"""The small line in each card, its caption and the notes that stand in for it (chart-output T-002).
+"""The small line in each card, its caption and the notes that stand in for it (chart-output T-002), and the
+Trend pop-up with the full chart, the table of points and the trend's query (T-003).
 
-E2E-103, TC-121 to TC-127, TC-SEC-12, TC-SEC-13a. Expected numbers come from a direct run_metric call
+E2E-103, TC-121 to TC-127, TC-SEC-12, TC-SEC-13a; E2E-104, TC-131 to TC-135, TC-SEC-13b, TC-SEC-18. Expected numbers come from a direct run_metric call
 (tests.dashboard_support.direct); expected words and dates are written by hand from the spec and design.
 """
 
+import json
 import math
 import re
 from datetime import date
@@ -22,8 +24,9 @@ from harness.sql_runner import connect
 from tests import test_dashboard_security as security
 from tests.dashboard_support import (APRIL_30, HOSTILE, MAY_14, METRICS, PROFILE, REPO, UNSET_KEY, built_page,
                                      dashboard_project, direct, direct_row, read_controls, read_page, run_command)
-from tests.dashboard_trend_support import FEBRUARY_10, SAMPLE_RANGE, read_trends
-from tests.dashboard_trend_support import february_lake  # noqa: F401  (a fixture, used by name)
+from tests.dashboard_trend_support import (FEBRUARY_10, JUNE_15, SAMPLE_RANGE, read_trend_dialogs, read_trends,
+                                           with_class)
+from tests.dashboard_trend_support import february_lake, june_lake  # noqa: F401  (fixtures, used by name)
 
 APRIL = Period(date(2026, 4, 1), date(2026, 4, 30), "last complete month", "April 2026", "month",
                date(2026, 3, 1), date(2026, 3, 31), "March 2026")
@@ -33,7 +36,8 @@ FAILED_WORDS = "Trend could not be drawn"
 REFUSAL = "No orders have arrived after 2026-04-30; the request starts on 2026-08-01."
 WARNING = "No orders have arrived after 2026-04-30; the period to 2026-05-31 is incomplete."
 # The allow-list as it stood before this feature (tests/test_dashboard_security.py), written out by hand, and
-# the closed set each task of this feature adds to it (SA-2, E-1). T-002 writes one new attribute and no new tag.
+# the closed set each task of this feature adds to it (SA-2, E-1). T-002 writes one new attribute and no new tag;
+# T-003 writes the full chart's grid lines and its printed values and months.
 TAGS_BEFORE = {"html", "head", "meta", "title", "style", "script", "body", "main", "h1", "h2", "h3", "p", "strong",
                "code", "div", "section", "span", "button", "dialog", "pre", "table", "thead", "tbody", "tr", "th",
                "td", "ul", "li", "input", "label", "svg", "circle", "path"}
@@ -42,7 +46,8 @@ ATTRIBUTES_BEFORE = {"lang", "charset", "http-equiv", "content", "name", "class"
                      "aria-expanded", "aria-label", "aria-describedby", "aria-hidden", "autocomplete", "checked",
                      "for", "data-definition", "data-lines-on", "data-lines-off", "data-empty", "viewbox", "width",
                      "height", "cx", "cy", "r", "d"}
-ADDED_ATTRIBUTES = {"data-trend"}
+ADDED_TAGS = {"line", "text"}
+ADDED_ATTRIBUTES = {"data-trend", "x", "y", "x1", "x2", "y1", "y2"}
 REFUSED_TAGS = {"foreignobject", "a", "use", "image", "animate", "set"}
 REFUSED_ATTRIBUTES = {"href", "xlink:href", "style", "xmlns"}
 NUMBER = r"\d+(?:\.\d+)?"
@@ -357,7 +362,7 @@ def test_the_styles_hold_the_charts_colours_and_keep_a_chart_inside_its_card():
 
 # TC-SEC-12
 def test_the_allow_list_gains_only_what_this_feature_writes():
-    assert security.ALLOWED_TAGS == TAGS_BEFORE
+    assert security.ALLOWED_TAGS == TAGS_BEFORE | ADDED_TAGS
     assert security.ALLOWED_ATTRIBUTES == ATTRIBUTES_BEFORE | ADDED_ATTRIBUTES
     assert not security.ALLOWED_TAGS & REFUSED_TAGS and not security.ALLOWED_ATTRIBUTES & REFUSED_ATTRIBUTES
 
@@ -371,16 +376,18 @@ def test_the_charts_hold_numbers_and_fixed_words_only(monkeypatch, project):
     page = read_page(html)
     assert not set(page.tags) & REFUSED_TAGS and not page.attribute_names & REFUSED_ATTRIBUTES
     assert html.lower().count("<title") == 1
-    charts = [attributes for tag, attributes in page.elements if tag == "svg" and "class" in attributes]
+    # T-003: a drawn trend is drawn a second time in its Trend pop-up; the small ones are still one per card.
+    charts = [attributes for tag, attributes in page.elements
+              if tag == "svg" and "small" in (attributes.get("class") or "").split()]
     assert len(charts) == 12
     for tag, attributes in page.elements:
-        for name in ("cx", "cy", "r", "x", "y", "width", "height"):
+        for name in ("cx", "cy", "r", "x", "y", "x1", "x2", "y1", "y2", "width", "height"):
             if name in attributes:
                 assert re.fullmatch(NUMBER, attributes[name]), (tag, attributes)
         if "d" in attributes:
             assert LINE_PATH.fullmatch(attributes["d"]) or attributes["d"] in ICON_PATHS, attributes
         if "viewbox" in attributes:
-            assert attributes["viewbox"] in ("0 0 268 56", "0 0 24 24"), attributes
+            assert attributes["viewbox"] in ("0 0 268 56", "0 0 680 260", "0 0 24 24"), attributes
         if "class" in attributes:
             assert re.fullmatch(r"[a-z-]+(?: [a-z-]+)*", attributes["class"]), attributes
         if "data-trend" in attributes:
@@ -393,6 +400,14 @@ def test_the_charts_hold_numbers_and_fixed_words_only(monkeypatch, project):
             assert set(attributes) <= {"class", "role", "aria-label", "viewbox", "d", "cx", "cy", "r"}, attributes
             assert set((attributes.get("class") or "").split()) <= {
                 "chart", "small", "line", "dot", "latest", "caption", "trend-warning", "trend-note"}, attributes
+    # T-003: the Trend pop-up is the same closed set, with the full chart's lines and printed words.
+    popups = read_trend_dialogs(html)
+    assert len(popups) == 12
+    for popup in popups.values():
+        for tag, attributes in popup["elements"]:
+            assert tag in POPUP_TAGS, tag
+            assert set(attributes) <= POPUP_ATTRIBUTES, attributes
+            assert set((attributes.get("class") or "").split()) <= POPUP_CLASSES, attributes
 
 
 # TC-SEC-13a: a title, on a built page
@@ -453,3 +468,297 @@ def test_a_page_with_one_complete_month_shows_every_number_and_no_line(monkeypat
     assert [attributes for tag, attributes in read_page(html).elements
             if tag == "svg" and "chart" in (attributes.get("class") or "").split()] == []
     assert not [button for button in read_controls(html).buttons if "trend" in button.get("class", "").split()]
+
+
+# ---- T-003: the Trend pop-up ----
+
+SCALE_WORDS = "The scale fits the data and does not start at zero."
+EMEA = '[[tile]]\nmetric = "net_revenue"\ntitle = "Net revenue, EMEA"\nwhere = { region = "EMEA" }\n'
+GROSS_OFF = '[[tile]]\nmetric = "gross_revenue"\nenabled = false\n'
+SAMPLE_LABELS = ["Jan 2026", "Feb 2026", "Mar 2026", "Apr 2026"]
+# Everything a Trend pop-up may hold (SA-2, the page contract): a tag, attribute or class outside these is a defect.
+POPUP_TAGS = {"h2", "h3", "svg", "line", "text", "path", "circle", "p", "table", "thead", "tbody", "tr", "th", "td",
+              "div", "pre", "span", "button"}
+POPUP_ATTRIBUTES = {"class", "id", "role", "aria-label", "viewbox", "d", "cx", "cy", "r", "x", "y", "x1", "x2", "y1",
+                    "y2", "type"}
+POPUP_CLASSES = {"chart", "full", "grid", "tick", "month", "line", "dot", "latest", "scale", "trend-warning",
+                 "points", "queries", "sql", "params", "source", "request", "status", "actions", "copy", "close"}
+
+
+def middle_text(low, high, unit: str) -> str:
+    """The middle of the scale in R-005's format; it is half-way between two of the data's own values (D-9)."""
+    middle = (float(low) + float(high)) / 2
+    if unit == "currency":
+        return f"{middle:,.2f}"
+    if unit == "percent":
+        return f"{middle:.1f}%"
+    return f"{middle:,.0f}"
+
+
+def trend_buttons(html: str) -> list:
+    return [button for button in read_controls(html).buttons if "trend" in button.get("class", "").split()]
+
+
+def only_popup(html: str) -> dict:
+    (popup,) = read_trend_dialogs(html).values()
+    return popup
+
+
+def full_chart(popup: dict) -> dict:
+    """The pop-up's one chart: its attributes and the attributes of its grid lines, paths and circles."""
+    (svg,) = [attributes for tag, attributes in popup["elements"] if tag == "svg"]
+    assert svg["class"].split() == ["chart", "full"] and svg["role"] == "img" and svg["viewbox"] == "0 0 680 260"
+    elements = popup["elements"]
+    return {**svg, "grid": with_class(elements, "grid"), "ticks": with_class(elements, "tick"),
+            "months": with_class(elements, "month"), "paths": with_class(elements, "line"),
+            "dots": with_class(elements, "dot"), "latest": with_class(elements, "latest")}
+
+
+def metric_of(title: str):
+    return METRICS[{"Net revenue, EMEA": "net_revenue"}.get(title, title.lower().replace(" ", "_"))]
+
+
+# TC-131: the built page
+def test_a_drawn_card_has_one_trend_button_for_its_own_dialog(monkeypatch, project):
+    html = build(monkeypatch, project, MAY_14, GROSS_OFF)
+    page, popups, buttons = read_page(html), read_trend_dialogs(html), trend_buttons(html)
+    assert len(page.tiles) == 11 and [tile["hidden"] for tile in page.tiles].count(True) == 1
+    wanted = [f"{tile['id']}-trend" for tile in page.tiles]
+    assert [button["aria-controls"] for button in buttons] == wanted
+    for button in buttons:
+        assert button["aria-haspopup"] == "dialog" and button["type"] == "button" and button["text"] == "Trend"
+    # D-13: the dialog of the switched-off tile is in the page too.
+    assert list(popups) == wanted
+    headings = {attributes["id"] for tag, attributes in page.elements if tag == "h2" and "id" in attributes}
+    for dialog_id, popup in popups.items():
+        assert popup["labelledby"] == f"{dialog_id}-title" and popup["labelledby"] in headings
+        assert len(popup["copy"]) == 1 and len(popup["close"]) == 1
+    # Each button sits in its own card, and the Trend pop-ups come after every Query pop-up.
+    cards = html.split('<section class="card"')[1:]
+    assert len(cards) == 11
+    for tile, card in zip(page.tiles, cards):
+        inside = card.split("</section>")[0]
+        assert inside.count('class="trend"') == 1 and f'aria-controls="{tile["id"]}-trend"' in inside
+    assert html.index('<dialog id="t1-trend"') > html.rindex('-query" aria-labelledby')
+    ids = [attributes["id"] for _, attributes in page.elements if "id" in attributes]
+    assert len(ids) == len(set(ids))
+
+
+# TC-131: no line, no button and no dialog
+@pytest.mark.parametrize("trend", [Trend("too_short"), Trend("failed", message=REFUSAL),
+                                   Trend("failed", message="RuntimeError"), None],
+                         ids=["too short", "refused", "error", "no trend"])
+def test_a_card_without_a_line_has_no_trend_button_and_no_trend_dialog(trend):
+    html = hand_built(trend)
+    assert trend_buttons(html) == [] and read_trend_dialogs(html) == {}
+    assert [attributes.get("id") for tag, attributes in read_page(html).elements if tag == "dialog"] == ["t1-query"]
+    assert len(trend_buttons(hand_built(drawn([1.0, 2.0])))) == 1
+
+
+# TC-132
+@pytest.mark.parametrize("as_of", [MAY_14, APRIL_30])
+def test_the_trend_pop_up_shows_every_point_and_the_scales_three_values(monkeypatch, project, curated, as_of):
+    html = build(monkeypatch, project, as_of, EMEA)
+    tiles, popups = read_page(html).tiles, read_trend_dialogs(html)
+    assert len(tiles) == len(popups) == 12
+    for tile in tiles:
+        title, popup = tile["title"].strip(), popups[f"{tile['id']}-trend"]
+        metric = metric_of(title)
+        request = {"metric": metric.name, **SAMPLE_RANGE}
+        if title == "Net revenue, EMEA":
+            request["where"] = {"region": "EMEA"}
+        answer = direct(curated(as_of), request, as_of)
+        values = [row[answer.columns.index("value")] for row in answer.rows]
+        assert len(values) == 4 and None not in values
+        assert popup["heading"] == f"{title} by month · as of {as_of.isoformat()}"
+        (table,) = popup["tables"]
+        assert table["columns"] == ["Month", "Value"]
+        assert table["rows"] == [[label, formatted(value, metric.unit)] for label, value in zip(SAMPLE_LABELS, values)]
+        low, high = min(values), max(values)
+        assert low != high, title
+        assert popup["tick"] == [formatted(low, metric.unit), middle_text(low, high, metric.unit),
+                                 formatted(high, metric.unit)], title
+        assert popup["month"] == ["Jan 2026", "Feb", "Mar", "Apr"]
+        assert popup["scale"] == [SCALE_WORDS] and popup["trend-warning"] == []
+        read = full_chart(popup)
+        assert read["aria-label"] == f"{title} by month, 4 points, latest {formatted(values[-1], metric.unit)}"
+        assert_the_full_charts_geometry(read, values)
+
+
+def assert_the_full_charts_geometry(read: dict, values: list) -> None:
+    """The line, its grid and its printed words sit where the values put them, inside the view box."""
+    (path,) = read["paths"]
+    places = path_places(path)
+    assert len(places) == len(values) and len(read["latest"]) == 1 and read["dots"] == []
+    assert circle_place(read["latest"][0]) == places[-1]
+    for x, y in places:
+        assert 0 < x < 680 and 0 < y < 260
+    # A larger value is higher up; the months run left to right, evenly.
+    by_height = sorted(range(len(values)), key=lambda index: places[index][1])
+    assert by_height == sorted(range(len(values)), key=lambda index: -float(values[index]))
+    steps = [after[0] - before[0] for before, after in zip(places, places[1:])]
+    assert min(steps) > 100 and max(steps) - min(steps) < 0.11
+    # Three level lines, lowest value first: the lowest and highest pass through the lowest and highest point.
+    heights = [float(line["y1"]) for line in read["grid"]]
+    assert len(heights) == 3 and all(line["y1"] == line["y2"] for line in read["grid"])
+    assert heights[0] == max(y for _, y in places) and heights[2] == min(y for _, y in places)
+    assert heights[0] > heights[1] > heights[2] and abs(heights[1] - (heights[0] + heights[2]) / 2) < 0.11
+    for line in read["grid"]:
+        assert float(line["x1"]) == places[0][0] and float(line["x2"]) == places[-1][0]
+    # Each printed value is left of the line's first month; each month's name is under its own month.
+    assert all(0 < float(tick["x"]) < places[0][0] and 0 < float(tick["y"]) < 260 for tick in read["ticks"])
+    assert [float(month["x"]) for month in read["months"]] == [x for x, _ in places]
+    assert all(max(y for _, y in places) < float(month["y"]) < 260 for month in read["months"])
+
+
+# TC-133
+def test_a_gap_reads_no_rows_and_the_warning_is_in_the_pop_up():
+    popup = only_popup(hand_built(drawn([1.0, None, 3.0, 4.5], message=WARNING)))
+    (table,) = popup["tables"]
+    assert table["columns"] == ["Month", "Value"]
+    assert table["rows"] == [["Jan 2026", "1.00"], ["Feb 2026", "No rows"], ["Mar 2026", "3.00"], ["Apr 2026", "4.50"]]
+    assert popup["trend-warning"] == [WARNING]
+    assert popup["heading"] == "Hand built by month · as of 2026-05-14"
+    assert popup["tick"] == ["1.00", "2.75", "4.50"] and popup["month"] == ["Jan 2026", "Feb", "Mar", "Apr"]
+    read = full_chart(popup)
+    # D-5: the gap breaks the line; the lone month before it is a dot.
+    assert len(read["paths"]) == 1 and len(read["dots"]) == 1 and len(read["latest"]) == 1
+    assert read["aria-label"] == "Hand built by month, 3 points, latest 4.50"
+    # The warning sits between the line about the scale and the table.
+    order = [attributes.get("class") for tag, attributes in popup["elements"] if tag in ("svg", "p", "table")]
+    assert order[:4] == ["chart full", "scale", "trend-warning", "points"]
+
+
+# TC-133, D-9: equal values, and a range over two years
+def test_equal_values_print_one_level_and_a_new_year_is_named():
+    popup = only_popup(hand_built(drawn([7.0] * 12, first=date(2026, 3, 1))))
+    assert popup["tick"] == ["7.00"]
+    read = full_chart(popup)
+    assert len(read["grid"]) == 1 and {y for _, y in path_places(read["paths"][0])} == {float(read["grid"][0]["y1"])}
+    assert popup["month"] == ["Mar 2026", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan 2027",
+                              "Feb"]
+    (table,) = popup["tables"]
+    assert [row[0] for row in table["rows"]][::11] == ["Mar 2026", "Feb 2027"] and len(table["rows"]) == 12
+
+
+# TC-134
+def test_the_trend_pop_up_shows_the_trends_own_query(monkeypatch, project, curated, curated_lake):
+    html = build(monkeypatch, project, MAY_14, EMEA + GROSS_OFF)
+    tiles, popups = read_page(html).tiles, read_trend_dialogs(html)
+    assert len(tiles) == len(popups) == 12
+    for tile in tiles:
+        title, popup = tile["title"].strip(), popups[f"{tile['id']}-trend"]
+        request = {"metric": metric_of(title).name, **SAMPLE_RANGE}
+        if title == "Net revenue, EMEA":
+            request["where"] = {"region": "EMEA"}
+        answer = direct(curated(MAY_14), request, MAY_14)
+        assert popup["sql"] == [answer.sql] and "month" in answer.sql.lower()
+        assert popup["params"][0].startswith("Parameters: ") and len(popup["params"]) == 1
+        shown = json.loads(popup["params"][0].removeprefix("Parameters: "))
+        assert shown == json.loads(json.dumps(answer.params, default=str)) and shown
+        # D-24: the curated file's name only.
+        assert popup["source"] == [curated_lake[MAY_14].name] and "/" not in popup["source"][0]
+        assert json.loads(popup["request"][0]) == request
+        (copy,), (close,) = popup["copy"], popup["close"]
+        assert "disabled" not in copy and copy["type"] == close["type"] == "button"
+        # The table of points is the pop-up's only table: the query's rows are the points already shown.
+        assert len(popup["tables"]) == 1 and popup["which"] == [] and popup["none"] == []
+    emea = popups[[f"{tile['id']}-trend" for tile in tiles if tile["title"].strip() == "Net revenue, EMEA"][0]]
+    assert "EMEA" in emea["params"][0]
+
+
+# TC-135
+def test_the_click_handler_opens_a_trend_buttons_dialog():
+    script = (REPO / "harness" / "dashboard_page.js").read_text(encoding="utf-8")
+    assert re.search(r'const trend = pressed\(event, "trend"\);\s*if \(trend\) \{\s*openDialog\(trend\);\s*return;', script)
+    assert script.count("function openDialog(") == 1 and script.count("showModal") == 1
+    assert len(script.splitlines()) <= 300
+
+
+# TC-SEC-13b: a title, on a built page
+def test_a_hostile_title_is_the_trend_pop_ups_heading_as_text(monkeypatch, project):
+    entries = "".join(f'[[tile]]\nmetric = "net_revenue"\ntitle = {security.toml_string(title)}\n'
+                      for title in HOSTILE)
+    html = build(monkeypatch, project, MAY_14, entries)
+    security.assert_only_the_templates_markup(html)
+    tiles, popups = read_page(html).tiles, read_trend_dialogs(html)
+    assert len(popups) == 11 + len(HOSTILE)
+    headings = {tile["title"]: popups[f"{tile['id']}-trend"] for tile in tiles}
+    for title in HOSTILE:
+        popup = headings[title]
+        assert popup["heading"] == f"{title} by month · as of 2026-05-14"
+        assert full_chart(popup)["aria-label"].startswith(f"{title} by month, 4 points, latest ")
+        assert {tag for tag, _ in popup["elements"]} <= POPUP_TAGS
+
+
+# TC-SEC-13b: a warning, through the pop-up
+@pytest.mark.parametrize("hostile", HOSTILE)
+def test_hostile_trend_words_are_text_in_the_pop_up(hostile):
+    html = hand_built(drawn([1.0, 2.0, 3.0, 4.0], message=hostile), title=hostile)
+    security.assert_only_the_templates_markup(html)
+    popup = only_popup(html)
+    assert popup["heading"] == f"{hostile} by month · as of 2026-05-14"
+    assert popup["trend-warning"] == [hostile]
+    assert full_chart(popup)["aria-label"] == f"{hostile} by month, 4 points, latest 4.00"
+    assert {tag for tag, _ in popup["elements"]} <= POPUP_TAGS
+    assert len(popup["elements"]) == len(only_popup(hand_built(drawn([1.0, 2.0, 3.0, 4.0], message="x")))["elements"])
+
+
+# TC-SEC-18
+def test_every_trend_pop_up_holds_one_queries_element_and_one_status_line(monkeypatch, project):
+    html = build(monkeypatch, project, MAY_14, EMEA + GROSS_OFF)
+    popups = read_trend_dialogs(html)
+    assert len(popups) == 12
+    for popup in popups.values():
+        elements = popup["elements"]
+        assert len(with_class(elements, "queries")) == 1
+        (status,) = with_class(elements, "status")
+        assert status == {"class": "status", "role": "status"} and popup["status"] == [""]
+        assert [attributes for _, attributes in elements if attributes.get("role") == "status"] == [status]
+        # The line a point is read on (T-004) is never the status line the copy code writes to.
+        assert not [attributes for attributes in with_class(elements, "reading")
+                    if "status" in attributes["class"].split()]
+        (queries,) = [index for index, (_, attributes) in enumerate(elements)
+                      if "queries" in (attributes.get("class") or "").split()]
+        assert [attributes.get("class") for _, attributes in elements[queries + 1:queries + 3]] == ["sql", "params"]
+
+
+# E2E-104
+def test_a_month_that_ended_with_no_rows_is_a_gap_with_the_warning(monkeypatch, tmp_path, curated_lake, june_lake,  # noqa: F811
+                                                                   capsys):
+    project = (tmp_path / "project").resolve()
+    dashboard_project(project, curated_lake,
+                      '[[tile]]\nmetric = "average_order_value"\nperiod = "last_complete_quarter"\n')
+    (project / "harness.toml").write_text(f'{PROFILE}[lake]\nroot = "{june_lake.parent.parent}"\n')
+    monkeypatch.delenv(UNSET_KEY, raising=False)
+    monkeypatch.chdir(project)
+    assert run_command(monkeypatch, "dashboard", "--as-of", "2026-06-15") == 0
+    printed = capsys.readouterr()
+    assert printed.out.splitlines()[0] == str(built_page(project, JUNE_15))
+    assert "trend" not in printed.out and printed.err == ""
+    html = built_page(project, JUNE_15).read_text(encoding="utf-8")
+    tiles, cards, popups = read_page(html).tiles, read_trends(html), read_trend_dialogs(html)
+    assert len(tiles) == len(cards) == 11
+    ((quarter, card),) = [(tile, card) for tile, card in zip(tiles, cards) if tile["title"] == "Average order value"]
+    con = connect(june_lake)
+    try:
+        answer = direct(con, {"metric": "average_order_value", "from": "2026-01-01", "to": "2026-05-31",
+                              "every": "month"}, JUNE_15)
+    finally:
+        con.close()
+    values = [row[answer.columns.index("value")] for row in answer.rows]
+    assert len(values) == 4 and answer.warnings[0] == WARNING
+    # D-3: the line is drawn, with the metric layer's warning under it.
+    assert card["areas"] == ["drawn"] and card["trend-warning"] == [WARNING]
+    assert card["charts"][0]["aria-label"] == f"Average order value by month, 4 points, latest {formatted(values[-1], 'currency')}"
+    assert list(popups) == [f"{quarter['id']}-trend"] and len(trend_buttons(html)) == 1
+    popup = popups[f"{quarter['id']}-trend"]
+    (table,) = popup["tables"]
+    assert table["rows"] == [*([label, formatted(value, "currency")] for label, value in zip(SAMPLE_LABELS, values)),
+                             ["May 2026", "No rows"]]
+    assert popup["trend-warning"] == [WARNING] and popup["heading"] == "Average order value by month · as of 2026-06-15"
+    assert popup["month"] == ["Jan 2026", "Feb", "Mar", "Apr", "May"]
+    # R-007: the automatic tiles are refused, have no number and no line area at all.
+    for tile, other in zip(tiles, cards):
+        if tile is not quarter:
+            assert tile["status"] == "refused" and "value" not in tile and other["areas"] == [] and other["text"] == ""

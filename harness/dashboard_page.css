@@ -129,3 +129,13 @@ svg.chart { display: block; width: 100%; max-width: 100%; height: auto; }
 .trend-warning, .trend-area[data-trend="failed"] .trend-note { background: var(--ui-warn-tint); }
 .trend-area[data-trend="too_short"] .trend-note { background: var(--ui-hover); color: var(--ui-muted); }
 .trend-note strong { display: block; }
+/* chart-output T-003: the Trend button, and the full chart and the table of points in its pop-up (D-4, D-9). */
+button.trend { margin: 0.75rem 0 0 0.5rem; }
+.chart .grid { stroke: var(--chart-grid); stroke-width: 1; }
+.chart .tick, .chart .month { fill: var(--ui-muted); font-size: 12px; }
+/* A value ends just left of the line; a month's name is centred under its month. */
+.chart .tick { text-anchor: end; }
+.chart .month { text-anchor: middle; }
+dialog .scale { color: var(--ui-muted); }
+dialog table.points { width: auto; min-width: 50%; }
+dialog table.points td + td, dialog table.points th + th { text-align: right; }

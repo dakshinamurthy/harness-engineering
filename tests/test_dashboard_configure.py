@@ -323,7 +323,10 @@ def test_every_control_has_a_name_and_better_and_worse_are_words(monkeypatch, ca
     page, controls = read_page(html), read_controls(html)
     assert ("html", {"lang": "en"}) in page.elements
     assert ("meta", {"name": "viewport", "content": "width=device-width, initial-scale=1"}) in page.elements
-    assert len(controls.buttons) == 1 + 14 * 4, "Configure, then Query, the info icon, Copy query and Close per tile"
+    # chart-output E-3: each drawn trend adds Trend, Copy query and Close. 13 of the 14 tiles have a line: the
+    # month-to-date tile is refused as of 2026-05-14 (nothing arrived after 2026-04-30), so it has no number.
+    assert len(controls.buttons) == 1 + 14 * 4 + 13 * 3, (
+        "Configure, then Query, the info icon, Copy query and Close per tile, and three more per drawn trend")
     for button in controls.buttons:
         assert button["text"].strip() or button.get("aria-label", "").strip(), button
     for box in controls.inputs:

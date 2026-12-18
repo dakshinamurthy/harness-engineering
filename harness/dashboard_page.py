@@ -6,7 +6,8 @@ Every value that enters the page passes through `text`, into element text or a d
 and nowhere else. The page loads nothing from outside itself: its styles and its one script are copied in
 from the files beside this module, and the script holds no data (D-17). The Query pop-ups are written by
 dashboard_dialogs and the Configure panel by dashboard_panel (BA-9). A card's line area is written by
-dashboard_charts (chart-output P-3); no chart markup is written here.
+dashboard_charts (chart-output P-3), which also hands over each Trend pop-up's chart and table (P-2); no
+chart markup is written here.
 """
 
 import base64
@@ -18,11 +19,12 @@ from pathlib import Path
 
 from harness.dashboard import (FAILED, INCOMPLETE, NO_ROWS, NOT_YET, REFUSED, Dashboard, TileResult, change_size,
                                is_ranked, no_comparison_reason)
-from harness.dashboard_charts import small_line
+from harness.dashboard_charts import small_line, trend_body
 # chart-output P-2: `format_value` lives in dashboard_dialogs, below the chart module that also needs it;
 # it is still offered here by this name.
-from harness.dashboard_dialogs import dialog, format_value, text
+from harness.dashboard_dialogs import dialog, format_value, text, trend_dialog
 from harness.dashboard_panel import panel_lines
+from harness.dashboard_trends import DRAWN
 from harness.metrics import Metric
 
 STYLES_FILE = Path(__file__).with_name("dashboard_page.css")
@@ -48,6 +50,9 @@ def render_page(dashboard: Dashboard, metrics: dict[str, Metric], version: str) 
              for number, result in enumerate(dashboard.results, start=1)]
     dialogs = [dialog(number, result, dashboard, NOTES.get(result.status, ("", ""))[0])
                for number, result in enumerate(dashboard.results, start=1)]
+    # chart-output R-003: one Trend pop-up per drawn trend, after the Query pop-ups; a switched-off tile's too (D-13).
+    dialogs += [trend_dialog(number, result, dashboard, _trend_body(result, metrics))
+                for number, result in enumerate(dashboard.results, start=1) if _has_line(result)]
     return "\n".join([
         "<!DOCTYPE html>",
         '<html lang="en">',
@@ -168,6 +173,11 @@ def _card(number: int, result: TileResult, metrics: dict[str, Metric], as_of: da
         *_trend_lines(result, metrics),
         f'<p class="asof">As of {text(as_of.isoformat())}</p>',
         f'<button class="query" type="button" aria-haspopup="dialog" aria-controls="{card_id}-query">Query</button>',
+    ]
+    if _has_line(result):
+        lines.append(f'<button class="trend" type="button" aria-haspopup="dialog" '
+                     f'aria-controls="{card_id}-trend">Trend</button>')
+    lines += [
         "</div>",
         "</section>",
     ]
@@ -179,6 +189,15 @@ def _trend_lines(result: TileResult, metrics: dict[str, Metric]) -> list[str]:
     if result.trend is None:
         return []
     return small_line(result.trend, result.tile.title, metrics[result.tile.metric].unit)
+
+
+def _has_line(result: TileResult) -> bool:
+    # chart-output R-005 to R-007: only a drawn trend has a Trend button and a pop-up.
+    return result.trend is not None and result.trend.status == DRAWN
+
+
+def _trend_body(result: TileResult, metrics: dict[str, Metric]) -> list[str]:
+    return trend_body(result.trend, result.tile.title, metrics[result.tile.metric].unit)
 
 
 def _info_button(result: TileResult, metrics: dict[str, Metric]) -> str:

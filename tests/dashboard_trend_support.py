@@ -13,14 +13,17 @@ import pytest
 import harness.metric_query
 from harness.lake import build_lake
 from harness.sql_runner import QueryResult
-from tests.dashboard_support import VOID_TAGS
+from tests.dashboard_support import VOID_TAGS, Dialogs
 
 # D-7 on the sample data: January is the first month of data and April the last complete month at both dates.
 SAMPLE_MONTHS = (date(2026, 1, 1), date(2026, 2, 1), date(2026, 3, 1), date(2026, 4, 1))
 SAMPLE_RANGE = {"from": "2026-01-01", "to": "2026-04-30", "every": "month"}
 FEBRUARY_10 = date(2026, 2, 10)
+JUNE_15 = date(2026, 6, 15)
 # Classes whose text the tests read inside a card's line area (test-plan.md, "Page contract", P-8).
 TREND_PARTS = ("caption", "trend-warning", "trend-note")
+# Classes whose text the tests read inside a Trend pop-up, beside the Query pop-up's own (T-003).
+POPUP_PARTS = ("scale", "trend-warning", "tick", "month", "reading")
 
 
 @pytest.fixture(scope="module")
@@ -30,6 +33,12 @@ def february_lake(tmp_path_factory) -> Path:
     Built once per module, as `january_lake` is. A test module uses this by importing it by name.
     """
     return build_lake(tmp_path_factory.mktemp("february_lake_parent") / "lake", FEBRUARY_10)
+
+
+@pytest.fixture(scope="module")
+def june_lake(tmp_path_factory) -> Path:
+    """The curated file of a small lake as of 2026-06-15: May has ended and nothing arrived after 2026-04-30 (E2E-104)."""
+    return build_lake(tmp_path_factory.mktemp("june_lake_parent") / "lake", JUNE_15)
 
 
 def monthly_result(rows: list, warnings=(), truncated: bool = False) -> QueryResult:
@@ -156,3 +165,45 @@ def read_trends(html: str) -> list:
     reader.feed(html)
     reader.close()
     return reader.cards
+
+
+class TrendPopups(Dialogs):
+    """The Trend pop-ups of a built page (T-003): what the Query pop-up's reader gives for each dialog, and more.
+
+    Each dialog also has `elements` (every (tag, attributes) inside it, in order) and one list of texts per
+    class in POPUP_PARTS.
+    """
+
+    def handle_starttag(self, tag, attrs):
+        super().handle_starttag(tag, attrs)
+        if tag == "dialog":
+            self._dialog |= {"elements": [], **{part: [] for part in POPUP_PARTS}}
+
+    def _start_inside(self, tag, attributes):
+        super()._start_inside(tag, attributes)
+        self._dialog["elements"].append((tag, attributes))
+        for part in POPUP_PARTS:
+            if part in (attributes.get("class") or "").split():
+                self._dialog[part].append("")
+
+    def handle_data(self, data):
+        super().handle_data(data)
+        if self._dialog is None:
+            return
+        for _, attributes in self._open:
+            for part in (attributes.get("class") or "").split():
+                if part in POPUP_PARTS:
+                    self._dialog[part][-1] += data
+
+
+def read_trend_dialogs(html: str) -> dict:
+    """Every Trend pop-up of the page, by dialog id (ids ending `-trend`), in page order."""
+    reader = TrendPopups()
+    reader.feed(html)
+    reader.close()
+    return {name: found for name, found in reader.dialogs.items() if str(name).endswith("-trend")}
+
+
+def with_class(elements: list, name: str) -> list:
+    """The attributes of each element that has this class."""
+    return [attributes for _, attributes in elements if name in (attributes.get("class") or "").split()]
