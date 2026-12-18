@@ -1,35 +1,51 @@
 """Computes the dashboard: one result per tile, every number from the metric layer.
 
-Design: .sdlc/dashboard-tile/technical-design.md D-1, D-8; ADR 0005; spec N-2. This module writes no
-query of its own and opens nothing: the caller hands it a read-only connection. It returns plain data,
-so tests assert on numbers and the page module only formats them.
+Design: .sdlc/dashboard-tile/technical-design.md D-1, D-3, D-6, D-8, SA-4, PA-2, PA-4 to PA-8; ADR 0005;
+spec N-2, N-4. This module writes no query of its own and opens nothing: the caller hands it a read-only
+connection. It returns plain data, so tests assert on numbers and the page module only formats them.
 """
 
-from dataclasses import dataclass
+import sys
+from dataclasses import dataclass, replace
 from datetime import date
 
 from harness import metric_data
 from harness.config import Limits
-from harness.dashboard_periods import Period, resolve_period
+from harness.dashboard_periods import LAST_COMPLETE_MONTH, LAST_COMPLETE_QUARTER, Period, resolve_period
 from harness.dashboard_tiles import Tile
+from harness.lake import START
 from harness.metric_query import run_metric
 from harness.metrics import Metric
-from harness.sql_runner import QueryResult
+from harness.sql_runner import QueryRejected, QueryResult
 
 OK = "ok"
+# The period runs past the last arrival day: the value is shown with the metric layer's warning.
+INCOMPLETE = "incomplete"
 # D-21: a query that gives no row, or a null value, is its own state; a null is not zero.
 NO_ROWS = "no_rows"
+# D-23: the metric layer refused the request; its sentence is the tile's note.
+REFUSED = "refused"
+# SA-4: a timeout, a database error or any other error while building the tile.
+FAILED = "failed"
+# PA-2: no month or quarter of data has ended yet.
+NOT_YET = "not_yet"
+# PA-4: the states the command counts as problems.
+PROBLEMS = (REFUSED, NO_ROWS, FAILED)
+# The longest refusal a tile shows; the metric layer's sentences are far shorter.
+MESSAGE_LIMIT = 300
 
 
 @dataclass(frozen=True)
 class TileResult:
     """What one tile shows: its value and change, or the state that explains why it has none."""
     tile: Tile
-    period: Period
+    # None only when the period itself could not be worked out; the tile is then `failed`.
+    period: Period | None
     status: str
     value: object = None
     change: object = None
     percent_change: object = None
+    # The note under the value: the warning, the refusal, the kind of error or "No complete month yet".
     message: str = ""
     # The results of the queries that ran for this tile, in the order they ran.
     queries: tuple[QueryResult, ...] = ()
@@ -56,30 +72,129 @@ class BuildContext:
 
 
 def build_dashboard(con, tiles: list[Tile], metrics: dict[str, Metric], context: BuildContext) -> Dashboard:
-    """One result per tile, in the configured order, read through `con` (a read-only connection)."""
-    results = tuple(_tile_result(con, tile, metrics, context) for tile in tiles)
+    """One result per tile, largest change first, read through `con` (a read-only connection)."""
+    results = rank_results([_tile_result(con, tile, metrics, context) for tile in tiles])
     # D-15: the day is read by the metric layer's module, for a table name that module holds.
     last_arrival = metric_data.last_arrival(con, metric_data.SOURCE_TABLES["fact_orders"])
     return Dashboard(as_of=context.as_of, last_arrival=last_arrival, curated_name=context.curated_name,
                      results=results)
 
 
+def rank_results(results: list[TileResult]) -> tuple[TileResult, ...]:
+    """Display order (R-006, D-6): ranked tiles by size of percent change, then the rest as configured."""
+    # sorted() keeps the configured order of equal sizes.
+    ranked = sorted((result for result in results if _is_ranked(result)),
+                    key=lambda result: -abs(result.percent_change))
+    numbered = [replace(result, rank=number) for number, result in enumerate(ranked, start=1)]
+    return (*numbered, *(result for result in results if not _is_ranked(result)))
+
+
+def problem_count(results) -> int:
+    """How many tiles have a problem the command reports (PA-4): not incomplete ones, not `not_yet` ones."""
+    return sum(1 for result in results if result.status in PROBLEMS)
+
+
+def change_between(value, previous) -> tuple:
+    """(change, percent change) by the metric layer's formula (D-3): no percent of zero, nothing without a previous."""
+    if previous is None:
+        return None, None
+    change = value - previous
+    return change, (100.0 * change / previous if previous else None)
+
+
+def no_comparison_reason(result: TileResult) -> str:
+    """Why a tile with a value has no percent change to show (R-005)."""
+    period = result.period
+    if not period.previous_label:
+        # D-9: only a whole month or quarter has a like period before it.
+        return "the dates are not one whole month or quarter"
+    if result.change is None:
+        return f"no data for {period.previous_label}"
+    return f"{period.previous_label} was zero"
+
+
+def _is_ranked(result: TileResult) -> bool:
+    # R-006: only a complete period with a percent change has a size to be ordered by.
+    return result.status == OK and result.percent_change is not None
+
+
 def _tile_result(con, tile: Tile, metrics: dict[str, Metric], context: BuildContext) -> TileResult:
-    period = resolve_period(tile, context.as_of)
-    result = run_metric(con, _request(tile, period), metrics, context.as_of, context.limits)
-    row = dict(zip(result.columns, result.rows[0])) if result.rows else {}
+    """One tile's result; whatever goes wrong while building it becomes its own state (I-7, I-12, N-4)."""
+    period = None
+    try:
+        period = resolve_period(tile, context.as_of)
+        if _nothing_complete_yet(period):
+            return TileResult(tile, period, NOT_YET, message=f"No complete {period.every} yet")
+        return _answered(tile, period, _run_requests(con, _requests(tile, period), metrics, context))
+    except QueryRejected as error:
+        if error.__cause__ is not None:
+            return _failed(tile, period, error)
+        # Security review F-6: a refusal carries no cause; its text is the metric layer's own sentence.
+        return TileResult(tile, period, REFUSED, message=str(error)[:MESSAGE_LIMIT])
+    except Exception as error:  # I-12: one tile's error, whatever it is, must not stop the others.
+        return _failed(tile, period, error)
+
+
+def _nothing_complete_yet(period: Period) -> bool:
+    # PA-2: the first day of data is the lake's own constant, not written again here.
+    return period.kind in (LAST_COMPLETE_MONTH, LAST_COMPLETE_QUARTER) and period.start < START
+
+
+def _requests(tile: Tile, period: Period) -> list[dict]:
+    """The metric requests for one tile: one for a whole month or quarter, two for a to-date period (D-3)."""
+    base = {"metric": tile.metric}
+    if tile.where:
+        base["where"] = tile.where
+    current = {**base, "from": period.start.isoformat(), "to": period.end.isoformat()}
+    if period.every:
+        return [{**current, "every": period.every, "compare": "previous"}]
+    if period.previous_start is None:
+        return [current]
+    # `every` refuses a part month, so the same days before are asked for on their own.
+    return [current, {**base, "from": period.previous_start.isoformat(), "to": period.previous_end.isoformat()}]
+
+
+def _run_requests(con, requests: list[dict], metrics: dict[str, Metric],
+                  context: BuildContext) -> tuple[QueryResult, ...]:
+    current = run_metric(con, requests[0], metrics, context.as_of, context.limits)
+    if len(requests) == 1:
+        return (current,)
+    try:
+        return (current, run_metric(con, requests[1], metrics, context.as_of, context.limits))
+    except QueryRejected as error:
+        if error.__cause__ is not None:
+            raise
+        # PA-6: the metric layer refuses days it holds no data for; the tile keeps its value and
+        # reads "no comparison" (no_comparison_reason). A query that fails is raised above.
+        return (current,)
+
+
+def _answered(tile: Tile, period: Period, queries: tuple[QueryResult, ...]) -> TileResult:
+    row = _first_row(queries[0])
     value = row.get("value")
     if value is None:
-        return TileResult(tile=tile, period=period, status=NO_ROWS, queries=(result,))
-    # R-012: the change and the percent change are the metric layer's own columns, not worked out again here.
-    return TileResult(tile=tile, period=period, status=OK, value=value, change=row.get("change"),
-                      percent_change=row.get("percent_change"), queries=(result,))
+        return TileResult(tile, period, NO_ROWS, queries=queries)
+    if period.every:
+        # R-012: the change and the percent change are the metric layer's own columns, not worked out again here.
+        change, percent_change = row.get("change"), row.get("percent_change")
+    else:
+        previous = _first_row(queries[1]).get("value") if len(queries) > 1 else None
+        change, percent_change = change_between(value, previous)
+    warnings = [warning for query in queries for warning in query.warnings]
+    return TileResult(tile, period, INCOMPLETE if warnings else OK, value=value, change=change,
+                      percent_change=percent_change, message=" ".join(warnings), queries=queries)
 
 
-def _request(tile: Tile, period: Period) -> dict:
-    """The metric request for a tile whose period is one whole calendar period."""
-    request = {"metric": tile.metric, "from": period.start.isoformat(), "to": period.end.isoformat(),
-               "every": period.every, "compare": "previous"}
-    if tile.where:
-        request["where"] = tile.where
-    return request
+def _first_row(result: QueryResult) -> dict:
+    return dict(zip(result.columns, result.rows[0])) if result.rows else {}
+
+
+def _failed(tile: Tile, period: Period | None, error: Exception) -> TileResult:
+    """The tile reads "The query failed" with the kind of error; the detail goes to the error stream (PA-7)."""
+    # A failure reported by sql_runner.run_query carries the database's own error as its cause.
+    cause = error.__cause__ if isinstance(error, QueryRejected) else error
+    line = f"dashboard: tile {metric_data.show(tile.title)} failed: {type(error).__name__}: {error}"
+    # Printed here, where the error is caught, so it is never lost; the detail can name a path, so the
+    # page gets the kind only (security review F-6). One printable line, so it cannot redraw the terminal.
+    print("".join(character if character.isprintable() else " " for character in line), file=sys.stderr)
+    return TileResult(tile, period, FAILED, message=type(cause).__name__)

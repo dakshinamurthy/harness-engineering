@@ -8,7 +8,10 @@ from datetime import date
 from html.parser import HTMLParser
 from pathlib import Path
 
+import pytest
+
 from harness.config import Limits
+from harness.lake import build_lake
 from harness.metric_query import run_metric
 from harness.metrics import load_metrics
 from tests.pydantic_support import run_command  # noqa: F401  (re-exported for the dashboard's tests)
@@ -18,6 +21,7 @@ PROJECT_METRICS = REPO / "metrics.toml"
 METRICS = load_metrics(PROJECT_METRICS)
 MAY_14 = date(2026, 5, 14)
 APRIL_30 = date(2026, 4, 30)
+JANUARY_20 = date(2026, 1, 20)
 # The default profile reads its key from a variable no test sets: the dashboard must not care (D-2, N-1).
 UNSET_KEY = "DASHBOARD_TEST_UNSET_KEY"
 PROFILE = ('default_model = "keyed"\n[models.keyed]\nprovider = "openai_compatible"\nmodel = "m"\n'
@@ -41,6 +45,16 @@ def dashboard_project(tmp_path, curated_lake, tiles_text=None, metrics_text=None
     config_file = tmp_path / "harness.toml"
     config_file.write_text(f'{PROFILE}[lake]\nroot = "{lake_root(curated_lake)}"\n')
     return config_file
+
+
+@pytest.fixture(scope="module")
+def january_lake(tmp_path_factory) -> Path:
+    """The curated file of a small lake as of 2026-01-20, when no month of data is complete yet (plan P-6).
+
+    The session lake holds only 2026-04-30 and 2026-05-14, and tests/conftest.py is not edited. A test
+    module uses this by importing it by name.
+    """
+    return build_lake(tmp_path_factory.mktemp("january_lake_parent") / "lake", JANUARY_20)
 
 
 def run_harness(monkeypatch, *arguments) -> int:

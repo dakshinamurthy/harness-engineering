@@ -173,7 +173,9 @@ def test_every_tile_equals_the_metric_layer(curated, curated_lake, as_of):
     con = curated(as_of)
     tiles = load_tiles(Path("no-such-file"), METRICS)
     dashboard = build_dashboard(con, tiles, METRICS, BuildContext(as_of, Limits(), curated_lake[as_of].name))
-    assert [result.tile for result in dashboard.results] == tiles
+    # T-002 orders the results by size of change (R-006), so every tile is there once, in any order.
+    assert sorted((result.tile for result in dashboard.results), key=lambda tile: tile.key) == sorted(
+        tiles, key=lambda tile: tile.key)
     assert (dashboard.as_of, dashboard.last_arrival) == (as_of, date(2026, 4, 30))
     assert dashboard.curated_name == f"as_of={as_of.isoformat()}.duckdb"
     for result in dashboard.results:
@@ -192,9 +194,12 @@ def test_every_tile_equals_the_metric_layer(curated, curated_lake, as_of):
 def test_each_card_shows_its_title_value_period_and_as_of_date(pages, curated, as_of):
     tiles = pages[as_of].tiles
     assert [tile["id"] for tile in tiles] == [f"t{number}" for number in range(1, 12)]
-    assert [tile["title"].strip() for tile in tiles] == [
-        name.replace("_", " ").capitalize() for name in METRICS]
-    for tile, metric in zip(tiles, METRICS.values()):
+    # T-002 orders the cards by size of change (R-006): every title is there once, and each card is
+    # checked against its own metric.
+    assert sorted(tile["title"].strip() for tile in tiles) == sorted(
+        name.replace("_", " ").capitalize() for name in METRICS)
+    for tile in tiles:
+        metric = METRICS[tile["title"].strip().lower().replace(" ", "_")]
         row = direct_row(curated(as_of), {"metric": metric.name, **APRIL, "every": "month", "compare": "previous"},
                          as_of)
         assert tile["value"].strip() == formatted(row["value"], metric.unit)
@@ -263,4 +268,6 @@ def test_the_page_loads_nothing_from_outside_itself(pages, as_of):
     assert style.strip() and style == (REPO / "harness" / "dashboard_page.css").read_text(encoding="utf-8")
     for loader in ("url(", "@import", "@font-face"):
         assert loader not in style
-    assert page.texts["t1-title"] == "Net revenue"
+    # T-002 puts the largest change first (R-006), so the first card is no longer always net revenue.
+    assert page.texts["t1-title"] == page.tiles[0]["title"]
+    assert page.texts["t1-title"] in [name.replace("_", " ").capitalize() for name in METRICS]

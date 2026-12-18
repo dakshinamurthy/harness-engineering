@@ -11,6 +11,11 @@
   --ui-text: #202923;
   --ui-muted: #526158;
   --ui-green: #23624F;
+  --ui-green-tint: #E5F2EB;
+  --ui-hover: #F0F5F0;
+  --ui-bad: #9B2C2C;
+  --ui-bad-tint: #FBECEB;
+  --ui-warn-tint: #FDF4DC;
   --ui-radius: 8px;
   --ui-card-radius: 14px;
   --ui-card-shadow: 0 2px 6px rgb(17 17 17 / 7%);
@@ -28,4 +33,20 @@ code { font-family: var(--ui-mono); font-size: 0.875rem; }
 .card .body { padding: 1rem; }
 .value { font-size: 2.5rem; font-weight: 600; line-height: 1.1; margin: 0 0 0.5rem; overflow-wrap: anywhere; }
 .period, .asof { color: var(--ui-muted); font-size: 0.875rem; margin: 0.25rem 0 0; }
+.card .band { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem;
+  background: var(--ui-card-header); padding: 0.75rem 1rem; }
+.card .band .title { background: none; padding: 0; }
+.rank { color: var(--ui-muted); font-size: 0.875rem; white-space: nowrap; }
+.change { display: inline-block; margin: 0; padding: 0.125rem 0.5rem; border-radius: var(--ui-radius);
+  font-weight: 600; font-size: 0.875rem; }
+.change.good { background: var(--ui-green-tint); color: var(--ui-green); }
+.change.bad { background: var(--ui-bad-tint); color: var(--ui-bad); }
+.change.flat { background: var(--ui-hover); color: var(--ui-muted); }
+.versus { color: var(--ui-muted); font-size: 0.875rem; margin: 0.25rem 0 0; }
+.note { margin: 0.75rem 0 0; padding: 0.5rem 0.75rem; border-radius: var(--ui-radius); font-size: 0.875rem;
+  overflow-wrap: anywhere; }
+.note.warn { background: var(--ui-warn-tint); }
+.note.error { background: var(--ui-bad-tint); }
+.note.plain { background: var(--ui-hover); color: var(--ui-muted); }
+.note strong { display: block; }
 [hidden] { display: none !important; }

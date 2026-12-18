@@ -84,7 +84,9 @@ phases:
   build:
     status: in_progress
     started_at: 2026-12-18
-    tasks_done: [T-001]
+    tasks_done: [T-001, T-002]
     T-001: { built_by: "subagent", suite: "1361 passed", real_run: "python -m pydantic_agent dashboard --as-of 2026-05-14 wrote 11 tiles, exit 0", approval: { by: user, verbatim: "Commit T-001 and start T-002 (Recommended)" } }
+    T-002: { built_by: "subagent", suite: "1429 passed", real_run: "2026-05-14: 11 ranked tiles, exit 0; 2026-04-30 (stale lake file): 10 ranked, units sold reads The query failed, 1 tile has a problem, exit 0", approval: { by: user, verbatim: "Commit T-002 and start T-003 (Recommended)" } }
 autonomy_log:
   - { date: 2026-12-18, task: T-001, arbiter: "subagent (sonnet), read-only", verdicts: { "1 edit tests/test_pydantic_cli.py:188": outside, "2 render_page version parameter": edge, "3 load_config shares helpers": edge, "4 PageError": inside, "5 page file mode 0600": edge, "6 counts with separators": inside, "7 interim: a failing tile stops the build until T-002": edge, "8 non-table lake or limits is a one-line error": inside, "9 commit T-001 once the suite is green": edge }, user: "1: Yes, and for later commands too; 2, 3, 5: accepted; 7: noted; commit approved" }
+  - { date: 2026-12-18, task: T-002, arbiter: "subagent (sonnet), read-only", verdicts: { "1 three T-001 order assertions changed": edge, "2 ranked only with a percent change": edge, "3 stderr line prefix": inside, "4 not_yet decided in dashboard.py": inside, "5 no-comparison wording": inside, "6 to-date second request": inside, "7 period may be None": inside, "8 ask now about a fifth module": "inside (do not ask in advance)", "9 commit T-002": inside }, violations_found: none, user: "1: Accept; 2: Yes, correct the wording; 5: Keep them; commit approved" }

@@ -50,7 +50,7 @@ graph LR
 | ID | Title | Blocked by | Wave | Size | Stack | Status |
 |----|-------|-----------|------|------|-------|--------|
 | T-001 | `python -m pydantic_agent dashboard` writes a page with a tile for every metric, with no model, key or network | None | 1 | M | backend | done |
-| T-002 | Each tile shows its change, its state and its rank; a tile that fails never stops the rest | T-001 | 2 | M | backend | pending |
+| T-002 | Each tile shows its change, its state and its rank; a tile that fails never stops the rest | T-001 | 2 | M | backend | done |
 | T-003 | `dashboard.toml` adds, changes and switches off tiles; an invalid entry is ignored and reported, a bad file stops the build | T-002 | 3 | M | backend | pending |
 | T-004 | The Query pop-up shows the query that ran; the page is locked down | T-003 | 4 | M | backend | pending |
 | T-005 | Configure switches with paste lines, the info icon, the README | T-004 | 5 | M | backend | pending |
@@ -146,7 +146,7 @@ The user runs the command for a date and gets `dashboards/as_of=DATE.html`: a he
 | Field | Value |
 |:------|:------|
 | **Blocked by** | T-001 |
-| **Status** | pending |
+| **Status** | done |
 | **Size** | M |
 | **Stack** | backend |
 | **Test cases (written first)** | TC-020 to TC-035, E2E-011, TC-SEC-08 |
@@ -161,16 +161,16 @@ The user runs the command for a date and gets `dashboards/as_of=DATE.html`: a he
 The page puts the largest change first and numbers the ranked tiles. Each card shows its change with an arrow and "better" or "worse"; a rate shows points. A tile that is incomplete, refused, empty, failed or has no complete period yet says so on its own card, the other tiles still build, and the command prints how many tiles have a problem. All five period kinds resolve, so T-003 can offer them in the file.
 
 **Acceptance criteria:**
-- [ ] `resolve_period` gives the design's table for all four names and for fixed dates, with labels, the previous period and `every`. A to-date period's previous end is held to that month's last day. A fixed range is compared only when it is exactly one calendar month or quarter (D-9).
-- [ ] A whole month or quarter is one request with `every` and `compare`. A to-date tile is two requests without `every`; the dashboard works out change and percent with the metric layer's formula, and a previous value of 0 gives no percent (D-3). When the previous days hold no data the tile shows its value and "no comparison"; if either query fails the tile is `failed` (PA-6).
-- [ ] The badge reads "▲ N.N% · better|worse", or "▲ N.N points · better|worse" for a metric whose unit is percent (A-2). The word comes from `good_when`; with none there is no word. No comparison reads "no comparison" with a reason. A change of exactly zero reads "no change", with no arrow and no word (PA-5).
-- [ ] A tile is ranked when it is `ok` and has a change. Ranked tiles are ordered by the size of percent change, rates included (D-6); equal sizes keep the configured order; every other tile follows in the configured order with no rank.
-- [ ] States: a warning from `run_metric` gives `incomplete` with the warning word for word; a `QueryRejected` with no `__cause__` gives `refused`, shown under the heading "No data for this period" followed by the metric layer's sentence (PA-8); no row or a null value gives `no_rows`; a `QueryRejected` with a cause gives `failed` ("The query failed") with the kind of error only (PA-7).
-- [ ] With no complete month or quarter before the as-of date, the tile is `not_yet`: the note "No complete month yet" or "No complete quarter yet", no number, no rank, no query (PA-2). The first day of data is read from the metric layer or the lake module, not written again. The tests use their own lake as of 2026-01-20 (`january_lake`), because `curated_lake` holds only two dates.
-- [ ] One `try/except Exception` around each tile: any other exception is `failed` with its type name, and the loop goes on (I-12, N-4).
-- [ ] A refusal's sentence shown on a tile is cut to 300 characters. A failed tile's full message goes to stderr as one line with non-printable characters removed, printed where the error is caught; it never reaches the page (PA-7; TC-SEC-08: no project root, lake root or home folder in the page).
-- [ ] The command exits 0 and prints "1 tile has a problem" or "N tiles have a problem", counting `refused`, `no_rows` and `failed`; not `incomplete`, not `not_yet`; nothing when there are none (PA-4).
-- [ ] The whole suite is green; CK-3 is empty.
+- [x] `resolve_period` gives the design's table for all four names and for fixed dates, with labels, the previous period and `every`. A to-date period's previous end is held to that month's last day. A fixed range is compared only when it is exactly one calendar month or quarter (D-9).
+- [x] A whole month or quarter is one request with `every` and `compare`. A to-date tile is two requests without `every`; the dashboard works out change and percent with the metric layer's formula, and a previous value of 0 gives no percent (D-3). When the previous days hold no data the tile shows its value and "no comparison"; if either query fails the tile is `failed` (PA-6).
+- [x] The badge reads "▲ N.N% · better|worse", or "▲ N.N points · better|worse" for a metric whose unit is percent (A-2). The word comes from `good_when`; with none there is no word. No comparison reads "no comparison" with a reason. A change of exactly zero reads "no change", with no arrow and no word (PA-5).
+- [x] A tile is ranked when it is `ok` and has a percent change. Ranked tiles are ordered by the size of percent change, rates included (D-6); equal sizes keep the configured order; every other tile follows in the configured order with no rank. A tile whose previous value is 0 has no percent, so it is unranked and reads "no comparison · <previous period> was zero". *(Wording corrected from "has a change" on 2026-12-18; the user: "Yes, correct the wording".)*
+- [x] States: a warning from `run_metric` gives `incomplete` with the warning word for word; a `QueryRejected` with no `__cause__` gives `refused`, shown under the heading "No data for this period" followed by the metric layer's sentence (PA-8); no row or a null value gives `no_rows`; a `QueryRejected` with a cause gives `failed` ("The query failed") with the kind of error only (PA-7).
+- [x] With no complete month or quarter before the as-of date, the tile is `not_yet`: the note "No complete month yet" or "No complete quarter yet", no number, no rank, no query (PA-2). The first day of data is read from the metric layer or the lake module, not written again. The tests use their own lake as of 2026-01-20 (`january_lake`), because `curated_lake` holds only two dates.
+- [x] One `try/except Exception` around each tile: any other exception is `failed` with its type name, and the loop goes on (I-12, N-4).
+- [x] A refusal's sentence shown on a tile is cut to 300 characters. A failed tile's full message goes to stderr as one line with non-printable characters removed, printed where the error is caught; it never reaches the page (PA-7; TC-SEC-08: no project root, lake root or home folder in the page).
+- [x] The command exits 0 and prints "1 tile has a problem" or "N tiles have a problem", counting `refused`, `no_rows` and `failed`; not `incomplete`, not `not_yet`; nothing when there are none (PA-4).
+- [x] The whole suite is green; CK-3 is empty.
 
 **Likely files:**
 - `harness/dashboard_periods.py` - the other kinds, labels, the previous period
@@ -178,7 +178,17 @@ The page puts the largest change first and numbers the ranked tiles. Each card s
 - `harness/dashboard_page.py`, `.css` - badge, "vs" line, note, rank
 - `harness/__main__.py` - the problem count line
 
-**Files changed:** *(filled in by the build phase)*
+**Files changed:**
+- `harness/dashboard_periods.py` - all four period names and fixed dates, labels, the previous period; the kind names as constants
+- `harness/dashboard.py` - the six statuses, `rank_results`, `problem_count`, `change_between`, `no_comparison_reason`; two requests for a to-date tile; the per-tile catch; a failed tile's detail printed to the error stream
+- `harness/dashboard_page.py` - the title band with the rank, the change badge, the "vs" line, the note; `TileResult.period` may be absent
+- `harness/dashboard_page.css` - additions: band, rank, change, versus, note and five colour values
+- `harness/__main__.py` - the problem count line; a refused or failed query no longer stops the build
+- `tests/test_dashboard_periods.py`, `tests/test_dashboard_states.py` (new)
+- `tests/dashboard_support.py` - `JANUARY_20`, the `january_lake` fixture (additions)
+- `tests/test_dashboard_build.py` - three T-001 expectations that pinned the configured order, now that R-006 orders the tiles (TC-006, TC-007, TC-012); allowed by the orchestrator for interim behaviour T-002 replaces
+
+Notes for later tasks: E2E-011 hands its two extra tiles to the command by replacing `load_tiles`, because `dashboard.toml` is read from T-003 on; T-003 should switch it to a real file. A failed tile's line on the error stream starts `dashboard:`, not the version's name, because it is printed in `harness/dashboard.py` where the error is caught. `harness/dashboard_page.py` is at 193 lines.
 
 ---
 

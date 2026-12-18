@@ -1,6 +1,7 @@
 """Renders the dashboard as one HTML page and writes it.
 
-Design: .sdlc/dashboard-tile/technical-design.md D-10, D-16, D-18; amendments SA-2, SA-6, SA-7; ADR 0005.
+Design: .sdlc/dashboard-tile/technical-design.md D-5, D-10, D-16, D-18; amendments SA-2, SA-6, SA-7, PA-5, PA-8;
+ADR 0005.
 Every value that enters the page passes through `_text`, into element text or a double-quoted attribute
 and nowhere else. The page loads nothing from outside itself: its styles are copied in from the file
 beside this module.
@@ -12,11 +13,16 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
-from harness.dashboard import Dashboard, TileResult
+from harness.dashboard import (FAILED, INCOMPLETE, NO_ROWS, NOT_YET, REFUSED, Dashboard, TileResult,
+                               no_comparison_reason)
 from harness.metrics import Metric
 
 STYLES_FILE = Path(__file__).with_name("dashboard_page.css")
 FOLDER_NAME = "dashboards"
+# A state's note: its heading and its tone (R-008, PA-8). A `not_yet` tile's message is the whole note (PA-2).
+NOTES = {INCOMPLETE: ("Incomplete period", "warn"), REFUSED: ("No data for this period", "error"),
+         NO_ROWS: ("No rows for this period", "error"), FAILED: ("The query failed", "error"),
+         NOT_YET: ("", "plain")}
 
 
 class PageError(Exception):
@@ -124,20 +130,64 @@ def _header(dashboard: Dashboard, version: str) -> str:
 def _card(number: int, result: TileResult, metrics: dict[str, Metric], as_of: date) -> str:
     # SA-1: ids come from the tile's position, never from its title or metric.
     card_id = _text(f"t{number}")
-    period = f"{result.period.label} ({result.period.kind})"
     lines = [
         f'<section class="card" id="{card_id}" data-status="{_text(result.status)}" '
         f'aria-labelledby="{card_id}-title">',
-        f'<h2 class="title" id="{card_id}-title">{_text(result.tile.title)}</h2>',
+        f'<div class="band"><h2 class="title" id="{card_id}-title">{_text(result.tile.title)}</h2>'
+        f"{_rank(result)}</div>",
         '<div class="body">',
     ]
     if result.value is not None:
-        unit = metrics[result.tile.metric].unit
-        lines.append(f'<p class="value">{_text(format_value(result.value, unit))}</p>')
+        metric = metrics[result.tile.metric]
+        lines.append(f'<p class="value">{_text(format_value(result.value, metric.unit))}</p>')
+        lines += _change_lines(result, metric)
     lines += [
-        f'<p class="period">{_text(period)}</p>',
+        f'<p class="period">{_text(_period_words(result))}</p>',
+        *_note_lines(result),
         f'<p class="asof">As of {_text(as_of.isoformat())}</p>',
         "</div>",
         "</section>",
     ]
     return "\n".join(lines)
+
+
+def _rank(result: TileResult) -> str:
+    if result.rank is None:
+        return ""
+    words = f"#{result.rank} · largest change" if result.rank == 1 else f"#{result.rank}"
+    return f'<span class="rank">{_text(words)}</span>'
+
+
+def _change_lines(result: TileResult, metric: Metric) -> list[str]:
+    """The change badge and what the change is measured against (R-005)."""
+    if result.percent_change is None:
+        return [f'<p class="change flat">no comparison · {_text(no_comparison_reason(result))}</p>']
+    versus = f'<p class="versus">vs {_text(result.period.previous_label)}</p>'
+    if result.change == 0:
+        # PA-5: no arrow and no better or worse for a change of exactly zero.
+        return ['<p class="change flat">no change</p>', versus]
+    rose = result.change > 0
+    # A-2: a rate's change is the difference in points, not a percent of a percent.
+    size = f"{abs(result.change):.1f} points" if metric.unit == "percent" else f"{abs(result.percent_change):.1f}%"
+    words, tone = f"{'▲' if rose else '▼'} {size}", "flat"
+    if metric.good_when:
+        better = rose == (metric.good_when == "up")
+        words, tone = f"{words} · {'better' if better else 'worse'}", "good" if better else "bad"
+    return [f'<p class="change {_text(tone)}">{_text(words)}</p>', versus]
+
+
+def _period_words(result: TileResult) -> str:
+    period = result.period
+    if period is None:
+        # The period itself could not be worked out; the tile's note says the build failed (I-12).
+        return ""
+    # PA-2: a month or quarter before the first day of data is not named as if the tile showed it.
+    return period.kind if result.status == NOT_YET else f"{period.label} ({period.kind})"
+
+
+def _note_lines(result: TileResult) -> list[str]:
+    if result.status not in NOTES:
+        return []
+    heading, tone = NOTES[result.status]
+    strong = f"<strong>{_text(heading)}</strong> " if heading else ""
+    return [f'<p class="note {_text(tone)}">{strong}{_text(result.message)}</p>']

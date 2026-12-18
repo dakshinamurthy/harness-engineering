@@ -298,3 +298,15 @@ Arbiter verdicts in `progress.yaml` (`autonomy_log`); the user's answers quoted.
 Also from T-001, ruled inside by the arbiter: a new exception `dashboard_page.PageError` for an unsafe `dashboards` folder (exit 1); counts shown with thousands separators; `lake` or `limits` written as a non-table in `harness.toml` is a one-line error.
 
 Interim state after T-001: a tile whose query is refused or fails stops the build with one line and exit 1. T-002 makes it that tile's own state (I-7, I-12).
+
+### T-002 (2026-12-18)
+
+| # | Changes | After | The user |
+|---|---|---|---|
+| BA-5 | T-001's tests TC-006, TC-007, TC-012 | They no longer pin the `metrics.toml` order of tiles, which ranking (R-006) replaces. The ranked order and the configured order of unranked tiles are pinned by TC-027 and TC-028. | "Accept (Recommended)" |
+| BA-6 | Ranking (plan wording) | A tile is ranked when it is `ok` and has a percent change. A previous value of zero gives no percent: the tile is unranked and reads "no comparison · <previous period> was zero". | "Yes, correct the wording (Recommended)" |
+| BA-7 | "No comparison" reasons | "no data for <previous period>", "the dates are not one whole month or quarter", "<previous period> was zero". | "Keep them (Recommended)" |
+
+Ruled inside by the arbiter: `not_yet` is decided in `dashboard.py` from the data's first day (`harness.lake.START`), so `resolve_period` stays pure date arithmetic; a failed tile's detail line on the error stream starts with `dashboard:`; `TileResult.period` is `None` when resolving the period itself fails.
+
+Heads-up for T-004 and T-005: `harness/dashboard_page.py` is at 193 of 300 lines. If a task projects it past 300, the build stops and asks before any module is added.
