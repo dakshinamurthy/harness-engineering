@@ -92,7 +92,8 @@ phases:
     T-004: { built_by: "subagent", suite: "1524 passed", real_run: "2026-05-14 page: 11 tiles, 11 dialogs, policy hashes match; in a real browser Query, Copy query and Escape work and the console is clean", approval: { by: user, verbatim: "Commit T-004 and start T-005 (Recommended)" } }
     T-005: { built_by: "subagent; BA-11 fix by the orchestrator", suite: "1558 passed", real_run: "main settings and a scratch project with dashboard.toml: both exit 0, policy hashes match; switches, paste lines and tooltip seen working in a real browser", commit: "under SA-1: no outside verdict" }
   verify:
-    status: "run 1 done; the user's checks M-10 and M-11 open"
+    status: "run 2 green on the final commit; the user's checks M-10 and M-11 open"
+    run_2: { date: 2026-12-18, commit: e6ca94a, by: orchestrator, suite: "1594 passed", command: "both dates exit 0 with no key", browser: "RA-2, V-1, V-2 seen on a real page; console empty", report: "verify/run-2/report.md" }
     run_1: { date: 2026-12-18, commit: 21b8f2c, by: orchestrator, asked: { by: user, verbatim: "Run verify" }, suite: "1558 passed", command: "both dates exit 0 with no key; harness form works", manual: "M-01 to M-07 and M-09 pass (parts of M-01, M-03, M-09 not run); M-08 part-checked; M-10 and M-11 are the user's", findings: ["V-1 minor: to-date pop-up tables unlabelled", "V-2 minor: tooltip covers the title band when the card touches the top of the window"], lake: "as_of=2026-04-30.duckdb rebuilt in the main checkout first", report: "verify/run-1/report.md" }
   review:
     status: "reviewed; fix round committed"
