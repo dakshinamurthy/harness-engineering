@@ -39,9 +39,9 @@ def resolve_period(tile: Tile, as_of: date) -> Period:
     if tile.start or tile.end:
         return _fixed(date.fromisoformat(tile.start), date.fromisoformat(tile.end))
     if tile.period == "last_complete_month":
-        return _whole(_last_complete_start(as_of, "month"), "month", LAST_COMPLETE_MONTH)
+        return _whole(last_complete_start(as_of, "month"), "month", LAST_COMPLETE_MONTH)
     if tile.period == "last_complete_quarter":
-        return _whole(_last_complete_start(as_of, "quarter"), "quarter", LAST_COMPLETE_QUARTER)
+        return _whole(last_complete_start(as_of, "quarter"), "quarter", LAST_COMPLETE_QUARTER)
     if tile.period == "month_to_date":
         return _to_date(as_of, "month")
     if tile.period == "quarter_to_date":
@@ -49,7 +49,8 @@ def resolve_period(tile: Tile, as_of: date) -> Period:
     raise ValueError(f"unknown period {tile.period!r} on tile {tile.key!r}")
 
 
-def _last_complete_start(as_of: date, every: str) -> date:
+def last_complete_start(as_of: date, every: str) -> date:
+    """The first day of the last month or quarter that has ended as of this date (public for chart-output D-7)."""
     start = _first_day(as_of, every)
     if _last_day(start, every) == as_of:
         return start
@@ -105,6 +106,12 @@ def _months_back(day: date, months: int) -> date:
     count = day.year * 12 + day.month - 1 - months
     first = date(count // 12, count % 12 + 1, 1)
     return first.replace(day=min(day.day, _last_day(first, "month").day))
+
+
+def short_month_label(month: date) -> str:
+    """ "Jan 2026": the month as a chart names it (chart-output design, "Changes by layer")."""
+    # The first three letters of the written-out names, so this label never depends on the locale either.
+    return f"{MONTH_NAMES[month.month - 1][:3]} {month.year}"
 
 
 def _whole_label(start: date, every: str) -> str:

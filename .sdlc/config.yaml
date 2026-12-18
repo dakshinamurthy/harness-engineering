@@ -32,3 +32,8 @@ conventions:
   ci: none
   branching: feature-branch
   base_branch: main
+
+# Set by the user on 2026-12-19 for unattended runs: verify "Run", review "Run".
+phase_policy:
+  verify: run
+  review: run

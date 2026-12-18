@@ -44,3 +44,95 @@ phases:
       history: "last 12 complete months"
       which_tiles: "every tile, always by month"
       success: "offline tests only"
+  design:
+    status: completed
+    completed_at: 2026-12-18
+    started_at: 2026-12-18
+    drafted_at: 2026-12-18
+    artifact: technical-design.md
+    approval: { by: user, decision: approve, verbatim: "Approve" }
+    baseline: "dashboard-tile merged into main at 34524a2"
+    grill:
+      - { question: "O-1 drawing", answer: "Our own SVG (Recommended)" }
+      - { question: "O-2 requests", answer: "Its own request (Recommended)" }
+      - { question: "O-3 a month whose data has not fully arrived", answer: "Draw it", note: "against the recommendation" }
+      - { question: "O-4 colours", answer: "One green for both (Recommended)" }
+      - { question: "a month with no rows", answer: "A gap, \"No rows\" (Recommended)" }
+      - { question: "the trend's query", answer: "In the Trend pop-up (Recommended)" }
+    open_questions: ["OQ-1: keyboard use on a real key press, at verify"]
+    adrs_written: ["0006 Charts are SVG written at build time, with no chart library"]
+  security:
+    status: completed
+    started_at: 2026-12-18
+    completed_at: 2026-12-19
+    verdict: approve_with_conditions
+    findings: { critical: 0, high: 0, medium: 1, low: 4, info: 3 }
+    amendments: [SA-1, SA-2, SA-3, SA-4, SA-5, SA-6]
+    reviewer: subagent
+    artifact: security-review.md
+  plan:
+    status: completed
+    drafted_at: 2026-12-19
+    completed_at: 2026-12-19
+    by: "subagent of the main session; its proposed choices were put to the user by the main session"
+    artifacts: [goal-contract.yaml, user-flows.md, test-plan.md, tasks.md]
+    tasks: [T-001, T-002, T-003, T-004]
+    test_cases: { automated: 42, manual: 9 }
+    decisions: [P-1, P-2, P-3, P-4, P-5, P-6, P-7, P-8, P-9]
+    approval: { by: user, decision: approve, verbatim: "Accept all nine (Recommended)", covers: "plan decisions P-1 to P-9" }
+    goal_contract: { status: in_force, approval: { by: user, verbatim: "Approve, with SA-1" }, budgets: { tokens_per_feature: "8 million", wall_clock_hours: "6 hours" } }
+    not_asked: ["a live-region role on the reading line: not added"]
+  eval-plan:
+    status: skipped
+    reason: "the spec says ai_driven: false"
+  build:
+    status: in_progress
+    started_at: 2026-12-19
+    tasks:
+      T-001: { status: completed, suite: "1656 passed", arbiter: edge, committed: true }
+    definition_of_done:
+      source: ".sdlc/definition-of-done.yaml phases.build_per_task, chosen by the user on 2026-12-19: \"The project's existing lines\""
+      lines:
+        - Tests were written first and seen failing.
+        - The whole suite is green.
+        - No existing assertion is weakened.
+        - "Code limits hold: functions <= 40 lines, files <= 300, nesting <= 3, complexity <= 10, <= 4 parameters."
+        - No secret is in any file.
+        - The arbiter ruled inside or edge.
+    parallel:
+      waves_approved: true
+      push_approved: false
+      approval: { by: user, verbatim: "Approve, no push", waves: "4 waves of one task each, in order" }
+  verify:
+    status: pending
+    definition_of_done:
+      source: ".sdlc/definition-of-done.yaml phases.verify, chosen by the user on 2026-12-19"
+      lines:
+        - The suite is green on the commit.
+        - The feature's main command passes an offline run from the command line.
+        - A real-model run (by the user) is required only where the feature changes what the model sees or how its answer is judged.
+  review:
+    status: pending
+    definition_of_done:
+      source: ".sdlc/definition-of-done.yaml phases.review, chosen by the user on 2026-12-19"
+      lines:
+        - Done by a different model.
+        - No critical or major finding is open.
+        - Each minor finding is fixed or listed with the user's decision.
+feature_profile:
+  ai_driven: false
+unattended:
+  started_at: "2026-12-19T00:50"
+  until: review
+  handoff_check: ready
+  asked_by: "the user, through the BoB maintenance session; confirmed here: \"Yes, collect them\""
+source_control_created: { branch: feature/chart-output, base: main, base_commit: 34524a2, worktree: ../data-agent-harness-chart-output, created_at: 2026-12-19 }
+autonomy_log:
+  - task: T-001
+    arbiter: { verdict: edge, model: sonnet, violations: none }
+    decisions_inside: "builder's decisions 2 to 13 (shape of the range functions, ValueError for an unclean answer, test fixtures copied, and the like)"
+    held_for_user:
+      - id: H-1
+        question: "May the dashboard_tiles row of docs/architecture.md gain sql_runner (a fourth architecture edit, not in the contract's list), or should the shared failure line avoid importing QueryRejected?"
+        effect_until_answered: "T-004 leaves that row as it is; the row is stale by one word"
+    action: "committed on feature/chart-output under standing approval SA-1"
