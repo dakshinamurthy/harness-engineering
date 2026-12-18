@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype v3: dashboard tiles</title>
+<style>
+  /* Tokens copied from the Personal UI sage kit (tokens.css); throwaway prototype, nothing is reused. */
+  :root {
+    --ui-sans: "Inter", "Source Sans 3", system-ui, sans-serif;
+    --ui-mono: "IBM Plex Mono", ui-monospace, monospace;
+    --ui-canvas: #f7f8f5; --ui-surface: #ffffff; --ui-card-border: #d7e0d8; --ui-card-header: #daeadf;
+    --ui-text: #202923; --ui-muted: #526158; --ui-divider: #d7e0d8; --ui-outline: #748178;
+    --ui-green: #23624f; --ui-green-tint: #e5f2eb; --ui-hover: #f0f5f0;
+    --bad: #9b2c2c; --bad-tint: #fbeceb; --warn-tint: #fdf4dc;
+    --ui-radius: 8px; --ui-card-radius: 14px; --ui-card-shadow: 0 2px 6px rgb(17 17 17 / 7%);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ui-canvas); color: var(--ui-text); font: 1rem/1.45 var(--ui-sans); }
+  .banner { background: var(--ui-text); color: #fff; font-size: 0.875rem; padding: 0.375rem 1.5rem; }
+  main { max-width: 1120px; margin: 0 auto; padding: 1.5rem; }
+  h1 { font-size: 1.75rem; margin: 0 0 0.25rem; }
+  .sub { color: var(--ui-muted); margin: 0; }
+  code, pre, .mono { font-family: var(--ui-mono); font-size: 0.875rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-end; margin: 1.5rem 0;
+    padding: 1rem; border: 1px dashed var(--ui-outline); border-radius: var(--ui-radius); }
+  .controls legend, .controls .label { font-size: 0.875rem; color: var(--ui-muted); padding: 0; margin-bottom: 0.25rem; }
+  fieldset { border: 0; margin: 0; padding: 0; }
+  .controls label { margin-right: 1rem; min-height: 44px; display: inline-flex; align-items: center; gap: 0.375rem; }
+  button { font: inherit; min-height: 44px; padding: 0 1rem; border-radius: var(--ui-radius);
+    border: 1px solid var(--ui-outline); background: var(--ui-surface); color: var(--ui-text); cursor: pointer; }
+  button:hover { background: var(--ui-hover); }
+  button[aria-pressed="true"] { background: var(--ui-green); color: #fff; border-color: var(--ui-green); }
+  button.link { border: 0; background: none; color: var(--ui-green); padding: 0; text-decoration: underline; min-height: 44px; }
+  :focus-visible { outline: 3px solid var(--ui-green); outline-offset: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; }
+  .card { background: var(--ui-surface); border: 1px solid var(--ui-card-border); border-radius: var(--ui-card-radius);
+    box-shadow: var(--ui-card-shadow); overflow: hidden; display: flex; flex-direction: column; }
+  .card h2 { margin: 0; font-size: 1rem; background: var(--ui-card-header); padding: 0.75rem 1rem; }
+  .card .body { padding: 1rem; flex: 1; }
+  .value { font-size: 2.5rem; font-weight: 600; line-height: 1.1; margin: 0 0 0.5rem; }
+  .unit { font-size: 1rem; font-weight: 400; color: var(--ui-muted); }
+  .change { display: inline-block; padding: 0.125rem 0.5rem; border-radius: var(--ui-radius); font-weight: 600; font-size: 0.875rem; }
+  .change.good { background: var(--ui-green-tint); color: var(--ui-green); }
+  .change.bad { background: var(--bad-tint); color: var(--bad); }
+  .change.flat { background: var(--ui-hover); color: var(--ui-muted); }
+  .versus, .period, .asof { color: var(--ui-muted); font-size: 0.875rem; margin: 0.25rem 0 0; }
+  .note { margin: 0.75rem 0 0; padding: 0.5rem 0.75rem; border-radius: var(--ui-radius); font-size: 0.875rem; }
+  .note.warn { background: var(--warn-tint); }
+  .note.error { background: var(--bad-tint); }
+  .note strong { display: block; }
+  .card .foot { border-top: 1px solid var(--ui-divider); padding: 0 1rem; display: flex; justify-content: space-between; align-items: center; }
+  pre { margin: 0; padding: 0.75rem 1rem; background: var(--ui-canvas); border-top: 1px solid var(--ui-divider);
+    white-space: pre-wrap; overflow-wrap: anywhere; }
+  table { width: 100%; border-collapse: collapse; background: var(--ui-surface); border: 1px solid var(--ui-card-border);
+    border-radius: var(--ui-card-radius); box-shadow: var(--ui-card-shadow); overflow: hidden; }
+  th { background: var(--ui-card-header); text-align: left; font-size: 0.875rem; }
+  th, td { padding: 0.625rem 1rem; border-bottom: 1px solid var(--ui-divider); vertical-align: top; }
+  td.num { font-weight: 600; font-size: 1.25rem; white-space: nowrap; }
+  td .period, td .versus { margin: 0; }
+  .table-wrap { overflow-x: auto; }
+  details.state { margin-top: 2rem; border: 1px dashed var(--ui-outline); border-radius: var(--ui-radius); }
+  details.state summary { padding: 0.75rem 1rem; cursor: pointer; }
+  details.state pre { border-radius: 0 0 var(--ui-radius) var(--ui-radius); }
+  [hidden] { display: none !important; }
+  .source-block { border-top: 1px solid var(--ui-divider); background: var(--ui-canvas); }
+  .source-block h3 { font-size: 0.875rem; margin: 0; padding: 0.75rem 1rem 0.25rem; color: var(--ui-muted); }
+  .source-block pre { border-top: 0; padding-top: 0.25rem; }
+  .source-block .rows { overflow-x: auto; padding: 0.25rem 1rem 0.75rem; }
+  .source-block table { box-shadow: none; border-radius: var(--ui-radius); font-size: 0.875rem; }
+  .source-block th, .source-block td { padding: 0.375rem 0.625rem; white-space: nowrap; }
+  .source-block p { margin: 0; padding: 0.25rem 1rem 0.75rem; font-size: 0.875rem; color: var(--ui-muted); }
+  .config { margin-bottom: 1.5rem; }
+  .config ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  .config li { padding: 0 1rem; border-bottom: 1px solid var(--ui-divider); }
+  .config li label { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+  .config .source { color: var(--ui-muted); font-size: 0.875rem; margin-left: auto; }
+  .config .keep { padding: 0.75rem 1rem; color: var(--ui-muted); font-size: 0.875rem; margin: 0; }
+  .rank { float: right; font-weight: 400; font-size: 0.875rem; color: var(--ui-muted); }
+  .controls select { font: inherit; min-height: 44px; border-radius: var(--ui-radius); border: 1px solid var(--ui-outline); padding: 0 0.5rem; background: var(--ui-surface); }
+</style>
+</head>
+<body>
+<div class="banner">Prototype v3: not the real app. All figures are made up. Nothing is fetched, stored or sent.</div>
+<main>
+  <h1>Business dashboard</h1>
+  <p class="sub" id="built"></p>
+
+  <div class="controls" aria-label="Prototype controls">
+    <fieldset>
+      <legend>As-of date (stands in for re-running the command)</legend>
+      <label><input type="radio" name="asof" value="2026-04-30"> 2026-04-30</label>
+      <label><input type="radio" name="asof" value="2026-05-14" checked> 2026-05-14</label>
+    </fieldset>
+    <div>
+      <div class="label">Layout (question 1)</div>
+      <button type="button" id="layout-cards" aria-pressed="true">A: number cards</button>
+      <button type="button" id="layout-rows" aria-pressed="false">B: compact rows</button>
+    </div>
+    <div>
+      <label class="label" for="order" style="display:block;min-height:0">Order</label>
+      <select id="order">
+        <option value="deviation">Largest change first</option>
+        <option value="configured">As configured</option>
+      </select>
+    </div>
+    <div>
+      <button type="button" id="toggle-config" aria-expanded="false">Configure tiles</button>
+    </div>
+  </div>
+
+  <section class="card config" id="config" hidden aria-labelledby="config-h">
+    <h2 id="config-h">Configure tiles</h2>
+    <ul id="config-list"></ul>
+    <p class="keep">Automatic tiles come from <code>metrics.toml</code>: one per metric, last complete month against the month before. Extra tiles and changes live in <code>dashboard.toml</code>. The lines this page would keep are under "Prototype state".</p>
+  </section>
+
+  <div id="tiles"></div>
+
+  <details class="state" open>
+    <summary>Prototype state</summary>
+    <pre id="state"></pre>
+  </details>
+</main>
+
+<script>
+// Fake data only. An automatic tile exists for every metric; an extra tile is an entry in dashboard.toml.
+const LAST_ARRIVAL = "2026-04-30";
+const APRIL = { period: "April 2026", kind: "last complete month", versus: "March 2026", from: "2026-04-01", to: "2026-04-30" };
+
+function monthly(id, title, unit, early, late, shownByDefault = true) {
+  const toml = `metric = "${id}"`;
+  const at = ([value, pct, good]) => ({ status: "ok", value, pct, good, ...APRIL });
+  return { id, title, unit, source: "automatic", toml, shownByDefault, "2026-04-30": at(early), "2026-05-14": at(late) };
+}
+
+const TILES = [
+  monthly("net_revenue", "Net revenue", "currency", ["742,310.50", -4.1, false], ["728,904.25", -8.6, false]),
+  monthly("gross_revenue", "Gross revenue", "currency", ["766,058.00", -3.9, false], ["766,058.00", -3.9, false], false),
+  monthly("refund_rate", "Refund rate", "percent", ["3.1", -12.0, true], ["4.9", 8.9, false]),
+  monthly("completed_orders", "Completed orders", "count", ["4,812", 3.4, true], ["4,812", 3.4, true]),
+  monthly("all_orders", "All orders", "count", ["5,240", 2.8, true], ["5,240", 2.8, true], false),
+  monthly("cancellation_rate", "Cancellation rate", "percent", ["8.2", -0.6, true], ["8.2", -0.6, true]),
+  monthly("units_sold", "Units sold", "count", ["11,406", 14.7, true], ["11,406", 14.7, true]),
+  { id: "average_order_value", title: "Average order value", unit: "currency", source: "dashboard.toml", shownByDefault: true,
+    toml: 'metric = "average_order_value"\nperiod = "last_complete_quarter"\ncompare = "previous"',
+    ...both({ status: "ok", value: "161.20", pct: null, period: "January to March 2026", kind: "last complete quarter",
+      from: "2026-01-01", to: "2026-03-31", message: "No previous period: the data starts on 2026-01-01." }) },
+  { id: "emea", title: "Net revenue, EMEA", unit: "currency", source: "dashboard.toml", shownByDefault: true,
+    toml: 'title = "Net revenue, EMEA"\nmetric = "net_revenue"\nwhere = { region = "EMEA" }',
+    "2026-04-30": { status: "ok", value: "318,450.10", pct: 6.3, good: true, ...APRIL },
+    "2026-05-14": { status: "ok", value: "311,872.40", pct: 2.9, good: true, ...APRIL } },
+  { id: "orders_mtd", title: "Completed orders, month to date", unit: "count", source: "dashboard.toml", shownByDefault: true,
+    toml: 'title = "Completed orders, month to date"\nmetric = "completed_orders"\nperiod = "month_to_date"',
+    "2026-04-30": { status: "ok", value: "4,812", pct: 3.4, good: true, period: "1 to 30 April 2026", kind: "month to date",
+      versus: "1 to 30 March 2026", from: "2026-04-01", to: "2026-04-30" },
+    "2026-05-14": { status: "nodata", period: "1 to 14 May 2026", kind: "month to date", from: "2026-05-01", to: "2026-05-14",
+      message: "No orders have arrived after 2026-04-30; the request starts on 2026-05-01." } },
+  { id: "customers_qtd", title: "Active customers, quarter to date", unit: "count", source: "dashboard.toml", shownByDefault: true,
+    toml: 'title = "Active customers, quarter to date"\nmetric = "active_customers"\nperiod = "quarter_to_date"',
+    "2026-04-30": { status: "ok", value: "2,964", pct: 1.2, good: true, period: "1 to 30 April 2026", kind: "quarter to date",
+      versus: "1 to 30 January 2026", from: "2026-04-01", to: "2026-04-30" },
+    "2026-05-14": { status: "incomplete", value: "2,964", pct: -31.5, good: false, period: "1 April to 14 May 2026", kind: "quarter to date",
+      versus: "1 January to 14 February 2026", from: "2026-04-01", to: "2026-05-14",
+      message: "No orders have arrived after 2026-04-30; the period to 2026-05-14 is incomplete." } },
+  { id: "typo", title: "Units sold, online", unit: "count", source: "dashboard.toml", shownByDefault: true,
+    toml: 'title = "Units sold, online"\nmetric = "unit_sold"\nwhere = { channel = "online" }',
+    ...both({ status: "refused", message: "Unknown metric 'unit_sold'. Did you mean units_sold?" }) },
+];
+
+function both(shown) { return { "2026-04-30": shown, "2026-05-14": shown }; }
+
+const state = {
+  as_of: "2026-05-14", layout: "cards", order: "deviation", config_open: false, open_requests: [],
+  shown: Object.fromEntries(TILES.map((tile) => [tile.id, tile.shownByDefault])),
+  last_action: "page opened",
+};
+const UNIT_LABEL = { currency: "", percent: "%", count: "" };
+
+function hasValue(shown) { return shown.status === "ok" || shown.status === "incomplete"; }
+function hasChange(shown) { return hasValue(shown) && shown.pct !== null && shown.pct !== undefined; }
+
+// Largest change first, whichever direction; tiles with nothing to compare, then tiles with a problem, come last.
+function deviationGroup(shown) { return hasChange(shown) ? 0 : hasValue(shown) ? 1 : 2; }
+function visibleTiles() {
+  const tiles = TILES.filter((tile) => state.shown[tile.id]);
+  if (state.order === "configured") return tiles;
+  return [...tiles].sort((one, other) => {
+    const a = one[state.as_of], b = other[state.as_of];
+    return deviationGroup(a) - deviationGroup(b) || Math.abs(b.pct ?? 0) - Math.abs(a.pct ?? 0);
+  });
+}
+
+function rankText(shown, position) {
+  if (state.order !== "deviation" || !hasChange(shown)) return "";
+  return position === 0 ? "#1 · largest change" : `#${position + 1}`;
+}
+
+function changeHtml(shown) {
+  if (!hasChange(shown)) return '<span class="change flat">no comparison</span>';
+  const arrow = shown.pct > 0 ? "▲" : "▼";
+  return `<span class="change ${shown.good ? "good" : "bad"}">${arrow} ${Math.abs(shown.pct).toFixed(1)}% · ${shown.good ? "better" : "worse"}</span>`;
+}
+
+function noteHtml(shown) {
+  if (shown.status === "incomplete") return `<p class="note warn"><strong>Incomplete period</strong>${shown.message}</p>`;
+  if (shown.status === "nodata") return `<p class="note error"><strong>No data yet</strong>${shown.message}</p>`;
+  if (shown.status === "refused") return `<p class="note error"><strong>Tile could not be built</strong>${shown.message} Fix its entry in <code>dashboard.toml</code>.</p>`;
+  return shown.message ? `<p class="versus">${shown.message}</p>` : "";
+}
+
+function requestText(tile, shown) {
+  const origin = tile.source === "automatic" ? "# automatic tile from metrics.toml; equivalent entry\n" : "";
+  const dates = shown.from ? `\n\n# resolved for as of ${state.as_of}\nfrom = "${shown.from}"\nto = "${shown.to}"` : "";
+  return `${origin}[[tile]]\n${tile.toml}${dates}`;
+}
+
+// Fake stand-ins for what metrics.toml holds: the measure and filter the harness would put in the SQL.
+const MEASURES = {
+  net_revenue: "SUM(f.net_amount)", gross_revenue: "SUM(f.gross_amount)", completed_orders: "COUNT(*)",
+  all_orders: "COUNT(*)", units_sold: "SUM(f.quantity)", active_customers: "COUNT(DISTINCT f.customer_id)",
+  refund_rate: "100.0 * SUM(f.refunded_amount) / SUM(f.gross_amount)",
+  cancellation_rate: "100.0 * COUNT(*) FILTER (f.status = 'cancelled') / COUNT(*)",
+  average_order_value: "SUM(f.gross_amount) / COUNT(*)",
+};
+const UNFILTERED = ["all_orders", "cancellation_rate"];
+
+function previousStart(from, grain) {
+  const day = new Date(`${from}T00:00:00Z`);
+  day.setUTCMonth(day.getUTCMonth() - (grain === "quarter" ? 3 : 1));
+  return day.toISOString().slice(0, 10);
+}
+function metricOf(tile) { return tile.toml.match(/metric = "([^"]+)"/)[1]; }
+function regionOf(tile) { const found = tile.toml.match(/region = "([^"]+)"/); return found ? found[1] : ""; }
+
+// The SQL is written by the harness from the request; every date and value is a `?` parameter, listed below it.
+function sqlText(tile, shown) {
+  const metric = metricOf(tile), region = regionOf(tile);
+  const table = metric === "units_sold" ? "fact_order_lines" : "fact_orders";
+  const grain = shown.kind.includes("quarter") ? "quarter" : "month";
+  const status = UNFILTERED.includes(metric) ? "" : "\n    AND f.status = ?";
+  const join = region ? "\n  JOIN dim_customer AS c ON c.customer_id = f.customer_id" : "";
+  const where = region ? "\n    AND c.region = ?" : "";
+  const params = [`'${previousStart(shown.from, grain)}'`, `'${shown.to}'`, ...(status ? ["'completed'"] : []), ...(region ? [`'${region}'`] : []), `'${shown.from}'`];
+  return `WITH body AS (
+  SELECT date_trunc('${grain}', f.order_date)::DATE AS period,
+         ${MEASURES[metric]} AS value
+  FROM ${table} AS f${join}
+  WHERE f.order_date BETWEEN ? AND ?${status}${where}
+  GROUP BY 1
+)
+SELECT period, value, previous_value,
+       value - previous_value AS change,
+       100.0 * (value - previous_value) / previous_value AS percent_change
+FROM (SELECT *, LAG(value) OVER (ORDER BY period) AS previous_value FROM body)
+WHERE period >= ?
+
+-- parameters: ${params.join(", ")}
+-- run on: curated/as_of=${state.as_of}.duckdb (read-only)`;
+}
+
+function dataHtml(tile, shown) {
+  const value = Number(shown.value.replaceAll(",", ""));
+  const digits = shown.value.includes(".") ? shown.value.split(".")[1].length : 0;
+  const text = (number) => number.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const previous = hasChange(shown) ? value / (1 + shown.pct / 100) : null;
+  const cells = previous === null ? ["null", "null", "null"]
+    : [text(previous), text(value - previous), shown.pct.toFixed(2)];
+  return `<div class="rows"><table><thead><tr><th scope="col">period</th><th scope="col">value</th><th scope="col">previous_value</th>
+    <th scope="col">change</th><th scope="col">percent_change</th></tr></thead>
+    <tbody><tr><td>${shown.from}</td><td>${shown.value}</td><td>${cells[0]}</td><td>${cells[1]}</td><td>${cells[2]}</td></tr></tbody></table></div>`;
+}
+
+function sourceHtml(tile, shown) {
+  const request = `<h3>Request</h3><pre>${requestText(tile, shown)}</pre>`;
+  if (!hasValue(shown)) {
+    return `<div class="source-block">${request}<h3>Query and data</h3><p>No query ran: the request was refused before any SQL was written.</p></div>`;
+  }
+  return `<div class="source-block">${request}<h3>Query the harness wrote</h3><pre>${sqlText(tile, shown)}</pre>
+    <h3>Rows it returned (1)</h3>${dataHtml(tile, shown)}</div>`;
+}
+
+function requestButton(tile) {
+  const open = state.open_requests.includes(tile.id);
+  return `<button type="button" class="link" data-request="${tile.id}" aria-expanded="${open}">${open ? "Hide source" : "Show source"}</button>`;
+}
+
+function cardHtml(tile, position) {
+  const shown = tile[state.as_of];
+  const open = state.open_requests.includes(tile.id);
+  const rank = rankText(shown, position);
+  const value = hasValue(shown)
+    ? `<p class="value">${shown.value}<span class="unit">${UNIT_LABEL[tile.unit]}</span></p><div>${changeHtml(shown)}</div>
+       ${hasChange(shown) ? `<p class="versus">vs ${shown.versus}</p>` : ""}`
+    : "";
+  const period = shown.period ? `<p class="period">${shown.period} (${shown.kind})</p>` : "";
+  return `<section class="card" aria-labelledby="h-${tile.id}">
+    <h2 id="h-${tile.id}">${tile.title}${rank ? `<span class="rank">${rank}</span>` : ""}</h2>
+    <div class="body">${value}${period}${noteHtml(shown)}</div>
+    <div class="foot"><span class="asof">As of ${state.as_of}</span>${requestButton(tile)}</div>
+    ${open ? sourceHtml(tile, shown) : ""}
+  </section>`;
+}
+
+function rowHtml(tile, position) {
+  const shown = tile[state.as_of];
+  const open = state.open_requests.includes(tile.id);
+  const rank = rankText(shown, position);
+  const value = hasValue(shown) ? `${shown.value}${UNIT_LABEL[tile.unit]}` : "–";
+  const change = hasValue(shown) ? `${changeHtml(shown)}${hasChange(shown) ? `<p class="versus">vs ${shown.versus}</p>` : ""}` : "";
+  const period = shown.period ? `<p class="period">${shown.period}<br>(${shown.kind})</p>` : "";
+  const request = open ? `<tr><td colspan="5" style="padding:0">${sourceHtml(tile, shown)}</td></tr>` : "";
+  return `<tr>
+    <th scope="row" style="background:none;font-size:1rem">${tile.title}${rank ? `<p class="versus">${rank}</p>` : ""}</th>
+    <td class="num">${value}</td><td>${change}</td><td>${period}${noteHtml(shown)}</td><td>${requestButton(tile)}</td>
+  </tr>${request}`;
+}
+
+function configHtml() {
+  return TILES.map((tile) => `<li><label>
+      <input type="checkbox" data-show="${tile.id}" ${state.shown[tile.id] ? "checked" : ""}> Show ${tile.title}
+      <span class="source">${tile.source}</span></label></li>`).join("");
+}
+
+// What dashboard.toml would hold after the switches on this page: only what differs from the automatic tiles.
+function fileText() {
+  const lines = TILES.flatMap((tile) => {
+    const off = !state.shown[tile.id];
+    if (tile.source === "automatic") return off ? [`[[tile]]\n${tile.toml}\nenabled = false`] : [];
+    return [`[[tile]]\n${tile.toml}${off ? "\nenabled = false" : ""}`];
+  });
+  return lines.join("\n\n");
+}
+
+function render() {
+  const tiles = visibleTiles();
+  document.getElementById("built").innerHTML =
+    `As of <strong>${state.as_of}</strong> · data last arrived ${LAST_ARRIVAL} · ${tiles.length} of ${TILES.length} tiles shown · built by <code>harness dashboard --as-of ${state.as_of}</code>`;
+  document.getElementById("tiles").innerHTML = state.layout === "cards"
+    ? `<div class="grid">${tiles.map(cardHtml).join("")}</div>`
+    : `<div class="table-wrap"><table><thead><tr><th scope="col">Tile</th><th scope="col">Value</th><th scope="col">Change</th><th scope="col">Period</th><th scope="col">Source</th></tr></thead><tbody>${tiles.map(rowHtml).join("")}</tbody></table></div>`;
+  document.getElementById("layout-cards").setAttribute("aria-pressed", state.layout === "cards");
+  document.getElementById("layout-rows").setAttribute("aria-pressed", state.layout === "rows");
+  document.getElementById("config").hidden = !state.config_open;
+  document.getElementById("toggle-config").setAttribute("aria-expanded", state.config_open);
+  document.getElementById("config-list").innerHTML = configHtml();
+  document.getElementById("state").textContent =
+    `${JSON.stringify(state, null, 2)}\n\n# dashboard.toml after these switches\n${fileText()}`;
+}
+
+function act(description, change) {
+  change();
+  state.last_action = description;
+  render();
+}
+
+function toggled(list, id) { return list.includes(id) ? list.filter((other) => other !== id) : [...list, id]; }
+
+document.querySelectorAll('input[name="asof"]').forEach((radio) =>
+  radio.addEventListener("change", () => act(`as-of date set to ${radio.value}`, () => { state.as_of = radio.value; })));
+document.getElementById("layout-cards").addEventListener("click", () => act("layout A: number cards", () => { state.layout = "cards"; }));
+document.getElementById("layout-rows").addEventListener("click", () => act("layout B: compact rows", () => { state.layout = "rows"; }));
+document.getElementById("order").addEventListener("change", (event) =>
+  act(`order set to ${event.target.value}`, () => { state.order = event.target.value; }));
+document.getElementById("toggle-config").addEventListener("click", () =>
+  act("configure panel toggled", () => { state.config_open = !state.config_open; }));
+document.getElementById("config-list").addEventListener("change", (event) => {
+  const id = event.target.dataset.show;
+  act(`${event.target.checked ? "showed" : "hid"} tile '${id}'`, () => { state.shown[id] = event.target.checked; });
+  document.querySelector(`[data-show="${id}"]`).focus();
+});
+document.getElementById("tiles").addEventListener("click", (event) => {
+  const id = event.target.dataset.request;
+  if (!id) return;
+  act(`source of tile '${id}' toggled`, () => { state.open_requests = toggled(state.open_requests, id); });
+});
+render();
+</script>
+</body>
+</html>

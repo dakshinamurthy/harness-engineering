@@ -1,0 +1,21 @@
+[[tile]]
+metric = "net_revenue"
+title = "<b>bold</b> & \"quoted\""
+where = { region = "EMEA" }
+
+[[tile]]
+metric = "gross_revenue"
+enabled = false
+
+[[tile]]
+metric = "completed_orders"
+title = "Completed orders, month to date"
+period = "month_to_date"
+
+[[tile]]
+metric = "active_customers"
+title = "Active customers, quarter to date"
+period = "quarter_to_date"
+
+[[tile]]
+metric = "unit_sold"

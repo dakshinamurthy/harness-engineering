@@ -352,6 +352,63 @@ One test feeds the same scripted replies to both versions (`tests/test_pydantic_
 For each of the five outcomes (`correct`, `wrong_number`, `declined_rightly`, `declined_wrongly`, `failed`) the status, the answer, the failure reason and the counts of steps, tool calls, rejected answers, failed tool calls and warnings are equal.
 Nothing here has been run against a real model yet.
 
+## Dashboard
+
+One page of tiles, one per metric, built from the curated file for a date. It uses no model, no key and no network.
+
+```bash
+.venv/bin/python -m pydantic_agent dashboard --as-of 2026-05-14
+```
+
+The command is `python -m pydantic_agent dashboard [--as-of DATE]`; without a date it takes the newest curated file.
+It writes `dashboards/as_of=DATE.html` under the project folder and prints that path.
+The page is a single file: open it from disk. `dashboards/` is ignored by git.
+
+Every number comes from the metric layer, the same `query_metric` request the agent makes.
+Each tile shows its value, its change against the period before, and its as-of date; the largest change comes first.
+The Query button shows the SQL that ran, its parameters and its rows. The info icon beside a title shows the metric's definition.
+A tile that cannot be built says why on its own card; the others are still built, and the command prints how many tiles have a problem.
+
+### `dashboard.toml`
+
+With no file, every metric in `metrics.toml` gets a tile for the last complete month.
+An optional `dashboard.toml` in the project folder adds, changes and switches off tiles, one `[[tile]]` entry each:
+
+```toml
+[[tile]]
+metric = "net_revenue"
+title = "Net revenue, EMEA"
+where = { region = "EMEA" }
+
+[[tile]]
+metric = "average_order_value"
+period = "last_complete_quarter"
+
+[[tile]]
+metric = "gross_revenue"
+enabled = false
+```
+
+| Key | What it does |
+|---|---|
+| `metric` | Required. A metric name from `metrics.toml`. |
+| `title` | With a title the entry is an extra tile. Without one it changes that metric's automatic tile. It holds printable characters only, at most 80. |
+| `where` | Slices to hold the metric to, as in a `query_metric` request. |
+| `period` | `last_complete_month` (the default), `last_complete_quarter`, `month_to_date` or `quarter_to_date`. |
+| `from`, `to` | Fixed dates, quoted, `"YYYY-MM-DD"`; both together, and not with `period`. Compared with the period before only when they are one whole month or quarter. |
+| `enabled` | `false` leaves the tile off the page. The header counts "N of M tiles shown". |
+
+An entry that is not valid (an unknown key, metric, slice or period, a wrong type) is ignored: it gets no tile, the command prints one line with the entry's position and the reason, and the page says how many entries were ignored.
+A file that is bad as a whole (not TOML, over 50 tiles, over 256 KB) stops the build with one line and exit code 2; an earlier page is left as it was.
+
+### Switching tiles on the page
+
+"Configure tiles" opens a Show switch for every tile. A switch shows or hides its tile at once.
+The page remembers nothing: to keep a switch, paste the lines the panel shows into `dashboard.toml`, in place of its `[[tile]]` entries, and build again.
+Those lines leave out any entry that was ignored.
+
+Hidden tiles are still in the file: a tile that is switched off, on the page or with `enabled = false`, keeps its number, query and rows inside the HTML. Anyone you send the file to can read them.
+
 ## Where each harness layer lives
 
 | Layer | File | What it does |

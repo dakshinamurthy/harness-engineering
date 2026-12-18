@@ -1,0 +1,112 @@
+feature: dashboard-tile
+created: 2026-12-17
+lane: full
+autonomy_mode: moderate
+request_verbatim:
+  - "Start with the spec for Dashboard tile, monitor and chart output"
+  - "Can these tiles be dynamically configured instead of everything from dashboard.topml file? How about we add an enable/disable for each? The tile with the highest deviation gets the highest priority"
+  - "Can the dashboard also show the data or query that powered the number?"
+  - "Make it like a pop-up with a copy option on click of query button"
+split: { by: user, decision: "three specs, tile first", then: [chart-output, monitor] }
+stacks:
+  backends:
+    - { name: backend, language: python, framework: none, test_framework: pytest, source_dirs: [harness], test_dir: tests }
+  frontends: []
+source_control: { branch: feature/dashboard-tile, base_branch: main, worktree: "../data-agent-harness-dashboard-tile", created_at: 2026-12-18 }
+phases:
+  prototype:
+    status: completed
+    completed_at: 2026-12-17
+    signed_off: v4
+    sha: 45b95bb71f362fbf771b3595d0c8e1d06d96fc96ae9f18aba0a8b7909d9f079c
+    approval: { by: user, decision: approve, verbatim: "This looks good. Approved" }
+    questions_answered:
+      - "which as-of date the page used and what changed: accepted as shown in v4 (header line, as-of on every tile)"
+      - "incomplete and failed tiles: accepted as shown in v4 (each tile carries its own note; the rest still build)"
+    open_questions:
+      - "layout: number cards or compact rows (v4 holds both; the user chose neither)"
+      - "where a switch made on the page is kept (paste lines, browser memory, or a local server)"
+      - "whether a tile with an incomplete period is ranked, and where tiles with no comparison or an error sit"
+      - "Copy query was not seen succeeding on a real click"
+    artifacts: [prototype/v4/index.html, prototype/feedback.md]
+  spec:
+    status: completed
+    completed_at: 2026-12-17
+    started_at: 2026-12-17
+    drafted_at: 2026-12-17
+    artifact: feature-spec.md
+    ai_driven: false
+    approval: { by: user, decision: approve, verbatim: "Approve", covers: "the spec and its three proposed feature lines for the definition of done; A-1 stands unless the user says otherwise" }
+    must_not: { by: user, confirmed: [N-1, N-2, N-3, N-4] }
+    open_for_design: [O-1, O-2, O-3, O-4, O-5, O-6]
+    unconfirmed_assumptions: [A-1]
+    work_type: { value: new feature, by: user }
+    answers:
+      tile_source: "a file the user writes (round 1); widened by prototype F-1 to automatic tiles from metrics.toml plus dashboard.toml for extras and changes"
+      output: "clickable prototype first; a static HTML page as prototyped"
+      period: "relative to the as-of date; fixed dates also allowed"
+      tile_content: "value plus change against the previous period"
+      ranking: "rank only complete periods; unranked tiles follow in the configured order"
+      layout: "number cards only"
+      success: "two as-of builds match the metric layer, and the user names the biggest mover in under a minute"
+    amendments: { date: 2026-12-18, by: user, verbatim: "Approve", source: ".sdlc/monitor/feature-spec.md 7a", items: [A-1, A-2, A-3] }
+  design:
+    status: completed
+    completed_at: 2026-12-18
+    started_at: 2026-12-18
+    drafted_at: 2026-12-18
+    artifact: technical-design.md
+    approval: { by: user, decision: approve, verbatim: "Approve", covers: "technical-design.md with decisions D-1 to D-25, including the seven marked obvious or follows" }
+    research: "read-only subagent; spot-checked by the orchestrator"
+    grill: { rounds: 3, answered_by: user, log: conversation-design.md }
+    decisions: "D-1 to D-25; open: OQ-1 (verify), OQ-2 (monitor design)"
+    spec_change: "R-003 exit code 1 -> 2, approved in the grill"
+    proposed_branch_name: feature/dashboard-tile
+    adr: "docs/adr/0005"
+    amendment_after_approval: { date: 2026-12-18, by: user, id: DA-1, verbatim: "Shared code, run as pydantic_agent (Recommended)" }
+  security:
+    status: completed
+    completed_at: 2026-12-18
+    started_at: 2026-12-18
+    by: "subagent of the main session"
+    artifact: security-review.md
+    verdict: "approve with conditions: 0 Critical, 0 High, 1 Medium, 6 Low, 4 Info"
+    approval: { by: user, decision: "conditions adopted", verbatim: ["Yes, add it (Recommended)", "This will be a static html for some time. It will eventually move to a portal which is dynamically handled", "Yes, adopt all (Recommended)"], applied_as: "technical-design.md amendments SA-1 to SA-10" }
+  goal_contract: { status: in_force, approved_at: 2026-12-18, by: user, verbatim: "Approve (Recommended)", artifact: goal-contract.yaml }
+  plan:
+    status: completed
+    completed_at: 2026-12-18
+    by: "subagent of the main session; revised once for the user's answers"
+    artifacts: [user-flows.md, test-plan.md, tasks.md]
+    approval: { by: user, decision: approve, verbatim: "Approve and start T-001 (Recommended)", with: "design amendments PA-1 to PA-9, spec amendments A-4 to A-6" }
+    tasks: [T-001, T-002, T-003, T-004, T-005]
+    test_cases: { automated: 78, manual: 11 }
+  build:
+    status: completed
+    completed_at: 2026-12-18
+    started_at: 2026-12-18
+    tasks_done: [T-001, T-002, T-003, T-004, T-005]
+    T-001: { built_by: "subagent", suite: "1361 passed", real_run: "python -m pydantic_agent dashboard --as-of 2026-05-14 wrote 11 tiles, exit 0", approval: { by: user, verbatim: "Commit T-001 and start T-002 (Recommended)" } }
+    T-002: { built_by: "subagent", suite: "1429 passed", real_run: "2026-05-14: 11 ranked tiles, exit 0; 2026-04-30 (stale lake file): 10 ranked, units sold reads The query failed, 1 tile has a problem, exit 0", approval: { by: user, verbatim: "Commit T-002 and start T-003 (Recommended)" } }
+    T-003: { built_by: "subagent; BA-8 fix by the orchestrator, test first", suite: "1462 passed", real_run: "scratch project with a five-entry dashboard.toml: 12 of 13 tiles shown, 2 entries ignored and reported, exit 0", approval: { by: user, verbatim: "Commit T-003 and start T-004 (Recommended)" } }
+    T-004: { built_by: "subagent", suite: "1524 passed", real_run: "2026-05-14 page: 11 tiles, 11 dialogs, policy hashes match; in a real browser Query, Copy query and Escape work and the console is clean", approval: { by: user, verbatim: "Commit T-004 and start T-005 (Recommended)" } }
+    T-005: { built_by: "subagent; BA-11 fix by the orchestrator", suite: "1558 passed", real_run: "main settings and a scratch project with dashboard.toml: both exit 0, policy hashes match; switches, paste lines and tooltip seen working in a real browser", commit: "under SA-1: no outside verdict" }
+  verify:
+    status: "run 2 green on the final commit; the user's checks M-10 and M-11 open"
+    run_2: { date: 2026-12-18, commit: e6ca94a, by: orchestrator, suite: "1594 passed", command: "both dates exit 0 with no key", browser: "RA-2, V-1, V-2 seen on a real page; console empty", report: "verify/run-2/report.md" }
+    run_1: { date: 2026-12-18, commit: 21b8f2c, by: orchestrator, asked: { by: user, verbatim: "Run verify" }, suite: "1558 passed", command: "both dates exit 0 with no key; harness form works", manual: "M-01 to M-07 and M-09 pass (parts of M-01, M-03, M-09 not run); M-08 part-checked; M-10 and M-11 are the user's", findings: ["V-1 minor: to-date pop-up tables unlabelled", "V-2 minor: tooltip covers the title band when the card touches the top of the window"], lake: "as_of=2026-04-30.duckdb rebuilt in the main checkout first", report: "verify/run-1/report.md" }
+  review:
+    status: "reviewed; fix round committed"
+    fix_round: { built_by: "subagent", suite: "1594 passed", arbiter: "8 inside, 1 edge (copied labels), no violation", open: "what Copy query copies on a two-query tile: asked once, not answered, left as built" }
+    date: 2026-12-18
+    by: "subagent on a different model (opus); the code was written on fable"
+    asked: { by: user, verbatim: "Run the code review" }
+    verdict: "approve with follow-ups: 0 Critical, 0 Major, 6 Minor, 10 Nit, 3 unconfirmed suspicions"
+    artifact: review-code.md
+    user: { CR-1: "Yes", CR-2: "Yes, whole against whole", CR-3: "Yes, show points, unranked", scope: "All of it" }
+autonomy_log:
+  - { date: 2026-12-18, task: T-001, arbiter: "subagent (sonnet), read-only", verdicts: { "1 edit tests/test_pydantic_cli.py:188": outside, "2 render_page version parameter": edge, "3 load_config shares helpers": edge, "4 PageError": inside, "5 page file mode 0600": edge, "6 counts with separators": inside, "7 interim: a failing tile stops the build until T-002": edge, "8 non-table lake or limits is a one-line error": inside, "9 commit T-001 once the suite is green": edge }, user: "1: Yes, and for later commands too; 2, 3, 5: accepted; 7: noted; commit approved" }
+  - { date: 2026-12-18, task: T-002, arbiter: "subagent (sonnet), read-only", verdicts: { "1 three T-001 order assertions changed": edge, "2 ranked only with a percent change": edge, "3 stderr line prefix": inside, "4 not_yet decided in dashboard.py": inside, "5 no-comparison wording": inside, "6 to-date second request": inside, "7 period may be None": inside, "8 ask now about a fifth module": "inside (do not ask in advance)", "9 commit T-002": inside }, violations_found: none, user: "1: Accept; 2: Yes, correct the wording; 5: Keep them; commit approved" }
+  - { date: 2026-12-18, task: T-003, arbiter: "subagent (sonnet), read-only", verdicts: { "1 to 8, 10, 11": inside, "9 a switched-off problem tile counts": edge }, violations_found: none, user: "9: Count only tiles that are shown; commit approved" }
+  - { date: 2026-12-18, task: T-004, arbiter: "subagent (sonnet), read-only", verdicts: { "1 to 8, 9a, 10": inside, "9b a fifth module before T-005": outside }, violations_found: none, user: "9b: Two small modules by concept; rows rounded for reading; commit approved" }
+  - { date: 2026-12-18, task: T-005, arbiter: "subagent (sonnet), read-only", verdicts: { "1, 3 to 11": inside, "2 duplicated ranking rule": "edge; fixed as recommended (BA-11)" }, violations_found: none, user: "none needed" }

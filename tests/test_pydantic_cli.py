@@ -185,7 +185,8 @@ def test_e2e008_each_version_names_itself_in_its_usage_line(monkeypatch, capsys)
     assert second.startswith("usage: pydantic_agent") and first.startswith("usage: harness")
     assert all(" ask " in text and " eval " in text for text in (first, second))
     # README difference 8: the shared command line brings the first version's other commands along.
-    assert "{init-data,init-lake,ask,eval,compare}" in second
+    # dashboard joined the list with dashboard-tile T-001 (the user, 2026-12-18: "Yes, and for later commands too").
+    assert "{init-data,init-lake,ask,eval,compare,dashboard}" in second
 
 
 # TC-080 (R-011, D-3)

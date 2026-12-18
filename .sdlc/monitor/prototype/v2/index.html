@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor prototype v2: what moved</title>
+<style>
+  /* Tokens copied from the Personal UI sage kit (tokens.css); throwaway prototype, nothing is reused. */
+  :root {
+    --ui-sans: "Inter", "Source Sans 3", system-ui, sans-serif;
+    --ui-mono: "IBM Plex Mono", ui-monospace, monospace;
+    --ui-canvas: #f7f8f5; --ui-surface: #ffffff; --ui-card-border: #d7e0d8; --ui-card-header: #daeadf;
+    --ui-text: #202923; --ui-muted: #526158; --ui-divider: #d7e0d8; --ui-outline: #748178;
+    --ui-green: #23624f; --ui-green-tint: #e5f2eb; --ui-hover: #f0f5f0;
+    --bad: #9b2c2c; --bad-tint: #fbeceb; --warn-tint: #fdf4dc;
+    --ui-radius: 8px; --ui-card-radius: 14px; --ui-card-shadow: 0 2px 6px rgb(17 17 17 / 7%);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ui-canvas); color: var(--ui-text); font: 1rem/1.45 var(--ui-sans); }
+  .banner { background: var(--ui-text); color: #fff; font-size: 0.875rem; padding: 0.375rem 1.5rem; }
+  main { max-width: 1120px; margin: 0 auto; padding: 1.5rem; }
+  h1 { font-size: 1.75rem; margin: 0 0 0.25rem; }
+  .sub { color: var(--ui-muted); margin: 0; }
+  code, pre, .mono { font-family: var(--ui-mono); font-size: 0.875rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-end; margin: 1.5rem 0;
+    padding: 1rem; border: 1px dashed var(--ui-outline); border-radius: var(--ui-radius); }
+  .controls legend, .controls .label { font-size: 0.875rem; color: var(--ui-muted); padding: 0; margin-bottom: 0.25rem; }
+  fieldset { border: 0; margin: 0; padding: 0; }
+  .controls label { margin-right: 1rem; min-height: 44px; display: inline-flex; align-items: center; gap: 0.375rem; }
+  button { font: inherit; min-height: 44px; padding: 0 1rem; border-radius: var(--ui-radius);
+    border: 1px solid var(--ui-outline); background: var(--ui-surface); color: var(--ui-text); cursor: pointer; }
+  button:hover { background: var(--ui-hover); }
+  button[aria-pressed="true"] { background: var(--ui-green); color: #fff; border-color: var(--ui-green); }
+  button.link { border: 0; background: none; color: var(--ui-green); padding: 0; text-decoration: underline; min-height: 44px; }
+  :focus-visible { outline: 3px solid var(--ui-green); outline-offset: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; }
+  .card { background: var(--ui-surface); border: 1px solid var(--ui-card-border); border-radius: var(--ui-card-radius);
+    box-shadow: var(--ui-card-shadow); overflow: hidden; display: flex; flex-direction: column; }
+  .card h2 { margin: 0; font-size: 1rem; background: var(--ui-card-header); padding: 0.75rem 1rem; }
+  .card .body { padding: 1rem; flex: 1; }
+  .value { font-size: 2.5rem; font-weight: 600; line-height: 1.1; margin: 0 0 0.5rem; }
+  .unit { font-size: 1rem; font-weight: 400; color: var(--ui-muted); }
+  .change { display: inline-block; padding: 0.125rem 0.5rem; border-radius: var(--ui-radius); font-weight: 600; font-size: 0.875rem; }
+  .change.good { background: var(--ui-green-tint); color: var(--ui-green); }
+  .change.bad { background: var(--bad-tint); color: var(--bad); }
+  .change.flat { background: var(--ui-hover); color: var(--ui-muted); }
+  .versus, .period, .asof { color: var(--ui-muted); font-size: 0.875rem; margin: 0.25rem 0 0; }
+  .note { margin: 0.75rem 0 0; padding: 0.5rem 0.75rem; border-radius: var(--ui-radius); font-size: 0.875rem; }
+  .note.warn { background: var(--warn-tint); }
+  .note.error { background: var(--bad-tint); }
+  .note strong { display: block; }
+  .card .foot { border-top: 1px solid var(--ui-divider); padding: 0.5rem 1rem; display: flex; justify-content: space-between; align-items: center; }
+  pre { margin: 0; padding: 0.75rem 1rem; background: var(--ui-canvas); border-top: 1px solid var(--ui-divider);
+    white-space: pre-wrap; overflow-wrap: anywhere; }
+  table { width: 100%; border-collapse: collapse; background: var(--ui-surface); border: 1px solid var(--ui-card-border);
+    border-radius: var(--ui-card-radius); box-shadow: var(--ui-card-shadow); overflow: hidden; }
+  th { background: var(--ui-card-header); text-align: left; font-size: 0.875rem; }
+  th, td { padding: 0.625rem 1rem; border-bottom: 1px solid var(--ui-divider); vertical-align: top; }
+  td.num { font-weight: 600; font-size: 1.25rem; white-space: nowrap; }
+  td .period, td .versus { margin: 0; }
+  .table-wrap { overflow-x: auto; }
+  details.state { margin-top: 2rem; border: 1px dashed var(--ui-outline); border-radius: var(--ui-radius); }
+  details.state summary { padding: 0.75rem 1rem; cursor: pointer; }
+  details.state pre { border-radius: 0 0 var(--ui-radius) var(--ui-radius); }
+  [hidden] { display: none !important; }
+  dialog { width: min(760px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 0; color: var(--ui-text);
+    border: 1px solid var(--ui-card-border); border-radius: var(--ui-card-radius); box-shadow: 0 12px 40px rgb(17 17 17 / 25%); }
+  dialog::backdrop { background: rgb(32 41 35 / 45%); }
+  dialog .head { display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+    background: var(--ui-card-header); padding: 0.5rem 0.5rem 0.5rem 1rem; }
+  dialog .head h2 { margin: 0; font-size: 1rem; }
+  dialog .inner { padding: 1rem; }
+  dialog table { box-shadow: none; border-radius: var(--ui-radius); font-size: 0.875rem; margin-top: 1rem; }
+  dialog th, dialog td { padding: 0.375rem 0.625rem; }
+  dialog td.right, dialog th.right { text-align: right; }
+  .rank { float: right; font-weight: 400; font-size: 0.875rem; color: var(--ui-muted); }
+  .card .foot { padding: 0.5rem 1rem; }
+  .moved-card { margin-bottom: 1.5rem; }
+  .moved-card table { border: 0; border-radius: 0; box-shadow: none; }
+  .moved-card td.right, .moved-card th.right { text-align: right; white-space: nowrap; }
+  .moved-card td.why { min-width: 16rem; font-size: 0.875rem; }
+  .moved-card .rule { padding: 0.75rem 1rem; margin: 0; color: var(--ui-muted); font-size: 0.875rem; }
+  .moved-card .empty { padding: 1.5rem 1rem; margin: 0; }
+  tr.picked td, tr.picked th { background: var(--ui-green-tint) !important; }
+  .card.picked { outline: 3px solid var(--ui-green); outline-offset: 2px; }
+  .moved-link { margin: 0 0 0.5rem; font-size: 0.875rem; }
+  .controls select { font: inherit; min-height: 44px; border-radius: var(--ui-radius); border: 1px solid var(--ui-outline); padding: 0 0.5rem; background: var(--ui-surface); }
+  .chart { position: relative; margin-top: 0.75rem; }
+  .chart svg { display: block; width: 100%; height: auto; border-radius: 4px; }
+  .chart svg:focus-visible { outline: 3px solid var(--ui-green); outline-offset: 2px; }
+  .chart .tip { position: absolute; top: -0.25rem; transform: translate(-50%, -100%); background: var(--ui-text); color: #fff;
+    font-size: 0.8125rem; padding: 0.25rem 0.5rem; border-radius: 6px; white-space: nowrap; pointer-events: none; z-index: 2; }
+  .chart .caption { color: var(--ui-muted); font-size: 0.8125rem; margin: 0.25rem 0 0; }
+  .legend { color: var(--ui-muted); font-size: 0.8125rem; margin: 0.5rem 0 0; }
+  .legend svg { vertical-align: middle; }
+</style>
+</head>
+<body>
+<div class="banner">Monitor prototype v2: not the real app. All figures are made up. Nothing is fetched, stored or sent. Configure tiles and the Query pop-up are as approved in the dashboard prototype and are left out here.</div>
+<main>
+  <h1>Business dashboard</h1>
+  <p class="sub" id="built"></p>
+
+  <div class="controls" aria-label="Prototype controls">
+    <fieldset>
+      <legend>As-of date (stands in for re-running the command)</legend>
+      <label><input type="radio" name="asof" value="2026-04-16" checked> 2026-04-16</label>
+      <label><input type="radio" name="asof" value="2026-04-30"> 2026-04-30</label>
+      <label><input type="radio" name="asof" value="2026-05-14"> 2026-05-14</label>
+    </fieldset>
+    <div>
+      <label class="label" for="threshold" style="display:block;min-height:0">Threshold (question 3)</label>
+      <select id="threshold">
+        <option value="5">5%</option>
+        <option value="10" selected>10% (default)</option>
+        <option value="20">20%</option>
+        <option value="50">50%</option>
+      </select>
+    </div>
+  </div>
+
+  <section class="card moved-card" aria-labelledby="moved-h">
+    <h2 id="moved-h">What moved</h2>
+    <div id="moved"></div>
+  </section>
+
+  <div id="tiles" class="grid"></div>
+
+  <dialog id="popup" aria-labelledby="popup-title">
+    <div class="head"><h2 id="popup-title"></h2><button type="button" id="popup-close">Close</button></div>
+    <div class="inner" id="popup-body"></div>
+  </dialog>
+
+  <details class="state" open>
+    <summary>Prototype state</summary>
+    <pre id="state"></pre>
+  </details>
+</main>
+
+<script>
+// Fake data only. Each tile holds its metric's final monthly values; earlier as-of dates see them before late refunds.
+const LINE = "#748178", ACCENT = "#1a8062", GRID = "#e3e9e4", MUTED = "#526158";
+const LAST_ARRIVAL = "2026-04-30";
+const MONTHS = ["Jan 2026", "Feb 2026", "Mar 2026", "Apr 2026"];
+const WEEK_STARTS = Array.from({ length: 17 }, (_, week) => new Date(Date.UTC(2026, 0, 5 + 7 * week)));
+const DAY = 86400000;
+
+const TILES = [
+  { id: "net_revenue", title: "Net revenue", unit: "currency", good: "up", final: [690120.4, 812440.1, 797208.0, 728904.25],
+    drift: { "2026-04-16": [1, 1, 1.012, 1.03], "2026-04-30": [1, 1, 1, 1.018] } },
+  { id: "refund_rate", title: "Refund rate", unit: "percent", good: "down", ratio: true, final: [4.2, 4.0, 4.5, 4.9],
+    drift: { "2026-04-16": [1, 1, 0.87, 0.45], "2026-04-30": [1, 1, 1, 0.63] } },
+  { id: "completed_orders", title: "Completed orders", unit: "count", good: "up", final: [4390, 4701, 4654, 4812] },
+  { id: "units_sold", title: "Units sold", unit: "count", good: "up", final: [9120, 10480, 9944, 11406] },
+  { id: "average_order_value", title: "Average order value", unit: "currency", good: "up", ratio: true, final: [158.1, 163.4, 162.0, 159.2] },
+  { id: "active_customers", title: "Active customers", unit: "count", good: "up", final: [2710, 2893, 2929, 2964],
+    trendError: "The trend query took longer than 10 seconds. The number above is not affected." },
+];
+
+const state = { as_of: "2026-04-16", threshold: 10, picked: null, grain: "month", popup: null, pointed: null, last_action: "page opened" };
+
+function format(value, unit) {
+  if (unit === "percent") return `${value.toFixed(1)}%`;
+  const digits = unit === "currency" ? 2 : 0;
+  return value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+function dataEnd() { return new Date(`${state.as_of < LAST_ARRIVAL ? state.as_of : LAST_ARRIVAL}T00:00:00Z`); }
+function shortDay(day) { return day.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }); }
+function fullMonths(tile) { return tile.final.map((value, month) => value * (tile.drift?.[state.as_of]?.[month] ?? 1)); }
+
+// One point per month the as-of date can see; April is partial while the as-of date is inside it.
+function monthPoints(tile) {
+  const aprilOpen = state.as_of === "2026-04-16";
+  // The month the as-of date falls in is still open, so it is left off the line (the user, 2026-12-17).
+  return fullMonths(tile).slice(0, aprilOpen ? 3 : 4).map((value, month) => ({ label: MONTHS[month], value, partial: false, note: "" }));
+}
+
+function weekPoints(tile) {
+  const months = fullMonths(tile), end = dataEnd();
+  return WEEK_STARTS.filter((start) => start <= end).map((start, week) => {
+    const wobble = 1 + 0.08 * Math.sin(week * 1.7 + tile.id.length);
+    const days = Math.min(7, Math.round((end - start) / DAY) + 1);
+    const whole = tile.ratio ? months[start.getUTCMonth()] * wobble : (months[start.getUTCMonth()] / 4.35) * wobble;
+    const partial = days < 7;
+    return { label: `week of ${shortDay(start)}`, value: partial && !tile.ratio ? (whole * days) / 7 : whole, partial,
+      note: partial ? `incomplete: ${days} of 7 days` : "" };
+  });
+}
+
+function points(tile) { return state.grain === "month" ? monthPoints(tile) : weekPoints(tile); }
+
+// The headline stays the last complete month against the month before, whatever the chart's grain.
+function headline(tile) {
+  const complete = monthPoints(tile).filter((point) => !point.partial);
+  const now = complete.at(-1), before = complete.at(-2);
+  const pct = 100 * (now.value - before.value) / before.value;
+  return { value: now.value, period: now.label, versus: before.label, pct, good: (pct > 0) === (tile.good === "up") };
+}
+
+const charts = new Map();
+
+// limit: one SVG builder for the small and the full chart; splitting it would duplicate the scale maths.
+function chartHtml(key, tile, big) {
+  const series = points(tile);
+  const width = big ? 680 : 268, height = big ? 260 : 56;
+  const pad = big ? { left: 72, right: 20, top: 14, bottom: 30 } : { left: 6, right: 6, top: 7, bottom: 7 };
+  const values = series.map((point) => point.value);
+  const low = Math.min(...values), high = Math.max(...values), margin = (high - low || 1) * 0.12;
+  const x = (index) => pad.left + (index * (width - pad.left - pad.right)) / Math.max(series.length - 1, 1);
+  const y = (value) => pad.top + ((high + margin - value) * (height - pad.top - pad.bottom)) / (high - low + 2 * margin);
+  const complete = series.filter((point) => !point.partial);
+  const solid = complete.map((point, index) => `${index ? "L" : "M"}${x(index).toFixed(1)},${y(point.value).toFixed(1)}`).join(" ");
+  const lastIndex = complete.length - 1, open = series.length > complete.length ? series.at(-1) : null;
+  const dashed = open ? `<path d="M${x(lastIndex)},${y(complete[lastIndex].value)} L${x(lastIndex + 1)},${y(open.value)}" stroke="${LINE}" stroke-width="2" stroke-dasharray="4 4" fill="none"/>
+    <circle cx="${x(lastIndex + 1)}" cy="${y(open.value)}" r="4" fill="#fff" stroke="${ACCENT}" stroke-width="2"/>` : "";
+  const axes = big ? axesSvg(series, { x, y, low, high, width, pad, height, unit: tile.unit }) : "";
+  charts.set(key, { series, x, width, unit: tile.unit });
+  const label = `${tile.title} by ${state.grain}, ${series.length} points, latest ${format(series.at(-1).value, tile.unit)}${open ? " (incomplete)" : ""}`;
+  return `<div class="chart" data-chart="${key}">
+    <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}" tabindex="0">
+      ${axes}
+      <path d="${solid}" stroke="${LINE}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+      ${dashed}
+      <circle cx="${x(lastIndex)}" cy="${y(complete[lastIndex].value)}" r="4" fill="${ACCENT}" stroke="#fff" stroke-width="2"/>
+      <line class="cross" y1="${pad.top - 4}" y2="${height - pad.bottom + 4}" stroke="${MUTED}" stroke-width="1" visibility="hidden"/>
+    </svg>
+    <div class="tip" hidden></div>
+  </div>`;
+}
+
+function axesSvg(series, scale) {
+  const ticks = [0, 1, 2, 3].map((step) => scale.low + ((scale.high - scale.low) * step) / 3);
+  const grid = ticks.map((tick) => `<line x1="${scale.pad.left}" x2="${scale.width - scale.pad.right}" y1="${scale.y(tick)}" y2="${scale.y(tick)}" stroke="${GRID}" stroke-width="1"/>
+    <text x="${scale.pad.left - 8}" y="${scale.y(tick) + 4}" text-anchor="end" font-size="12" fill="${MUTED}">${format(tick, scale.unit)}</text>`).join("");
+  const every = series.length > 8 ? 4 : 1;
+  const labels = series.map((point, index) => index % every ? "" :
+    `<text x="${scale.x(index)}" y="${scale.height - 8}" text-anchor="middle" font-size="12" fill="${MUTED}">${point.label.replace("week of ", "").replace(" 2026", "")}</text>`).join("");
+  return grid + labels;
+}
+
+function rangeText(tile) {
+  const series = points(tile);
+  const open = state.as_of === "2026-04-16" ? " · April 2026 is still open and is not drawn" : "";
+  return `By month, ${series[0].label.replace(" 2026", "")} to ${series.at(-1).label}${open}`;
+}
+
+function cardHtml(tile, position) {
+  const shown = headline(tile);
+  const arrow = shown.pct > 0 ? "▲" : "▼";
+  const trendButton = tile.trendError ? "" : `<button type="button" data-trend="${tile.id}" aria-haspopup="dialog">Trend</button>`;
+  return `<section class="card ${state.picked === tile.id ? "picked" : ""}" aria-labelledby="h-${tile.id}">
+    <h2 id="h-${tile.id}" tabindex="-1">${tile.title}<span class="rank">#${position + 1}${rowCount(tile) ? " · moved" : ""}</span></h2>
+    <div class="body">
+      ${rowCount(tile) ? `<p class="moved-link"><button type="button" class="link" data-rows="${tile.id}" style="min-height:0">${rowCount(tile)} ${rowCount(tile) === 1 ? "row" : "rows"} in What moved</button></p>` : ""}
+      <p class="value">${format(shown.value, tile.unit)}</p>
+      <div><span class="change ${shown.good ? "good" : "bad"}">${arrow} ${Math.abs(shown.pct).toFixed(1)}% · ${shown.good ? "better" : "worse"}</span></div>
+      <p class="versus">vs ${shown.versus}</p>
+      <p class="period">${shown.period} (last complete month)</p>
+      ${tile.trendError
+        ? `<p class="note warn"><strong>Trend could not be drawn</strong>${tile.trendError}</p>`
+        : `${chartHtml(`tile-${tile.id}`, tile, false)}<p class="caption">${rangeText(tile)}</p>`}
+    </div>
+    <div class="foot"><span class="asof">As of ${state.as_of}</span>${trendButton}</div>
+  </section>`;
+}
+
+function popupHtml(tile) {
+  const series = points(tile);
+  const rows = series.map((point) => `<tr><td>${point.label}</td><td class="right">${format(point.value, tile.unit)}</td><td>${point.note}</td></tr>`).join("");
+  return `${chartHtml("popup", tile, true)}
+    <p class="legend">${rangeText(tile)}. The vertical scale fits the data; it does not start at zero.</p>
+    <table><thead><tr><th scope="col">Period</th><th scope="col" class="right">${tile.title}</th><th scope="col">Note</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+// Fake slice moves, keyed by the last complete month: [slice, value, month before, percent change].
+const SLICE_MOVES = {
+  "Mar 2026": {
+    net_revenue: [
+      ["region", "EMEA", 622400, -35.8, "Within EMEA, mostly country = DE: −124,383 of −222,819 (56%)."],
+      ["country", "DE", 301900, -41.2, "Within DE, mostly channel = wholesale: −98,400 of −124,383 (79%)."],
+      ["channel", "wholesale", 287300, -28.0, "Within wholesale, mostly country = DE: −98,400 of −80,444 net; other countries rose 17,956."],
+      ["segment", "consumer", 402100, 6.4, ""]],
+    refund_rate: [
+      ["segment", "business", 3.4, 22.4, "Refunded amount rose 19.0% while gross revenue fell 2.8%."],
+      ["channel", "online", 4.6, -7.1, ""]],
+    completed_orders: [["region", "APAC", 980, 11.3, "Spread across APAC's countries; no single one gives more than half."]],
+  },
+  "Apr 2026": {
+    units_sold: [
+      ["channel", "online", 3120, 31.0, "Within online, mostly category = kitchen: +702 of +967 (73%)."],
+      ["region", "AMER", 2890, 12.2, "Within AMER, mostly channel = online: +281 of +353 (80%)."]],
+    net_revenue: [
+      ["country", "DE", 177500, 18.3, "Within DE, mostly channel = wholesale: +27,900 of +32,483 (86%)."],
+      ["channel", "wholesale", 206900, -6.0, ""]],
+    completed_orders: [["region", "APAC", 1091, -12.5, "Within APAC, mostly country = JP: −88 of −136 (65%)."]],
+  },
+};
+// Why a whole metric moved: its largest slice value, or for a rate the two parts it is made of.
+const WHOLE_WHY = {
+  "Apr 2026": {
+    refund_rate: "Refunded amount fell 36.2% while gross revenue fell 7.0%.",
+    units_sold: "Mostly channel = online: +967 of +1,462 (66%).",
+  },
+};
+const MAX_ROWS_PER_TILE = 3;
+
+// One row per thing that moved: the whole metric, or the metric for one value of one slice.
+function movedRows() {
+  const rows = TILES.flatMap((tile) => {
+    const shown = headline(tile);
+    const before = shown.value / (1 + shown.pct / 100);
+    const whole = { tile, where: "whole metric", now: shown.value, before, pct: shown.pct, why: WHOLE_WHY[shown.period]?.[tile.id] ?? "" };
+    const slices = (SLICE_MOVES[shown.period]?.[tile.id] ?? []).map(([slice, value, was, pct, why]) =>
+      ({ tile, where: `${slice} = ${value}`, now: was * (1 + pct / 100), before: was, pct, why }));
+    return [whole, ...slices].filter((row) => Math.abs(row.pct) >= state.threshold)
+      .sort((one, other) => Math.abs(other.pct) - Math.abs(one.pct)).slice(0, MAX_ROWS_PER_TILE);
+  });
+  return rows.sort((one, other) => Math.abs(other.pct) - Math.abs(one.pct));
+}
+
+function changeBadge(pct, tile) {
+  const good = (pct > 0) === (tile.good === "up");
+  return `<span class="change ${good ? "good" : "bad"}">${pct > 0 ? "▲" : "▼"} ${Math.abs(pct).toFixed(1)}% · ${good ? "better" : "worse"}</span>`;
+}
+
+function movedHtml(rows) {
+  const shown = headline(TILES[0]);
+  const rule = `<p class="rule">A row is a change of ${state.threshold}% or more between ${shown.versus} and ${shown.period}, for a whole metric or for one value of one slice. Slices under 5% of their metric are skipped. At most ${MAX_ROWS_PER_TILE} rows per metric. <strong>Why</strong> is worked out from the data: the slice value that gives most of the change, or for a rate the two amounts it is made of. It says where the change sits, not the business reason behind it.</p>`;
+  if (!rows.length) return `<p class="empty"><strong>Nothing moved ${state.threshold}% or more</strong> between ${shown.versus} and ${shown.period}. Tiles are in the order of their own change.</p>${rule}`;
+  const body = rows.map((row) => `<tr class="${state.picked === row.tile.id ? "picked" : ""}">
+      <th scope="row" style="background:none;font-size:1rem">${row.tile.title}</th><td>${row.where}</td>
+      <td class="right">${format(row.now, row.tile.unit)}</td><td class="right">${format(row.before, row.tile.unit)}</td>
+      <td>${changeBadge(row.pct, row.tile)}</td>
+      <td class="why">${row.why}</td>
+      <td><button type="button" class="link" data-pick="${row.tile.id}">Show tile</button></td></tr>`).join("");
+  return `<div class="table-wrap"><table><thead><tr><th scope="col">Metric</th><th scope="col">Where</th>
+    <th scope="col" class="right">${shown.period}</th><th scope="col" class="right">${shown.versus}</th>
+    <th scope="col">Change</th><th scope="col">Why</th><th scope="col">Tile</th></tr></thead><tbody>${body}</tbody></table></div>${rule}`;
+}
+
+// Tiles with a row come first, by their largest row; the rest follow by their own change (dashboard-tile R-006).
+function ranked() {
+  const largest = new Map();
+  movedRows().forEach((row) => largest.set(row.tile.id, Math.max(largest.get(row.tile.id) ?? 0, Math.abs(row.pct))));
+  const own = (tile) => Math.abs(headline(tile).pct);
+  return [...TILES].sort((one, other) =>
+    (largest.has(other.id) - largest.has(one.id)) || ((largest.get(other.id) ?? own(other)) - (largest.get(one.id) ?? own(one))));
+}
+
+function rowCount(tile) { return movedRows().filter((row) => row.tile === tile).length; }
+
+function render() {
+  charts.clear();
+  document.getElementById("built").innerHTML =
+    `As of <strong>${state.as_of}</strong> · data last arrived ${shortDay(dataEnd())} 2026 · built by <code>harness dashboard --as-of ${state.as_of}</code>`;
+  document.getElementById("moved").innerHTML = movedHtml(movedRows());
+  document.getElementById("tiles").innerHTML = ranked().map(cardHtml).join("");
+  if (state.popup) {
+    const tile = TILES.find((candidate) => candidate.id === state.popup);
+    document.getElementById("popup-title").textContent = `${tile.title} by ${state.grain} · as of ${state.as_of}`;
+    document.getElementById("popup-body").innerHTML = popupHtml(tile);
+  }
+  document.querySelectorAll("[data-set]").forEach((button) =>
+    button.setAttribute("aria-pressed", state[button.dataset.set] === button.dataset.value));
+  document.getElementById("state").textContent = JSON.stringify(state, null, 2);
+}
+
+function act(description, change) {
+  change();
+  state.last_action = description;
+  render();
+}
+
+// Hover and keyboard share one path: point at index `at` of a chart, or at nothing.
+function point(holder, at) {
+  const chart = charts.get(holder.dataset.chart), svg = holder.querySelector("svg");
+  const tip = holder.querySelector(".tip"), cross = holder.querySelector(".cross");
+  if (at === null) { tip.hidden = true; cross.setAttribute("visibility", "hidden"); holder.dataset.at = ""; return; }
+  const found = chart.series[at], scale = svg.getBoundingClientRect().width / chart.width;
+  cross.setAttribute("x1", chart.x(at)); cross.setAttribute("x2", chart.x(at)); cross.setAttribute("visibility", "visible");
+  tip.textContent = `${found.label}: ${format(found.value, chart.unit)}${found.note ? ` (${found.note})` : ""}`;
+  tip.hidden = false;
+  const half = tip.offsetWidth / 2, width = holder.offsetWidth;
+  tip.style.left = `${Math.min(Math.max(chart.x(at) * scale, half), width - half)}px`;
+  holder.dataset.at = at;
+  state.pointed = `${holder.dataset.chart}: ${tip.textContent}`;
+  document.getElementById("state").textContent = JSON.stringify(state, null, 2);
+}
+
+function nearest(holder, clientX) {
+  const chart = charts.get(holder.dataset.chart), box = holder.querySelector("svg").getBoundingClientRect();
+  const at = ((clientX - box.left) / box.width) * chart.width;
+  return chart.series.reduce((best, _, index) => Math.abs(chart.x(index) - at) < Math.abs(chart.x(best) - at) ? index : best, 0);
+}
+
+document.addEventListener("mousemove", (event) => {
+  const holder = event.target.closest?.(".chart");
+  document.querySelectorAll(".chart").forEach((other) => { if (other !== holder && other.dataset.at) point(other, null); });
+  if (holder) point(holder, nearest(holder, event.clientX));
+});
+document.addEventListener("focusin", (event) => {
+  const holder = event.target.closest?.(".chart");
+  if (holder) point(holder, charts.get(holder.dataset.chart).series.length - 1);
+});
+document.addEventListener("focusout", (event) => {
+  const holder = event.target.closest?.(".chart");
+  if (holder) point(holder, null);
+});
+document.addEventListener("keydown", (event) => {
+  const holder = event.target.closest?.(".chart");
+  if (!holder || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+  const last = charts.get(holder.dataset.chart).series.length - 1;
+  const at = Number(holder.dataset.at || last) + (event.key === "ArrowRight" ? 1 : -1);
+  point(holder, Math.min(Math.max(at, 0), last));
+  event.preventDefault();
+});
+
+const popup = document.getElementById("popup");
+document.getElementById("threshold").addEventListener("change", (event) =>
+  act(`threshold set to ${event.target.value}%`, () => { state.threshold = Number(event.target.value); state.picked = null; }));
+document.getElementById("moved").addEventListener("click", (event) => {
+  const id = event.target.dataset.pick;
+  if (!id) return;
+  act(`showed the tile of '${id}'`, () => { state.picked = id; });
+  document.getElementById(`h-${id}`).focus();
+});
+document.querySelectorAll('input[name="asof"]').forEach((radio) =>
+  radio.addEventListener("change", () => act(`as-of date set to ${radio.value}`, () => { state.as_of = radio.value; })));
+document.querySelectorAll("[data-set]").forEach((button) => button.addEventListener("click", () =>
+  act(`${button.dataset.set} set to ${button.dataset.value}`, () => { state[button.dataset.set] = button.dataset.value; })));
+document.getElementById("tiles").addEventListener("click", (event) => {
+  const rowsOf = event.target.dataset.rows;
+  if (rowsOf) {
+    act(`showed the rows of '${rowsOf}'`, () => { state.picked = rowsOf; });
+    document.getElementById("moved-h").scrollIntoView({ block: "start" });
+    return;
+  }
+  const id = event.target.dataset.trend;
+  if (!id) return;
+  act(`opened the trend pop-up of tile '${id}'`, () => { state.popup = id; });
+  popup.showModal();
+});
+document.getElementById("popup-close").addEventListener("click", () => popup.close());
+popup.addEventListener("close", () => act("closed the trend pop-up", () => { state.popup = null; }));
+popup.addEventListener("click", (event) => { if (event.target === popup) popup.close(); });
+render();
+</script>
+</body>
+</html>

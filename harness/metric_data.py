@@ -47,8 +47,7 @@ def arrival_gap(con: duckdb.DuckDBPyConnection, request: dict, metric: Metric,
     """
     # A ratio has no table of its own; its parts are counted over the same days, so the denominator's serves.
     source = SOURCE_TABLES[metric.table or metrics[metric.denominator].table]
-    found = con.execute("SELECT latest_arrival FROM freshness WHERE table_name = ?", [source]).fetchone()
-    last = found[0] if found else None
+    last = last_arrival(con, source)
     if last is None:
         # Nothing has arrived at all, so there is no day to name; the empty result carries its own warning.
         return "", ""
@@ -59,6 +58,16 @@ def arrival_gap(con: duckdb.DuckDBPyConnection, request: dict, metric: Metric,
     if end > last:
         return "", f"{nothing_after}; the period to {end} is incomplete."
     return "", ""
+
+
+def last_arrival(con: duckdb.DuckDBPyConnection, source: str) -> date | None:
+    """The last day rows of a source table arrived, or None when none has.
+
+    `source` is a name from SOURCE_TABLES, never a user's text; public so the dashboard's header
+    reads the day here and writes no SQL of its own (dashboard-tile D-15).
+    """
+    found = con.execute("SELECT latest_arrival FROM freshness WHERE table_name = ?", [source]).fetchone()
+    return found[0] if found else None
 
 
 def show(value, quoted: bool = True) -> str:

@@ -53,3 +53,18 @@ features:
     - A model call refused for a temporary reason (429, 5xx) is retried after a wait, and the run goes on.
     - A permanent error still fails at once, and a call still refused after the last retry fails the run with the reason.
     - Traces and scorecards show how often and how long a run waited.
+  # Proposed by the orchestrator with the spec, approved by the user on 2026-12-17: "Approve".
+  dashboard-tile:
+    - "`harness dashboard --as-of DATE` writes one self-contained page with a tile for every metric, without a model, key or network."
+    - Every tile's value equals the metric layer's for the same request and date, and the pop-up shows the query that ran.
+    - Complete tiles are ordered by size of change; one bad tile never hides the rest.
+  # Proposed by the orchestrator with the spec, approved by the user on 2026-12-17: "Yes".
+  chart-output:
+    - Every dashboard tile with a number shows its metric by complete month, and a Trend pop-up lists every point.
+    - Every point equals the metric layer's value for its month and as-of date.
+    - A trend that fails leaves its tile's number in place.
+  # Proposed by the orchestrator with the spec, approved by the user on 2026-12-18: "Approve".
+  monitor:
+    - "`harness monitor --as-of DATE` saves at most 10 rows whose numbers equal the metric layer's, and `harness dashboard` shows them with the moved tiles first, without calling a model."
+    - Every "why" on the page passed the answer checks; a row the agent could not explain is still shown.
+    - On a real model, at least 4 of 5 golden explanations name the right driver by the user's reading, in each of three runs.

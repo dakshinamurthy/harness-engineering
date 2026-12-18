@@ -1,0 +1,34 @@
+# Run by the orchestrator on 2026-12-18, from the worktree, with ANTHROPIC_API_KEY, GEMINI_API_KEY and OPENAI_API_KEY unset.
+# PY = the main checkout's .venv/bin/python; MAIN = the main checkout.
+
+$ (in MAIN) PY -m harness --model local init-lake --as-of 2026-04-30
+Lake written to MAIN/data/lake/curated/as_of=2026-04-30.duckdb
+
+$ PY -m pydantic_agent --config MAIN/harness.toml dashboard --as-of 2026-05-14
+MAIN/dashboards/as_of=2026-05-14.html
+exit 0
+
+$ PY -m pydantic_agent --config MAIN/harness.toml dashboard --as-of 2026-04-30
+MAIN/dashboards/as_of=2026-04-30.html
+exit 0
+
+$ PY -m harness --config MAIN/harness.toml dashboard --as-of 2026-05-14
+exit 0
+
+# Scratch project (dashboards/verify-project in the worktree, ignored by git) with the dashboard.toml in dashboard.toml.used:
+$ PY -m pydantic_agent --config <scratch>/harness.toml dashboard --as-of 2026-05-14
+stderr: pydantic_agent: dashboard.toml entry 5 ignored: No metric 'unit_sold'. Metrics: net_revenue, gross_revenue, refund_amount, completed_orders, cancelled_orders, all_orders, active_customers, units_sold, refund_rate, cancellation_rate, average_order_value.
+stdout: <scratch>/dashboards/as_of=2026-05-14.html
+stdout: 1 tile has a problem
+exit 0
+
+# The two real pages, first three tiles:
+2026-04-30  11 cards, 0 failed
+    Refund rate #1 · largest change 2.9% ▼ 3.2 points · better vs March 2026
+    Refund amount #2 32,972.89 ▼ 37.8% · better vs March 2026
+    Net revenue #3 1,103,899.85 ▲ 35.3% · better vs March 2026
+2026-05-14  11 cards, 0 failed
+    Refund rate #1 · largest change 4.0% ▼ 2.1 points · better vs March 2026
+    Net revenue #2 1,091,527.33 ▲ 33.7% · better vs March 2026
+    Units sold #3 10,380 ▲ 31.7% · better vs March 2026
+Neither page holds a /Users/ path.

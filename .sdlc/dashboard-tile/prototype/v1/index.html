@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype v1: dashboard tiles</title>
+<style>
+  /* Tokens copied from the Personal UI sage kit (tokens.css); throwaway prototype, nothing is reused. */
+  :root {
+    --ui-sans: "Inter", "Source Sans 3", system-ui, sans-serif;
+    --ui-mono: "IBM Plex Mono", ui-monospace, monospace;
+    --ui-canvas: #f7f8f5; --ui-surface: #ffffff; --ui-card-border: #d7e0d8; --ui-card-header: #daeadf;
+    --ui-text: #202923; --ui-muted: #526158; --ui-divider: #d7e0d8; --ui-outline: #748178;
+    --ui-green: #23624f; --ui-green-tint: #e5f2eb; --ui-hover: #f0f5f0;
+    --bad: #9b2c2c; --bad-tint: #fbeceb; --warn-tint: #fdf4dc;
+    --ui-radius: 8px; --ui-card-radius: 14px; --ui-card-shadow: 0 2px 6px rgb(17 17 17 / 7%);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ui-canvas); color: var(--ui-text); font: 1rem/1.45 var(--ui-sans); }
+  .banner { background: var(--ui-text); color: #fff; font-size: 0.875rem; padding: 0.375rem 1.5rem; }
+  main { max-width: 1120px; margin: 0 auto; padding: 1.5rem; }
+  h1 { font-size: 1.75rem; margin: 0 0 0.25rem; }
+  .sub { color: var(--ui-muted); margin: 0; }
+  code, pre, .mono { font-family: var(--ui-mono); font-size: 0.875rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-end; margin: 1.5rem 0;
+    padding: 1rem; border: 1px dashed var(--ui-outline); border-radius: var(--ui-radius); }
+  .controls legend, .controls .label { font-size: 0.875rem; color: var(--ui-muted); padding: 0; margin-bottom: 0.25rem; }
+  fieldset { border: 0; margin: 0; padding: 0; }
+  .controls label { margin-right: 1rem; min-height: 44px; display: inline-flex; align-items: center; gap: 0.375rem; }
+  button { font: inherit; min-height: 44px; padding: 0 1rem; border-radius: var(--ui-radius);
+    border: 1px solid var(--ui-outline); background: var(--ui-surface); color: var(--ui-text); cursor: pointer; }
+  button:hover { background: var(--ui-hover); }
+  button[aria-pressed="true"] { background: var(--ui-green); color: #fff; border-color: var(--ui-green); }
+  button.link { border: 0; background: none; color: var(--ui-green); padding: 0; text-decoration: underline; min-height: 44px; }
+  :focus-visible { outline: 3px solid var(--ui-green); outline-offset: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; }
+  .card { background: var(--ui-surface); border: 1px solid var(--ui-card-border); border-radius: var(--ui-card-radius);
+    box-shadow: var(--ui-card-shadow); overflow: hidden; display: flex; flex-direction: column; }
+  .card h2 { margin: 0; font-size: 1rem; background: var(--ui-card-header); padding: 0.75rem 1rem; }
+  .card .body { padding: 1rem; flex: 1; }
+  .value { font-size: 2.5rem; font-weight: 600; line-height: 1.1; margin: 0 0 0.5rem; }
+  .unit { font-size: 1rem; font-weight: 400; color: var(--ui-muted); }
+  .change { display: inline-block; padding: 0.125rem 0.5rem; border-radius: var(--ui-radius); font-weight: 600; font-size: 0.875rem; }
+  .change.good { background: var(--ui-green-tint); color: var(--ui-green); }
+  .change.bad { background: var(--bad-tint); color: var(--bad); }
+  .change.flat { background: var(--ui-hover); color: var(--ui-muted); }
+  .versus, .period, .asof { color: var(--ui-muted); font-size: 0.875rem; margin: 0.25rem 0 0; }
+  .note { margin: 0.75rem 0 0; padding: 0.5rem 0.75rem; border-radius: var(--ui-radius); font-size: 0.875rem; }
+  .note.warn { background: var(--warn-tint); }
+  .note.error { background: var(--bad-tint); }
+  .note strong { display: block; }
+  .card .foot { border-top: 1px solid var(--ui-divider); padding: 0 1rem; display: flex; justify-content: space-between; align-items: center; }
+  pre { margin: 0; padding: 0.75rem 1rem; background: var(--ui-canvas); border-top: 1px solid var(--ui-divider);
+    white-space: pre-wrap; overflow-wrap: anywhere; }
+  table { width: 100%; border-collapse: collapse; background: var(--ui-surface); border: 1px solid var(--ui-card-border);
+    border-radius: var(--ui-card-radius); box-shadow: var(--ui-card-shadow); overflow: hidden; }
+  th { background: var(--ui-card-header); text-align: left; font-size: 0.875rem; }
+  th, td { padding: 0.625rem 1rem; border-bottom: 1px solid var(--ui-divider); vertical-align: top; }
+  td.num { font-weight: 600; font-size: 1.25rem; white-space: nowrap; }
+  td .period, td .versus { margin: 0; }
+  .table-wrap { overflow-x: auto; }
+  details.state { margin-top: 2rem; border: 1px dashed var(--ui-outline); border-radius: var(--ui-radius); }
+  details.state summary { padding: 0.75rem 1rem; cursor: pointer; }
+  details.state pre { border-radius: 0 0 var(--ui-radius) var(--ui-radius); }
+</style>
+</head>
+<body>
+<div class="banner">Prototype v1: not the real app. All figures are made up. Nothing is fetched, stored or sent.</div>
+<main>
+  <h1>Business dashboard</h1>
+  <p class="sub" id="built"></p>
+
+  <div class="controls" aria-label="Prototype controls">
+    <fieldset>
+      <legend>As-of date (stands in for re-running the command)</legend>
+      <label><input type="radio" name="asof" value="2026-04-30"> 2026-04-30</label>
+      <label><input type="radio" name="asof" value="2026-05-14" checked> 2026-05-14</label>
+    </fieldset>
+    <div>
+      <div class="label">Layout (question 1)</div>
+      <button type="button" id="layout-cards" aria-pressed="true">A: number cards</button>
+      <button type="button" id="layout-rows" aria-pressed="false">B: compact rows</button>
+    </div>
+  </div>
+
+  <div id="tiles"></div>
+
+  <details class="state" open>
+    <summary>Prototype state</summary>
+    <pre id="state"></pre>
+  </details>
+</main>
+
+<script>
+// Fake data only. Each tile: its dashboard.toml entry and what the page would show for each as-of date.
+const LAST_ARRIVAL = "2026-04-30";
+const TILES = [
+  { id: "net", title: "Net revenue",
+    toml: 'title = "Net revenue"\nmetric = "net_revenue"\nperiod = "last_complete_month"\ncompare = "previous"',
+    unit: "currency",
+    "2026-04-30": { status: "ok", value: "742,310.50", pct: -4.1, good: false, period: "April 2026", kind: "last complete month",
+      versus: "March 2026", from: "2026-04-01", to: "2026-04-30" },
+    "2026-05-14": { status: "ok", value: "728,904.25", pct: -8.6, good: false, period: "April 2026", kind: "last complete month",
+      versus: "March 2026", from: "2026-04-01", to: "2026-04-30" } },
+  { id: "emea", title: "Net revenue, EMEA",
+    toml: 'title = "Net revenue, EMEA"\nmetric = "net_revenue"\nwhere = { region = "EMEA" }\nperiod = "last_complete_month"\ncompare = "previous"',
+    unit: "currency",
+    "2026-04-30": { status: "ok", value: "318,450.10", pct: 6.3, good: true, period: "April 2026", kind: "last complete month",
+      versus: "March 2026", from: "2026-04-01", to: "2026-04-30" },
+    "2026-05-14": { status: "ok", value: "311,872.40", pct: 2.9, good: true, period: "April 2026", kind: "last complete month",
+      versus: "March 2026", from: "2026-04-01", to: "2026-04-30" } },
+  { id: "refund", title: "Refund rate",
+    toml: 'title = "Refund rate"\nmetric = "refund_rate"\nperiod = "last_complete_month"\ncompare = "previous"',
+    unit: "percent",
+    "2026-04-30": { status: "ok", value: "3.1", pct: -12.0, good: true, period: "April 2026", kind: "last complete month",
+      versus: "March 2026", from: "2026-04-01", to: "2026-04-30" },
+    "2026-05-14": { status: "ok", value: "4.9", pct: 8.9, good: false, period: "April 2026", kind: "last complete month",
+      versus: "March 2026", from: "2026-04-01", to: "2026-04-30" } },
+  { id: "orders-mtd", title: "Completed orders",
+    toml: 'title = "Completed orders"\nmetric = "completed_orders"\nperiod = "month_to_date"\ncompare = "previous"',
+    unit: "count",
+    "2026-04-30": { status: "ok", value: "4,812", pct: 3.4, good: true, period: "1 to 30 April 2026", kind: "month to date",
+      versus: "1 to 30 March 2026", from: "2026-04-01", to: "2026-04-30" },
+    "2026-05-14": { status: "nodata", period: "1 to 14 May 2026", kind: "month to date", from: "2026-05-01", to: "2026-05-14",
+      message: "No orders have arrived after 2026-04-30; the request starts on 2026-05-01." } },
+  { id: "customers-qtd", title: "Active customers",
+    toml: 'title = "Active customers"\nmetric = "active_customers"\nperiod = "quarter_to_date"\ncompare = "previous"',
+    unit: "count",
+    "2026-04-30": { status: "ok", value: "2,964", pct: 1.2, good: true, period: "1 to 30 April 2026", kind: "quarter to date",
+      versus: "1 to 30 January 2026", from: "2026-04-01", to: "2026-04-30" },
+    "2026-05-14": { status: "incomplete", value: "2,964", pct: -31.5, good: false, period: "1 April to 14 May 2026", kind: "quarter to date",
+      versus: "1 January to 14 February 2026", from: "2026-04-01", to: "2026-05-14",
+      message: "No orders have arrived after 2026-04-30; the period to 2026-05-14 is incomplete." } },
+  { id: "aov", title: "Average order value",
+    toml: 'title = "Average order value"\nmetric = "average_order_value"\nperiod = "last_complete_quarter"\ncompare = "previous"',
+    unit: "currency",
+    "2026-04-30": { status: "ok", value: "161.20", pct: null, period: "January to March 2026", kind: "last complete quarter",
+      versus: "October to December 2025", from: "2026-01-01", to: "2026-03-31",
+      message: "No previous period: the data starts on 2026-01-01." },
+    "2026-05-14": { status: "ok", value: "161.20", pct: null, period: "January to March 2026", kind: "last complete quarter",
+      versus: "October to December 2025", from: "2026-01-01", to: "2026-03-31",
+      message: "No previous period: the data starts on 2026-01-01." } },
+  { id: "typo", title: "Units sold",
+    toml: 'title = "Units sold"\nmetric = "unit_sold"\nperiod = "last_complete_month"',
+    unit: "count",
+    "2026-04-30": { status: "refused", message: "Unknown metric 'unit_sold'. Did you mean units_sold?" },
+    "2026-05-14": { status: "refused", message: "Unknown metric 'unit_sold'. Did you mean units_sold?" } },
+];
+
+const state = { as_of: "2026-05-14", layout: "cards", open_requests: [], last_action: "page opened" };
+const UNIT_LABEL = { currency: "", percent: "%", count: "" };
+
+function changeHtml(shown) {
+  if (shown.pct === null || shown.pct === undefined) return '<span class="change flat">no comparison</span>';
+  const arrow = shown.pct > 0 ? "▲" : "▼";
+  const verdict = shown.good ? "better" : "worse";
+  return `<span class="change ${shown.good ? "good" : "bad"}">${arrow} ${Math.abs(shown.pct).toFixed(1)}% · ${verdict}</span>`;
+}
+
+function noteHtml(shown) {
+  if (shown.status === "incomplete") return `<p class="note warn"><strong>Incomplete period</strong>${shown.message}</p>`;
+  if (shown.status === "nodata") return `<p class="note error"><strong>No data yet</strong>${shown.message}</p>`;
+  if (shown.status === "refused") return `<p class="note error"><strong>Tile could not be built</strong>${shown.message} Fix its entry in <code>dashboard.toml</code>.</p>`;
+  return shown.message ? `<p class="versus">${shown.message}</p>` : "";
+}
+
+function requestText(tile, shown) {
+  const dates = shown.from ? `\n\n# resolved for as of ${state.as_of}\nfrom = "${shown.from}"\nto = "${shown.to}"` : "";
+  return `[[tile]]\n${tile.toml}${dates}`;
+}
+
+function hasValue(shown) { return shown.status === "ok" || shown.status === "incomplete"; }
+
+function cardHtml(tile) {
+  const shown = tile[state.as_of];
+  const open = state.open_requests.includes(tile.id);
+  const value = hasValue(shown)
+    ? `<p class="value">${shown.value}<span class="unit">${UNIT_LABEL[tile.unit]}</span></p>
+       <div>${changeHtml(shown)}</div>
+       ${shown.pct !== null && shown.pct !== undefined ? `<p class="versus">vs ${shown.versus}</p>` : ""}`
+    : "";
+  const period = shown.period ? `<p class="period">${shown.period} (${shown.kind})</p>` : "";
+  return `<section class="card" aria-labelledby="h-${tile.id}">
+    <h2 id="h-${tile.id}">${tile.title}</h2>
+    <div class="body">${value}${period}${noteHtml(shown)}</div>
+    <div class="foot"><span class="asof">As of ${state.as_of}</span>
+      <button type="button" class="link" data-request="${tile.id}" aria-expanded="${open}">${open ? "Hide request" : "Show request"}</button></div>
+    ${open ? `<pre>${requestText(tile, shown)}</pre>` : ""}
+  </section>`;
+}
+
+function rowHtml(tile) {
+  const shown = tile[state.as_of];
+  const open = state.open_requests.includes(tile.id);
+  const value = hasValue(shown) ? `${shown.value}${UNIT_LABEL[tile.unit]}` : "–";
+  const change = hasValue(shown) ? `${changeHtml(shown)}${shown.pct != null ? `<p class="versus">vs ${shown.versus}</p>` : ""}` : "";
+  const period = shown.period ? `<p class="period">${shown.period}<br>(${shown.kind})</p>` : "";
+  const request = open ? `<tr><td colspan="5" style="padding:0"><pre style="border-top:0">${requestText(tile, shown)}</pre></td></tr>` : "";
+  return `<tr>
+    <th scope="row" style="background:none;font-size:1rem">${tile.title}</th>
+    <td class="num">${value}</td><td>${change}</td>
+    <td>${period}${noteHtml(shown)}</td>
+    <td><button type="button" class="link" data-request="${tile.id}" aria-expanded="${open}">${open ? "Hide request" : "Show request"}</button></td>
+  </tr>${request}`;
+}
+
+function render() {
+  document.getElementById("built").innerHTML =
+    `As of <strong>${state.as_of}</strong> · data last arrived ${LAST_ARRIVAL} · built by <code>harness dashboard --as-of ${state.as_of}</code>`;
+  const tiles = document.getElementById("tiles");
+  tiles.innerHTML = state.layout === "cards"
+    ? `<div class="grid">${TILES.map(cardHtml).join("")}</div>`
+    : `<div class="table-wrap"><table><thead><tr><th scope="col">Tile</th><th scope="col">Value</th><th scope="col">Change</th><th scope="col">Period</th><th scope="col"><span aria-hidden="true">Request</span></th></tr></thead><tbody>${TILES.map(rowHtml).join("")}</tbody></table></div>`;
+  document.getElementById("layout-cards").setAttribute("aria-pressed", state.layout === "cards");
+  document.getElementById("layout-rows").setAttribute("aria-pressed", state.layout === "rows");
+  document.getElementById("state").textContent = JSON.stringify(state, null, 2);
+}
+
+function act(description, change) {
+  change();
+  state.last_action = description;
+  render();
+}
+
+document.querySelectorAll('input[name="asof"]').forEach((radio) =>
+  radio.addEventListener("change", () => act(`as-of date set to ${radio.value}`, () => { state.as_of = radio.value; })));
+document.getElementById("layout-cards").addEventListener("click", () => act("layout A: number cards", () => { state.layout = "cards"; }));
+document.getElementById("layout-rows").addEventListener("click", () => act("layout B: compact rows", () => { state.layout = "rows"; }));
+document.getElementById("tiles").addEventListener("click", (event) => {
+  const id = event.target.dataset.request;
+  if (!id) return;
+  const open = state.open_requests.includes(id);
+  act(`${open ? "hid" : "showed"} the request of tile '${id}'`, () => {
+    state.open_requests = open ? state.open_requests.filter((other) => other !== id) : [...state.open_requests, id];
+  });
+});
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+# In force from 2026-12-18. Approved by the user: "Approve (Recommended)".
+feature: dashboard-tile
+
+goals:
+  - id: G-1
+    goal: "`python -m pydantic_agent dashboard [--as-of DATE]` (design amendment DA-1) writes one self-contained page with a tile for every metric, without a model, key or network."
+    checks: ["pytest green", "R-001, R-002, R-010, R-011 tests pass"]
+    modules: [harness/__main__.py, harness/config.py, harness/dashboard_tiles.py, harness/dashboard_page.py, tests/]
+  - id: G-2
+    goal: Every tile's value and change equal the metric layer's for the same request and as-of date, and the pop-up shows the query that ran.
+    checks: ["R-005, R-009, R-012 tests pass"]
+    modules: [harness/dashboard.py, harness/dashboard_periods.py, harness/sql_runner.py, tests/]
+  - id: G-3
+    goal: Complete tiles are ordered by size of change, and one bad tile never hides the rest.
+    checks: ["R-006, R-008 tests pass"]
+    modules: [harness/dashboard.py, tests/]
+  - id: G-4
+    goal: An optional dashboard.toml adds, changes and switches off tiles, and the page's switches show the lines to keep a change.
+    checks: ["R-003, R-004, R-007 tests pass"]
+    modules: [harness/dashboard_tiles.py, harness/dashboard_periods.py, harness/dashboard_page.py, tests/]
+  - id: G-5
+    goal: Rates show their change in points and each tile has an info icon with the metric's definition (amendments A-2, A-3).
+    checks: ["A-2 and A-3 tests pass"]
+    modules: [harness/dashboard.py, harness/dashboard_page.py, tests/]
+  - id: G-6
+    goal: The README says how to build the dashboard and write dashboard.toml.
+    checks: ["R-013 test passes"]
+    modules: [README.md]
+
+invariants:
+  - { id: I-1, rule: No existing test is deleted or has an assertion weakened. }
+  - { id: I-2, rule: "Tests stay offline (no model, server or network)." }
+  - { id: I-3, rule: "Code limits hold: functions <= 40 lines, files <= 300, nesting <= 3, complexity <= 10, <= 4 parameters." }
+  # Spec N-3.
+  - { id: I-4, rule: "The system prompt, the tool text, the answer checks, the golden questions and both agent versions are unchanged; the lake is only read." }
+  # Spec N-1.
+  - { id: I-5, rule: "Building the dashboard calls no model, needs no key and makes no network request; the page loads nothing from outside itself." }
+  # Spec N-2, ADR 0005.
+  - { id: I-6, rule: "A tile's number comes only through metric_query.run_metric; the dashboard modules hold no SQL." }
+  # Spec N-4.
+  - { id: I-7, rule: "A tile that is refused or fails shows its own error; every other tile is built and the page is written." }
+  # The list (user, 2026-12-18: "Yes, all six"): harness/__main__.py, harness/config.py, harness/sql_runner.py, harness/metric_data.py,
+  # .gitignore, README.md, each only as technical-design.md D-2, D-13 to D-15 describe; plus docs/architecture.md.
+  # Added 2026-12-18 (user: "Two small modules by concept"): new harness/dashboard_dialogs.py and harness/dashboard_panel.py (design BA-9).
+  # Added 2026-12-18 (user: "Yes, and for later commands too"): tests/test_pydantic_cli.py, only the expected list of commands
+  # in the usage line, when an approved feature adds a command.
+  - { id: I-8, rule: "No existing file changes beyond the list the user approved at design." }
+  - { id: I-9, rule: "No new dependency." }
+  # ADR 0005, design D-16, D-17, D-19.
+  - { id: I-10, rule: "Every value written into the page is escaped where it is placed, and no data is placed inside the page's script." }
+
+  # Security review F-1, design amendment SA-1.
+  - { id: I-11, rule: "The page's script sets text and visibility only; it never builds markup." }
+  # Security review F-4, design amendment SA-4.
+  - { id: I-12, rule: "Any error while building one tile is caught and shown on that tile." }
+
+non_goals:
+  - Charts, the monitor's table and the moved-tiles-first order (amendment A-1).
+  - A server, browser memory for switches, the compact-rows layout, sliced tiles.
+  - Any real-model run; this feature changes nothing the model sees.
+
+hard_stops:
+  - Any merge, branch deletion, push or history rewrite.
+  - Any git commit not covered by standing_approvals below.
+  - Any call to a model API, paid or free.
+  - Reading, printing or storing a real API key, or reading the user's terminal when a key may be on screen.
+  - Installing, upgrading or removing any package.
+  - Any change to an approved requirement, design decision or plan decision, including creating, splitting or moving modules beyond the approved design.
+  - Any change to the system prompt, a tool description, evals/golden.toml or metrics.toml.
+  - Touching the uncommitted changes on main that are not this feature's (README.md, harness.toml, docs/pitch.html, docs/storyboard.html, docs/harness-loop.html) other than the README section this feature adds.
+  - Opening evals/results/ or runs/ from a sandboxed session.
+  - Deleting files outside the task.
+  - Skipping the checkpoint after a task.
+
+standing_approvals:
+  - id: SA-1
+    allows: Committing a finished task, an approved amendment, or a review fix round, on the feature branch, then reporting at the checkpoint.
+    when: ["the arbiter ruled it inside or edge", "the whole suite is green", "the commit holds only that work's files and the feature's .sdlc records"]
+    never: ["main", "anything untracked that the work did not create", "evals/results/", "runs/", "dashboards/"]
+
+verified_means:
+  - The whole suite is green on the commit.
+  - "`python -m pydantic_agent dashboard --as-of 2026-05-14` and `--as-of 2026-04-30` each write a page and exit 0, with no key set; `python -m harness dashboard` still works."
+  - "The page opened from disk in a real browser shows the tiles; Query, Copy query, the switches, the info icon and keyboard use work (design OQ-1)."
+  - The user names the biggest mover from the page in under a minute (spec, success metrics).
+
+instruction_check:
+  - If a direct user instruction would touch a hard stop, ask the arbiter once for a safer route before acting, and tell the user which route was taken.
+
+budgets:
+  attempts_per_task: 2
+  sandbox_tokens_per_task: 350000

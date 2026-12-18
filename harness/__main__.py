@@ -1,4 +1,4 @@
-"""Command line: python -m harness init-data | init-lake [--as-of DATE] | ask "question" [--as-of DATE] | eval [--repeat N] [--as-of DATE] | compare <old> <new>"""
+"""Command line: python -m harness init-data | init-lake [--as-of DATE] | ask "question" [--as-of DATE] | eval [--repeat N] [--as-of DATE] | compare <old> <new> | dashboard [--as-of DATE]"""
 
 import argparse
 import sys
@@ -6,18 +6,24 @@ from pathlib import Path
 
 import duckdb
 
+from harness import dashboard_page, sql_runner
 from harness.app import HARNESS, AgentVersion
 from harness.compare import CompareError, check_comparable, compare, read_scorecard
 from harness.compare_read import clean
 from harness.compare_text import render
-from harness.config import ConfigError, load_config
+from harness.config import ConfigError, load_config, load_settings
+from harness.dashboard import BuildContext, Dashboard, build_dashboard, problem_count
+from harness.dashboard_tiles import load_tiles
 from harness.evals import EvalSetupError, run_evals
-from harness.lake import LakeError, build_lake, parse_as_of
+from harness.lake import LakeError, build_lake, curated_file, parse_as_of
+from harness.metrics import load_metrics
 from harness.tools import CANNOT_ANSWER
 from harness.warehouse import build_warehouse
 
 # Longest printed explanation (security F-1): one or two sentences fit with room to spare.
 EXPLANATION_WIDTH = 600
+# Longest line for an ignored dashboard.toml entry: the metric layer's longest sentence names every metric.
+IGNORED_ENTRY_WIDTH = 600
 
 
 def _parser(name: str) -> argparse.ArgumentParser:
@@ -44,6 +50,9 @@ def _parser(name: str) -> argparse.ArgumentParser:
     compare_parser = commands.add_parser("compare", help="Show what changed between two scorecards.")
     compare_parser.add_argument("old", help="The baseline scorecard file.")
     compare_parser.add_argument("new", help="The scorecard file to compare with it.")
+    dashboard_parser = commands.add_parser("dashboard", help="Write the dashboard page: a tile for every metric.")
+    dashboard_parser.add_argument("--as-of", default="", metavar="DATE",
+                                  help="Build from the curated file of this day (YYYY-MM-DD). Default: the newest.")
     return parser
 
 
@@ -113,6 +122,54 @@ def _init_lake(name: str, lake_root: Path, as_of_text: str) -> int:
     return 0
 
 
+def _dashboard(name: str, args) -> int:
+    """Write the dashboard page and print its path (dashboard-tile command contract)."""
+    try:
+        page_file, dashboard = _build_dashboard_page(name, args)
+    except ConfigError as error:
+        print(f"{name}: error: {error}", file=sys.stderr)
+        return 2
+    except (LakeError, dashboard_page.PageError) as error:
+        print(f"{name}: error: {error}", file=sys.stderr)
+        return 1
+    except (OSError, duckdb.Error) as error:
+        # A page that cannot be written or a file that will not open is one line with its kind, as for
+        # init-lake. A tile whose query is refused or fails is not an error here: it is that tile's own
+        # state on the page, and harness/dashboard.py prints a failure's detail where it catches it (N-4).
+        print(f"{name}: error: {type(error).__name__}: {error}".replace("\n", " "), file=sys.stderr)
+        return 1
+    for entry in dashboard.ignored:
+        # PA-1, PA-9: one line per ignored entry, on the error stream so the first line of output stays the
+        # page's path. The reason can echo the file's own text, so it is cleaned and cut (security review F-4).
+        line = f"{name}: dashboard.toml entry {entry.position} ignored: {entry.reason}"
+        print(clean(line, limit=IGNORED_ENTRY_WIDTH), file=sys.stderr)
+    print(page_file)
+    problems = problem_count(dashboard.results)
+    if problems:
+        # PA-4: after the path, so the first line of output stays the page's path (R-001); still exit 0 (R-008).
+        print("1 tile has a problem" if problems == 1 else f"{problems} tiles have a problem")
+    return 0
+
+
+def _build_dashboard_page(name: str, args) -> tuple[Path, Dashboard]:
+    """Build and write the page; returns its path and what was built."""
+    # Settings only (D-2): no model profile is resolved and no key is read; --model is ignored.
+    settings = load_settings(args.config)
+    # Parsed before any path is built, so only a date object reaches the file name (SA-6).
+    as_of = parse_as_of(args.as_of) if args.as_of else None
+    curated, as_of = curated_file(settings.lake_root, as_of)
+    metrics = load_metrics(settings.root / "metrics.toml")
+    tiles = load_tiles(settings.root / "dashboard.toml", metrics)
+    # The one place the curated file is opened, read-only and confined (security review F-9).
+    con = sql_runner.connect(curated)
+    try:
+        dashboard = build_dashboard(con, tiles, metrics, BuildContext(as_of, settings.limits, curated.name))
+    finally:
+        con.close()
+    page_file = dashboard_page.write_page(settings.root, as_of, dashboard_page.render_page(dashboard, metrics, name))
+    return page_file, dashboard
+
+
 def _ask(version: AgentVersion, config, question: str, as_of_text: str) -> int:
     name = version.name
     try:
@@ -140,6 +197,10 @@ def main(version: AgentVersion = HARNESS) -> int:
         # Before load_config: comparing two files needs no config file, profile or key,
         # and load_config stops on an unset key variable (R-006, D2).
         return _print_comparison(name, args.old, args.new)
+    if args.command == "dashboard":
+        # Before load_config: the dashboard calls no model, and load_config stops on a profile
+        # whose key variable is unset (dashboard-tile D-2, spec N-1).
+        return _dashboard(name, args)
     try:
         config = load_config(args.config, args.model, args.model_id)
     except ConfigError as error:
