@@ -5,13 +5,31 @@ dates here are written by hand from the design (D-7), not taken from `harness.da
 """
 
 from datetime import date
+from html.parser import HTMLParser
+from pathlib import Path
+
+import pytest
 
 import harness.metric_query
+from harness.lake import build_lake
 from harness.sql_runner import QueryResult
+from tests.dashboard_support import VOID_TAGS
 
 # D-7 on the sample data: January is the first month of data and April the last complete month at both dates.
 SAMPLE_MONTHS = (date(2026, 1, 1), date(2026, 2, 1), date(2026, 3, 1), date(2026, 4, 1))
 SAMPLE_RANGE = {"from": "2026-01-01", "to": "2026-04-30", "every": "month"}
+FEBRUARY_10 = date(2026, 2, 10)
+# Classes whose text the tests read inside a card's line area (test-plan.md, "Page contract", P-8).
+TREND_PARTS = ("caption", "trend-warning", "trend-note")
+
+
+@pytest.fixture(scope="module")
+def february_lake(tmp_path_factory) -> Path:
+    """The curated file of a small lake as of 2026-02-10, when one month of data is complete (E2E-103).
+
+    Built once per module, as `january_lake` is. A test module uses this by importing it by name.
+    """
+    return build_lake(tmp_path_factory.mktemp("february_lake_parent") / "lake", FEBRUARY_10)
 
 
 def monthly_result(rows: list, warnings=(), truncated: bool = False) -> QueryResult:
@@ -66,3 +84,75 @@ def recording_trends(monkeypatch) -> list:
 
     monkeypatch.setattr(harness.metric_query, "run_metric", spy)
     return calls
+
+
+class Trends(HTMLParser):
+    """The line area of each card of a built page, read with the standard library's parser (T-002).
+
+    `cards`: one dict per card with `id`, `hidden`, `areas` (each line area's `data-trend`), `text` (all the
+    text inside the line area), one list of texts per class in TREND_PARTS, `inside` (every (tag, attributes)
+    inside the line area) and `charts`: each chart's attributes plus `paths`, `dots` and `latest` (the
+    attributes of each such element) and `tags` (every tag inside the chart).
+    """
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.cards = []
+        self._open = []
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        classes = (attributes.get("class") or "").split()
+        if tag == "section" and "card" in classes:
+            self.cards.append({"id": attributes.get("id"), "hidden": "hidden" in attributes, "areas": [],
+                               "text": "", "inside": [], "charts": [], **{part: [] for part in TREND_PARTS}})
+        elif self._inside("trend-area"):
+            self._start_inside(tag, attributes, classes)
+        elif "trend-area" in classes and self._inside("card"):
+            self.cards[-1]["areas"].append(attributes.get("data-trend"))
+        if tag not in VOID_TAGS:
+            self._open.append((tag, attributes))
+
+    def _inside(self, name: str) -> bool:
+        return any(name in (attributes.get("class") or "").split() for _, attributes in self._open)
+
+    def _start_inside(self, tag, attributes, classes):
+        card = self.cards[-1]
+        card["inside"].append((tag, attributes))
+        for part in TREND_PARTS:
+            if part in classes:
+                card[part].append("")
+        if tag == "svg":
+            card["charts"].append({**attributes, "paths": [], "dots": [], "latest": [], "tags": []})
+            return
+        if not any(opened == "svg" for opened, _ in self._open):
+            return
+        chart = card["charts"][-1]
+        chart["tags"].append(tag)
+        for kind, wanted in (("paths", "line"), ("dots", "dot"), ("latest", "latest")):
+            if wanted in classes:
+                chart[kind].append(attributes)
+
+    def handle_endtag(self, tag):
+        while self._open:
+            closed, _ = self._open.pop()
+            if closed == tag:
+                break
+
+    def handle_data(self, data):
+        if not self._inside("trend-area"):
+            return
+        card = self.cards[-1]
+        card["text"] += data
+        for _, attributes in self._open:
+            for part in (attributes.get("class") or "").split():
+                if part in TREND_PARTS:
+                    card[part][-1] += data
+
+
+def read_trends(html: str) -> list:
+    """The line area of every card of the page, in page order."""
+    reader = Trends()
+    reader.feed(html)
+    reader.close()
+    return reader.cards

@@ -90,6 +90,7 @@ phases:
     started_at: 2026-12-19
     tasks:
       T-001: { status: completed, suite: "1656 passed", arbiter: edge, committed: true }
+      T-002: { status: completed, suite: "1705 passed (orchestrator's own run)", arbiter: inside, committed: true }
     definition_of_done:
       source: ".sdlc/definition-of-done.yaml phases.build_per_task, chosen by the user on 2026-12-19: \"The project's existing lines\""
       lines:
@@ -135,4 +136,12 @@ autonomy_log:
       - id: H-1
         question: "May the dashboard_tiles row of docs/architecture.md gain sql_runner (a fourth architecture edit, not in the contract's list), or should the shared failure line avoid importing QueryRejected?"
         effect_until_answered: "T-004 leaves that row as it is; the row is stale by one word"
+    action: "committed on feature/chart-output under standing approval SA-1"
+  - task: T-002
+    arbiter: { verdict: inside, model: sonnet, violations: none, note: "the arbiter could not run the suite; the orchestrator's own run was green" }
+    held_for_user:
+      - id: H-2
+        question: "The stylesheet declares --chart-grid in T-002 though it is first used in T-003 (a T-002 test asks for the colour). Acceptable?"
+        effect_until_answered: "none; T-003 uses the variable"
+    notes: ["chart code has no catch of its own in render_page; it relies on tile_trend handing it clean points (SA-4)", "values near the float limit are unguarded; no metric reaches them"]
     action: "committed on feature/chart-output under standing approval SA-1"

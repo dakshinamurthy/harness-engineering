@@ -268,7 +268,9 @@ def test_every_tile_has_an_info_button_with_its_metrics_description(monkeypatch,
     assert page.texts.get("definition", "") == ""
     # The button sits in the title band, beside the heading and outside it.
     assert re.search(r'<div class="band"><h2 class="title" id="t1-title">[^<]*</h2><button class="info"', html)
-    icons = [attributes for tag, attributes in page.elements if tag == "svg"]
+    # chart-output E-3: a chart is an SVG too and is not an icon; the count of 14 icons stays.
+    icons = [attributes for tag, attributes in page.elements
+             if tag == "svg" and "chart" not in (attributes.get("class") or "").split()]
     assert len(icons) == 14 and all(icon.get("aria-hidden") == "true" for icon in icons)
 
 

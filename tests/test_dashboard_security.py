@@ -42,6 +42,8 @@ ALLOWED_TAGS |= {"ul", "li", "input", "label", "svg", "circle", "path"}
 ALLOWED_ATTRIBUTES |= {"aria-expanded", "aria-label", "aria-describedby", "aria-hidden", "autocomplete", "checked",
                        "for", "data-definition", "data-lines-on", "data-lines-off", "data-empty", "viewbox", "width",
                        "height", "cx", "cy", "r", "d"}
+# chart-output E-1: the closed set the charts add, each task adding only what it writes. T-002: the line area's state.
+ALLOWED_ATTRIBUTES |= {"data-trend"}
 # The ids of the page contract that do not come from a tile's position (test-plan.md).
 FIXED_IDS = {"built", "ignored", "configure", "config", "paste", "definition"}
 POLICY = "default-src 'none'; script-src '{script}'; style-src '{style}'; base-uri 'none'; form-action 'none'"

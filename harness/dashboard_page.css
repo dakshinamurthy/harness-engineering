@@ -113,3 +113,19 @@ button.info svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-line
 .definition { position: fixed; z-index: 5; max-width: calc(100vw - 16px); padding: 2px 8px; overflow: hidden;
   white-space: nowrap; text-overflow: ellipsis; color: var(--ui-surface); background: var(--ui-text);
   border-radius: 6px; font-size: 0.8125rem; line-height: 1.4; pointer-events: none; }
+/* chart-output T-002: the small line in a card, its caption and the notes that stand in for it (D-4, P-8).
+   The charts' colours are set here and nowhere else; the SVG carries no style of its own (SA-2). */
+:root { --chart-line: #1a8062; --chart-grid: #e3e9e4; }
+.trend-area { margin: 0.75rem 0 0; }
+/* A chart takes its card's width and no more, so it never makes the card scroll sideways. */
+svg.chart { display: block; width: 100%; max-width: 100%; height: auto; }
+.chart .line { fill: none; stroke: var(--chart-line); stroke-width: 2; stroke-linejoin: round;
+  stroke-linecap: round; }
+.chart .dot, .chart .latest { fill: var(--chart-line); }
+.chart .latest { stroke: var(--ui-surface); stroke-width: 2; }
+.caption { margin: 0.25rem 0 0; color: var(--ui-muted); font-size: 0.8125rem; }
+.trend-warning, .trend-note { margin: 0.5rem 0 0; padding: 0.5rem 0.75rem; border-radius: var(--ui-radius);
+  font-size: 0.875rem; overflow-wrap: anywhere; }
+.trend-warning, .trend-area[data-trend="failed"] .trend-note { background: var(--ui-warn-tint); }
+.trend-area[data-trend="too_short"] .trend-note { background: var(--ui-hover); color: var(--ui-muted); }
+.trend-note strong { display: block; }

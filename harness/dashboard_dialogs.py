@@ -1,4 +1,4 @@
-"""The Query pop-up of each tile, and the one function every value passes through to enter the page.
+"""The Query pop-up of each tile, the one function every value passes through to enter the page, and a value's format.
 
 Design: .sdlc/dashboard-tile/technical-design.md D-12, D-14, D-17, D-24, SA-2, BA-9, BA-10, RA-4; spec R-009;
 ADR 0005.
@@ -24,6 +24,23 @@ ROUNDED = f"Values are rounded to {DECIMAL_PLACES} decimal places for display."
 def text(value) -> str:
     """The one way a value enters the page (SA-2): safe as element text and inside a double-quoted attribute."""
     return html.escape(str(value), quote=True)
+
+
+def format_value(value, unit: str) -> str:
+    """A metric's value by its unit (R-005): currency with two decimals and no symbol, percent with one, count whole.
+
+    It lives here, beside `text`, so the page and the chart module share one copy (chart-output P-2).
+    """
+    if unit == "currency":
+        return f"{_rounded(value, 2):,.2f}"
+    if unit == "percent":
+        return f"{_rounded(value, 1):.1f}%"
+    return f"{_rounded(value, 0):,.0f}"
+
+
+def _rounded(value, places: int):
+    # Review CR-11: a small negative value rounds to "-0.00"; adding zero drops that sign, as the pop-up's rows do.
+    return round(value, places) + 0
 
 
 def dialog(number: int, result: TileResult, dashboard: Dashboard, state_heading: str) -> str:
