@@ -10,7 +10,7 @@ import re
 
 from harness.dashboard import Dashboard
 from harness.dashboard_dialogs import text
-from harness.dashboard_tiles import DEFAULT_PERIOD, FROM_FILE, Tile
+from harness.dashboard_tiles import DEFAULT_PERIOD, FROM_FILE, Tile, stands_in_for_automatic_tile
 from harness.metrics import Metric
 
 # SA-8 (security review F-7): a switched-off tile's numbers and query stay in the file a reader may share.
@@ -26,7 +26,7 @@ ENTRY_GAP = "\n\n"
 BARE_KEY = re.compile(r"[A-Za-z0-9_-]+")
 
 
-def ignored_words(count: int) -> str:
+def _ignored_words(count: int) -> str:
     """How many dashboard.toml entries were left off the page (PA-1)."""
     return f"1 entry in {FROM_FILE} was ignored" if count == 1 else f"{count} entries in {FROM_FILE} were ignored"
 
@@ -36,7 +36,7 @@ def panel_lines(dashboard: Dashboard, metrics: dict[str, Metric]) -> list[str]:
     # A tile's number is its place on the page, which is where its card's id comes from (SA-1).
     numbered = sorted(enumerate(dashboard.results, start=1),
                       key=lambda pair: _configured_place(pair[1].tile, metrics))
-    entries = [entry_lines(result.tile, result.tile.enabled) for _, result in numbered]
+    entries = [_entry_lines(result.tile, result.tile.enabled) for _, result in numbered]
     pasted = ENTRY_GAP.join(entry for entry in entries if entry) or NOTHING_TO_PASTE
     return [
         '<p class="tools"><button class="configure" id="configure" type="button" aria-expanded="false">'
@@ -56,10 +56,10 @@ def panel_lines(dashboard: Dashboard, metrics: dict[str, Metric]) -> list[str]:
     ]
 
 
-def entry_lines(tile: Tile, shown: bool) -> str:
+def _entry_lines(tile: Tile, shown: bool) -> str:
     """The `[[tile]]` entry dashboard.toml needs for this tile when it is shown or not; "" when it needs none."""
     lines = [f"metric = {_toml_string(tile.metric)}"]
-    if tile.key != tile.metric:
+    if not stands_in_for_automatic_tile(tile):
         # An entry with a title is a tile of its own; one without changes its metric's automatic tile.
         lines.append(f"title = {_toml_string(tile.title)}")
     if tile.where and type(tile.where) is dict:
@@ -76,7 +76,7 @@ def entry_lines(tile: Tile, shown: bool) -> str:
 
 def _configured_place(tile: Tile, metrics: dict[str, Metric]) -> tuple:
     """Where dashboard_tiles.load_tiles puts the tile: metrics.toml order, then the file's extra tiles."""
-    if tile.key == tile.metric:
+    if stands_in_for_automatic_tile(tile):
         return 0, list(metrics).index(tile.metric) if tile.metric in metrics else len(metrics)
     return 1, tile.position
 
@@ -86,8 +86,8 @@ def _switch(number: int, tile: Tile) -> str:
     checked = " checked" if tile.enabled else ""
     # autocomplete off: a browser must not bring back an earlier state of the box on reload (D-11).
     return (f'<li><input class="show" type="checkbox" id="{switch_id}" aria-controls="{text(f"t{number}")}" '
-            f'autocomplete="off" data-lines-on="{text(entry_lines(tile, True))}" '
-            f'data-lines-off="{text(entry_lines(tile, False))}"{checked}> '
+            f'autocomplete="off" data-lines-on="{text(_entry_lines(tile, True))}" '
+            f'data-lines-off="{text(_entry_lines(tile, False))}"{checked}> '
             f'<label for="{switch_id}">Show {text(tile.title)}</label> '
             f'<span class="source">{text(tile.source)}</span></li>')
 
@@ -96,7 +96,7 @@ def _ignored_lines(count: int) -> list[str]:
     """Nothing an ignored entry wrote is shown, only how many there were (PA-1)."""
     if not count:
         return []
-    return [f'<p class="keep" id="ignored">{text(ignored_words(count))}</p>',
+    return [f'<p class="keep" id="ignored">{text(_ignored_words(count))}</p>',
             f'<p class="keep">{text(LEFT_OUT_NOTE)}</p>']
 
 

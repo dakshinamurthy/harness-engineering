@@ -82,7 +82,8 @@ def load_config(path: Path, model_name: str = "", model_id: str = "") -> Config:
         profile = ModelProfile(**{**profile.__dict__, "model": model_id})
     profile = _with_api_key(profile)
     # The same three values load_settings gives, from the one place that works them out (dashboard-tile PA-3).
-    settings = _settings(path, raw)
+    lake, limits = _tables(path, raw)
+    settings = _settings(path, lake, _limits(limits))
     return Config(
         root=settings.root,
         warehouse_path=settings.root / raw.get("warehouse", {}).get("path", "data/warehouse.duckdb"),
@@ -98,9 +99,9 @@ def load_settings(path: Path) -> Settings:
     It looks at no model profile and reads no key, so a command that calls no model runs with
     a profile whose key variable is unset (dashboard-tile D-2).
     """
-    raw = _read(path)
+    lake, limits = _tables(path, _read(path))
     try:
-        return _settings(path, raw)
+        return _settings(path, lake, _limits(limits))
     except ConfigError as error:
         raise ConfigError(f"{path.name}: {error}") from None
 
@@ -113,16 +114,21 @@ def _read(path: Path) -> dict:
         raise ConfigError(f"{path.name} at {path} cannot be read: {error}".replace("\n", " ")) from None
 
 
-def _settings(path: Path, raw: dict) -> Settings:
+def _settings(path: Path, lake: dict, limits: Limits) -> Settings:
     root = path.parent.resolve()
-    return Settings(root=root, lake_root=root / _table(raw, "lake").get("root", "data/lake"),
-                    limits=_limits(_table(raw, "limits")))
+    return Settings(root=root, lake_root=root / lake.get("root", "data/lake"), limits=limits)
 
 
-def _table(raw: dict, name: str) -> dict:
+def _tables(path: Path, raw: dict) -> tuple[dict, dict]:
+    """The [lake] and [limits] tables as written, each empty when the file has none."""
+    return _table(path, raw, "lake"), _table(path, raw, "limits")
+
+
+def _table(path: Path, raw: dict, name: str) -> dict:
     table = raw.get(name, {})
     if not isinstance(table, dict):
-        raise ConfigError(f"{name} must be a table, written as [{name}].")
+        # The file's name is part of the message, so every command says which file (dashboard-tile review CR-14).
+        raise ConfigError(f"{path.name}: {name} must be a table, written as [{name}].")
     return table
 
 

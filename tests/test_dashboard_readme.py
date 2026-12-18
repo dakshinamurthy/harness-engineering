@@ -81,3 +81,17 @@ def test_the_architecture_map_names_the_command_and_the_two_stores(architecture)
 # TC-087
 def test_the_commands_docstring_names_the_dashboard():
     assert "dashboard [--as-of DATE]" in harness.__main__.__doc__
+
+
+# Review CR-13 (SA-5): the README gives both rules for a title
+def test_the_readme_says_a_title_holds_printable_characters_and_at_most_80(section):
+    (row,) = [line for line in section.splitlines() if line.startswith("| `title` |")]
+    assert "printable characters" in row and "at most 80" in row
+
+
+# Review CR-12 (DA-1): the decision record names the documented command
+def test_the_decision_record_names_the_pydantic_agent_command():
+    (record,) = (ROOT / "docs" / "adr").glob("0005-*.md")
+    decision = record.read_text(encoding="utf-8").split("## Decision", 1)[1].split("## Why", 1)[0]
+    assert "`python -m pydantic_agent dashboard`" in decision
+    assert "python -m harness dashboard" not in decision

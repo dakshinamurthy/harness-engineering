@@ -1,6 +1,6 @@
 """Turns a tile's period into dates relative to the as-of date. Pure date arithmetic.
 
-Design: .sdlc/dashboard-tile/technical-design.md, "Periods", D-3, D-9; spec R-004. A month or quarter is
+Design: .sdlc/dashboard-tile/technical-design.md, "Periods", D-3, D-9, RA-2; spec R-004. A month or quarter is
 complete when its last day is on or before the as-of date. Nothing here knows where the data starts:
 a period that lies before it is still worked out, and harness/dashboard.py decides what the tile says.
 """
@@ -69,7 +69,12 @@ def _to_date(as_of: date, every: str) -> Period:
     """From the start of the month or quarter to the as-of date, against the same days one period back (D-3)."""
     start = _first_day(as_of, every)
     previous_start = _months_back(start, MONTHS_IN[every])
-    previous_end = _months_back(as_of, MONTHS_IN[every])
+    if as_of == _last_day(start, every):
+        # RA-2: a period that ends its month or quarter is whole, so it is compared with the whole one
+        # before: 1 to 30 April against 1 to 31 March, not against March held to its 30th.
+        previous_end = start - timedelta(days=1)
+    else:
+        previous_end = _months_back(as_of, MONTHS_IN[every])
     return Period(start=start, end=as_of, kind=f"{every} to date", label=_days_label(start, as_of),
                   previous_start=previous_start, previous_end=previous_end,
                   previous_label=_days_label(previous_start, previous_end))

@@ -354,3 +354,10 @@ Review: `review-code.md` (approve with follow-ups; 0 Critical, 0 Major, 6 Minor,
 | RA-2 | CR-2 | D-3, the periods table | When a to-date period ends on the last day of its month or quarter, it is compared with the whole previous month or quarter. On every other day it is compared with the same days of the previous period, as before. | "Yes, whole against whole (Recommended)" |
 | RA-3 | CR-3 | BA-6, A-2 | A rate whose previous value was zero shows its change in points. The tile stays unranked, because it has no percent change. A metric that is not a rate still reads "no comparison · <previous period> was zero". | "Yes, show points, unranked (Recommended)" |
 | RA-4 | CR-4 to CR-16, V-1, V-2 | Fix round scope | All of it: the comparison is labelled in a to-date pop-up and its dates shown in the request (V-1, CR-4); the tooltip never covers its own card (V-2, CR-5); "this tile stands in for its metric's automatic tile" has one copy (CR-6); and the nits CR-8 to CR-16. CR-7 is left: `main` behaves the same way today. | "All of it (Recommended)" |
+
+Fix round built on 2026-12-18 (suite 1594 passed). Arbiter: eight items inside, one edge, no violation. Notes for the checkpoint:
+
+- **Open, not decided by the user:** on a tile that ran two queries, Copy query also copies the two label lines ("The period: ...", "The comparison: ..."), which are not SQL. The user was asked once and did not answer; it is left as built. Options on record: write the labels (and the parameter lines) as `-- ` comments in the copied text, or leave the labels out of the copy.
+- The tooltip goes above its card when the whole line fits in the window there, otherwise just under the card's bottom edge. A card taller than the window can leave it out of sight.
+- `ask` and `eval` now print `harness.toml: lake must be a table...`, with the file name (CR-14).
+- CR-7 left as it is on `main`. S-2 needs a browser and is still open; S-3's wording is unchanged.

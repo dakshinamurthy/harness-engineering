@@ -6,12 +6,14 @@ TC-023, TC-025 to TC-035, E2E-011, TC-SEC-08. Expected numbers come from a direc
 
 from dataclasses import replace
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 import duckdb
 import pytest
 
 import harness.dashboard
+import harness.dashboard_periods
 import harness.metric_query
 from harness.config import Limits
 from harness.dashboard import BuildContext, Dashboard, TileResult, build_dashboard, problem_count, rank_results
@@ -139,7 +141,8 @@ def no_query(monkeypatch) -> None:
 # TC-023
 @pytest.mark.parametrize("as_of, kind, days, before, status", [
     (MAY_14, "quarter_to_date", ("2026-04-01", "2026-05-14"), ("2026-01-01", "2026-02-14"), "incomplete"),
-    (APRIL_30, "month_to_date", ("2026-04-01", "2026-04-30"), ("2026-03-01", "2026-03-30"), "ok"),
+    # RA-2: 30 April ends its month, so the whole of April is compared with the whole of March.
+    (APRIL_30, "month_to_date", ("2026-04-01", "2026-04-30"), ("2026-03-01", "2026-03-31"), "ok"),
 ])
 @pytest.mark.parametrize("metric", ["completed_orders", "net_revenue", "refund_rate"])
 def test_a_to_date_tile_is_two_requests_and_the_dashboard_works_out_the_change(monkeypatch, curated, as_of, kind,
@@ -215,6 +218,79 @@ def test_a_change_of_exactly_zero_reads_no_change(metric, zero):
     assert shown["change"] == "no change" and shown["versus"] == "vs March 2026"
 
 
+# RA-1 (review CR-1): a change the badge would show as 0.0 is "no change" too, and such a tile is not ranked
+@pytest.mark.parametrize("metric, change, percent", [
+    ("refund_rate", 0.04, 50.0), ("refund_rate", -0.04, -400.0), ("net_revenue", 0.5, 1e-7),
+    ("net_revenue", -3.0, -0.04), ("completed_orders", 1, 0.049),
+])
+def test_a_change_that_would_display_as_zero_reads_no_change_and_is_not_ranked(metric, change, percent):
+    result = made("Nearly flat", metric=metric, change=change, percent=percent)
+    shown = card(result)
+    assert shown["change"] == "no change" and shown["versus"] == "vs March 2026"
+    (placed,) = rank_results([result], METRICS)
+    assert placed.rank is None
+    # Switched off, it waits for no rank either: the page and the order use the one rule.
+    hidden = replace(result, tile=replace(result.tile, enabled=False))
+    dashboard = Dashboard(as_of=MAY_14, last_arrival=APRIL_30, curated_name="x.duckdb", results=(hidden,))
+    assert 'class="rank"' not in render_page(dashboard, METRICS, "pydantic_agent")
+
+
+# RA-1: the smallest change the badge shows as 0.1 still has its arrow and its rank
+@pytest.mark.parametrize("metric, change, percent, words", [
+    ("refund_rate", 0.06, 0.01, "▲ 0.1 points · worse"),
+    ("net_revenue", -3.0, -0.06, "▼ 0.1% · worse"),
+])
+def test_a_change_that_displays_as_a_tenth_keeps_its_arrow_and_its_rank(metric, change, percent, words):
+    result = made("Just moved", metric=metric, change=change, percent=percent)
+    assert card(result)["change"] == words
+    assert rank_results([result], METRICS)[0].rank == 1
+
+
+# RA-3 (review CR-3): a rate that was zero before has a change in points, and no percent to be ranked by
+@pytest.mark.parametrize("change, words", [(2.0, "▲ 2.0 points · worse"), (-1.5, "▼ 1.5 points · better")])
+def test_a_rate_whose_previous_value_was_zero_shows_its_change_in_points_unranked(change, words):
+    result = made("From zero", metric="refund_rate", change=change, percent=None)
+    shown = card(result)
+    assert shown["change"] == words and shown["versus"] == "vs March 2026"
+    assert rank_results([result], METRICS)[0].rank is None
+
+
+def answering(monkeypatch, values: list) -> None:
+    """Make the metric layer, as the dashboard module sees it, answer the next requests with these values."""
+    waiting = list(values)
+
+    def stub(con, request, *others):
+        return QueryResult("the query", ["value"], [(waiting.pop(0),)], False, 0.0)
+
+    monkeypatch.setattr(harness.dashboard, "run_metric", stub)
+
+
+# RA-3, through the build: a to-date rate from 0% to 2%
+def test_a_to_date_rate_from_zero_is_built_with_its_points_and_no_rank(monkeypatch, curated):
+    answering(monkeypatch, [2.0, 0.0])
+    (result,) = built(curated(APRIL_30), [a_tile("refund_rate", "month_to_date")], APRIL_30).results
+    assert (result.status, result.value, result.change, result.percent_change) == ("ok", 2.0, 2.0, None)
+    assert result.rank is None
+    shown = card(result)
+    assert shown["change"] == "▲ 2.0 points · worse" and shown["versus"] == "vs 1 to 31 March 2026"
+    # A metric that is not a rate keeps BA-6's words.
+    answering(monkeypatch, [2.0, 0.0])
+    (other,) = built(curated(APRIL_30), [a_tile("net_revenue", "month_to_date")], APRIL_30).results
+    assert card(other)["change"] == "no comparison · 1 to 31 March 2026 was zero" and other.rank is None
+
+
+# Review S-1: exact decimals from the data are worked with like any other number
+@pytest.mark.parametrize("metric, words, value", [("net_revenue", "▲ 175.0% · better", "5.50"),
+                                                   ("refund_rate", "▲ 3.5 points · worse", "5.5%")])
+def test_a_to_date_tile_works_with_exact_decimal_values(monkeypatch, curated, capsys, metric, words, value):
+    answering(monkeypatch, [Decimal("5.5"), Decimal("2")])
+    (result,) = built(curated(APRIL_30), [a_tile(metric, "month_to_date")], APRIL_30).results
+    assert capsys.readouterr().err == ""
+    assert (result.status, result.change, result.percent_change, result.rank) == ("ok", Decimal("3.5"), 175, 1)
+    shown = card(result)
+    assert shown["change"] == words and shown["value"] == value
+
+
 # TC-025: a metric that does not say which direction is good
 def test_a_metric_without_good_when_shows_no_word(tmp_path):
     text = PROJECT_METRICS.read_text()
@@ -268,24 +344,25 @@ def test_ranked_tiles_come_first_by_size_of_percent_change_and_the_rest_keep_the
         made("Not yet", "not_yet", message="No complete month yet"),
         made("Rate", metric="refund_rate", change=0.1, percent=50.0),
     ]
-    ranked = rank_results(configured)
+    ranked = rank_results(configured, METRICS)
+    # RA-1: "Zero" reads "no change", so it is not ranked; it keeps its configured place among the unranked.
     assert [result.tile.title for result in ranked] == [
         "Rate", "B", "A", "C", "D", "E", "Zero",
         "Incomplete", "Nothing before", "Refused", "Empty", "Failed", "Not yet"]
-    assert [result.rank for result in ranked] == [1, 2, 3, 4, 5, 6, 7, None, None, None, None, None, None]
-    assert [replace(result, rank=None) for result in ranked[7:]] == configured[6:12]
+    assert [result.rank for result in ranked] == [1, 2, 3, 4, 5, 6, None, None, None, None, None, None, None]
+    assert list(ranked[6:]) == configured[5:12]
     dashboard = Dashboard(as_of=MAY_14, last_arrival=APRIL_30, curated_name="x.duckdb", results=ranked)
     tiles = read_page(render_page(dashboard, METRICS, "pydantic_agent")).tiles
     assert [tile["id"] for tile in tiles] == [f"t{number}" for number in range(1, 14)]
     assert [tile["title"].strip() for tile in tiles[:3]] == ["Rate", "B", "A"]
-    assert [tile.get("rank", "").strip() for tile in tiles] == RANK_WORDS[:7] + [""] * 6
+    assert [tile.get("rank", "").strip() for tile in tiles] == RANK_WORDS[:6] + [""] * 7
     assert tiles[0]["change"].strip() == "▲ 0.1 points · worse"
 
 
 # TC-027: R-006's own example
 def test_the_spec_example_order():
     ranked = rank_results([made("A", percent=-8.6), made("B", percent=14.7), made("C", percent=2.9),
-                           made("Late", "incomplete", percent=-31.5)])
+                           made("Late", "incomplete", percent=-31.5)], METRICS)
     assert [(result.tile.title, result.rank) for result in ranked] == [("B", 1), ("A", 2), ("C", 3), ("Late", None)]
 
 
@@ -512,6 +589,15 @@ def test_with_no_complete_period_yet_the_tile_says_so_and_runs_no_query(monkeypa
         assert not {"value", "change", "versus", "rank"} & set(shown)
         assert shown["period"] == kind.replace("_", " ")
     assert problem_count(results) == 0
+
+
+# Review CR-9: "not yet" follows the tile's period, not the words the page shows for it
+def test_no_complete_month_yet_does_not_depend_on_the_periods_display_words(monkeypatch, curated):
+    no_query(monkeypatch)
+    monkeypatch.setattr(harness.dashboard_periods, "LAST_COMPLETE_MONTH", "the month before")
+    (result,) = built(curated(MAY_14), [a_tile("net_revenue")], JANUARY_20).results
+    assert (result.status, result.message) == ("not_yet", "No complete month yet")
+    assert card(result)["period"] == "the month before"
 
 
 # TC-035

@@ -14,7 +14,7 @@ from harness import metric_data
 from harness.config import ConfigError, Limits
 from harness.dashboard import BuildContext, build_dashboard
 from harness.dashboard_page import render_page
-from harness.dashboard_tiles import load_tiles
+from harness.dashboard_tiles import changes_automatic_tile, load_tiles, stands_in_for_automatic_tile
 from harness.metric_query import check_request
 from harness.sql_runner import connect
 from tests.dashboard_support import (MAY_14, METRICS, UNSET_KEY, built_page, dashboard_project, direct_row,
@@ -440,4 +440,28 @@ def test_a_file_that_is_not_utf8_or_holds_a_nul_stops_the_build_with_one_clean_l
     assert code == 2 and printed.out == "" and printed.err.count("\n") == 1
     assert printed.err.startswith("pydantic_agent: error:") and "dashboard.toml" in printed.err
     assert all(character.isprintable() for character in printed.err.rstrip("\n"))
+    assert not (project / "dashboards").exists()
+
+
+# Review CR-6: one rule says which tile stands in the place of its metric's automatic tile
+def test_a_tile_without_a_title_of_its_own_stands_in_for_its_metrics_automatic_tile(tmp_path):
+    tiles = tiles_from(tmp_path, QUARTER + EMEA)
+    by_title = {tile.title: tile for tile in tiles}
+    untouched, changed, extra = (by_title[title] for title in ("Net revenue", "Average order value",
+                                                              "Net revenue, EMEA"))
+    assert [stands_in_for_automatic_tile(tile) for tile in (untouched, changed, extra)] == [True, True, False]
+    # Only an entry of the file changes an automatic tile; a tile no entry touched is the automatic tile itself.
+    assert [changes_automatic_tile(tile) for tile in (untouched, changed, extra)] == [False, True, False]
+
+
+# Review CR-15: a dashboard.toml that is a link to nothing is an error, not "no file"
+def test_a_dashboard_toml_that_is_a_broken_link_stops_the_build(monkeypatch, capsys, project):
+    (project / "dashboard.toml").symlink_to(project / "no-such-file.toml")
+    with pytest.raises(ConfigError, match="dashboard.toml") as raised:
+        load_tiles(project / "dashboard.toml", METRICS)
+    assert "cannot be read" in str(raised.value) and "\n" not in str(raised.value)
+    assert run_command(monkeypatch, "dashboard", "--as-of", DAY) == 2
+    printed = capsys.readouterr()
+    assert printed.out == "" and printed.err.count("\n") == 1
+    assert printed.err.startswith("pydantic_agent: error: dashboard.toml")
     assert not (project / "dashboards").exists()

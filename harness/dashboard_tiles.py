@@ -19,7 +19,9 @@ AUTOMATIC = "automatic"
 FROM_FILE = "dashboard.toml"
 # R-002: an automatic tile shows the last complete month against the month before.
 DEFAULT_PERIOD = "last_complete_month"
-PERIOD_NAMES = (DEFAULT_PERIOD, "last_complete_quarter", "month_to_date", "quarter_to_date")
+# The periods that are one whole month or quarter already ended; before the first one ends there is none (PA-2).
+LAST_COMPLETE_PERIODS = (DEFAULT_PERIOD, "last_complete_quarter")
+PERIOD_NAMES = (*LAST_COMPLETE_PERIODS, "month_to_date", "quarter_to_date")
 KEYS = ("metric", "title", "where", "period", "from", "to", "enabled")
 # SA-5: a larger file is refused before it is parsed.
 MAX_FILE_BYTES = 256 * 1024
@@ -54,7 +56,8 @@ def load_tiles(path: Path, metrics: dict[str, Metric]) -> list[Tile]:
     then every other entry of dashboard.toml in file order. ConfigError when the file is bad as a whole.
     """
     automatic = {name: automatic_tile(name) for name in metrics}
-    if not path.exists():
+    # Review CR-15: a link to nothing is not "no file"; reading it below fails with one line and exit 2.
+    if not path.exists() and not path.is_symlink():
         return list(automatic.values())
     entries = _entries(path)
     count = len(automatic) + len(entries)
@@ -81,9 +84,18 @@ def automatic_tile(metric_name: str) -> Tile:
     return Tile(key=metric_name, title=_automatic_title(metric_name), metric=metric_name)
 
 
+def stands_in_for_automatic_tile(tile: Tile) -> bool:
+    """True for a tile in its metric's automatic place: the automatic tile itself, or an entry without a title.
+
+    Review CR-6: the one copy of this rule. load_tiles gives such a tile its metric's name as its key,
+    and every other entry the key "entry N".
+    """
+    return tile.key == tile.metric
+
+
 def changes_automatic_tile(tile: Tile) -> bool:
     """True for an entry without a title: it stands in the place of its metric's automatic tile."""
-    return tile.position > 0 and tile.key == tile.metric
+    return tile.position > 0 and stands_in_for_automatic_tile(tile)
 
 
 def _automatic_title(metric_name: str) -> str:

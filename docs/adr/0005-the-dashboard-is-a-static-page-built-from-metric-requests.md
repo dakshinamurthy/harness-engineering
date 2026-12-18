@@ -4,7 +4,7 @@ Date: 2026-12-18 · Status: Accepted · Feature: dashboard-tile (design D-1, D-2
 
 ## Decision
 
-`python -m harness dashboard` writes one self-contained HTML file, `dashboards/as_of=YYYY-MM-DD.html`. Building it calls no model,
+`python -m pydantic_agent dashboard` writes one self-contained HTML file, `dashboards/as_of=YYYY-MM-DD.html`. Building it calls no model,
 needs no API key and uses no network.
 
 Every number on the page comes from a metric request through `metric_query.run_metric` against the curated file as of that date

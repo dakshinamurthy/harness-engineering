@@ -176,6 +176,40 @@ def test_a_to_date_tiles_dialog_shows_both_queries_in_the_order_they_ran(curated
     assert (request["from"], request["to"]) == ("2026-04-01", "2026-05-14")
 
 
+# V-1 (review CR-4): each of a to-date tile's two queries and two tables says in words which days it is for
+def test_a_to_date_tiles_dialog_labels_the_period_and_the_comparison(curated):
+    con = curated(MAY_14)
+    tile = Tile(key="QTD", title="Orders, quarter to date", metric="completed_orders", period="quarter_to_date")
+    (result,) = built(con, [tile], MAY_14).results
+    dialog = dialog_of(result)
+    period, comparison = "The period: 1 April to 14 May 2026", "The comparison: 1 January to 14 February 2026"
+    assert dialog["which"] == [period, comparison, period, comparison]
+    first, second = dialog["sql"]
+    text = dialog["text"]
+    assert text.index(period) < text.index(first) < text.index(comparison) < text.rindex(second)
+    assert text.rindex(second) < text.index("Source:") < text.rindex(period) < text.rindex(comparison)
+    (request,) = [json.loads(words) for words in dialog["request"]]
+    assert request == {"metric": "completed_orders", "where": {}, "period": "quarter to date", "from": "2026-04-01",
+                       "to": "2026-05-14", "comparison": {"from": "2026-01-01", "to": "2026-02-14"}}
+
+
+# V-1: a tile that ran one query is as it was
+def test_a_one_query_tiles_dialog_has_no_such_labels(curated):
+    con = curated(MAY_14)
+    whole = Tile(key="net_revenue", title="Net revenue", metric="net_revenue")
+    # PA-6: the days before hold no data, so only the period's own query ran.
+    alone = Tile(key="MTD", title="January to date", metric="net_revenue", period="month_to_date")
+    (result,) = built(con, [whole], MAY_14).results
+    (first_month,) = built(con, [alone], date(2026, 1, 20)).results
+    assert len(result.queries) == 1 and len(first_month.queries) == 1
+    for one in (result, first_month):
+        dialog = dialog_of(one)
+        assert dialog["which"] == [] and "comparison" not in dialog["text"].lower()
+    assert json.loads(dialog_of(result)["request"][0]) == {
+        "metric": "net_revenue", "where": {}, "period": "last complete month", "from": "2026-04-01",
+        "to": "2026-04-30"}
+
+
 # TC-063
 def test_a_refused_tiles_dialog_says_no_query_ran_and_why(curated):
     tile = Tile(key="MTD", title="Orders, month to date", metric="completed_orders", period="month_to_date")

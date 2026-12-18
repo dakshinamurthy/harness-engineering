@@ -5,6 +5,7 @@ by hand here from the design's "Periods" table; none is taken from dashboard cod
 """
 
 from datetime import date
+from decimal import Decimal
 
 import pytest
 
@@ -58,6 +59,37 @@ def test_quarter_to_date_as_of_14_may():
 ])
 def test_a_to_date_period_is_compared_with_the_same_days_before(kind, as_of, expected):
     assert days(resolve_period(tile(kind), as_of)) == expected
+
+
+# RA-2 (review CR-2): a to-date period that ends its month or quarter is compared with the whole one before
+@pytest.mark.parametrize("kind, as_of, expected, before_label", [
+    ("month_to_date", APRIL_30, (date(2026, 4, 1), date(2026, 4, 30), date(2026, 3, 1), date(2026, 3, 31)),
+     "1 to 31 March 2026"),
+    ("month_to_date", date(2024, 2, 29), (date(2024, 2, 1), date(2024, 2, 29), date(2024, 1, 1), date(2024, 1, 31)),
+     "1 to 31 January 2024"),
+    ("month_to_date", date(2026, 1, 31), (date(2026, 1, 1), date(2026, 1, 31), date(2025, 12, 1), date(2025, 12, 31)),
+     "1 to 31 December 2025"),
+    ("quarter_to_date", date(2026, 6, 30), (date(2026, 4, 1), date(2026, 6, 30), date(2026, 1, 1), date(2026, 3, 31)),
+     "1 January to 31 March 2026"),
+    ("quarter_to_date", date(2026, 12, 31),
+     (date(2026, 10, 1), date(2026, 12, 31), date(2026, 7, 1), date(2026, 9, 30)), "1 July to 30 September 2026"),
+])
+def test_a_to_date_period_that_ends_its_month_or_quarter_is_compared_with_the_whole_one_before(kind, as_of, expected,
+                                                                                              before_label):
+    period = resolve_period(tile(kind), as_of)
+    assert days(period) == expected and period.previous_label == before_label
+    assert (period.kind, period.every) == (kind.replace("_", " "), "")
+
+
+# RA-2: on every other day the same days before, as it was; a month's end is not a quarter's end
+@pytest.mark.parametrize("kind, as_of, before_end", [
+    ("month_to_date", date(2026, 4, 29), date(2026, 3, 29)),
+    ("quarter_to_date", date(2026, 6, 29), date(2026, 3, 29)),
+    ("quarter_to_date", APRIL_30, date(2026, 1, 30)),
+    ("quarter_to_date", date(2026, 5, 31), date(2026, 2, 28)),
+])
+def test_a_to_date_period_that_does_not_end_its_month_or_quarter_keeps_the_same_days(kind, as_of, before_end):
+    assert resolve_period(tile(kind), as_of).previous_end == before_end
 
 
 # TC-021
@@ -136,3 +168,10 @@ def test_the_change_between_a_value_and_the_one_before():
     assert change_between(5, 0) == (5, None)
     assert change_between(5, None) == (None, None)
     assert change_between(7.5, 7.5) == (0.0, 0.0)
+
+
+# Review S-1: exact decimals are worked with like floats, and stay exact
+def test_the_change_between_exact_decimal_values():
+    assert change_between(Decimal("5.5"), Decimal("2")) == (Decimal("3.5"), Decimal("175"))
+    assert change_between(Decimal("5.5"), Decimal("0")) == (Decimal("5.5"), None)
+    assert change_between(Decimal("5.5"), None) == (None, None)

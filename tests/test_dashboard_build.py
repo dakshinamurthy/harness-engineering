@@ -8,6 +8,7 @@ import ast
 import os
 import sys
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -119,6 +120,32 @@ def test_a_missing_or_bad_settings_file_is_a_one_line_config_error(tmp_path, tex
     assert "\n" not in message and all(name in message for name in names)
 
 
+# Review CR-14: "must be a table" names the file for a command that needs a model too
+@pytest.mark.parametrize("text, name", [('lake = "x"\n', "lake"), ("limits = 5\n", "limits")])
+def test_a_section_that_is_not_a_table_names_the_file_for_every_command(monkeypatch, tmp_path, curated_lake, text, name):
+    config_file = dashboard_project(tmp_path, curated_lake)
+    config_file.write_text(text + config_file.read_text().split("[lake]")[0])
+    monkeypatch.setenv(UNSET_KEY, "sk-test-SECRET")
+    expected = f"harness.toml: {name} must be a table, written as [{name}]."
+    for load in (load_settings, load_config):
+        with pytest.raises(ConfigError) as caught:
+            load(config_file)
+        assert str(caught.value) == expected, load.__name__
+
+
+# Review CR-14: the [limits] messages are as they were, with the file's name only where it already was
+def test_a_limits_message_keeps_its_wording_for_each_command(monkeypatch, tmp_path, curated_lake):
+    config_file = dashboard_project(tmp_path, curated_lake)
+    config_file.write_text(config_file.read_text() + "[limits]\nmax_stepz = 4\n")
+    monkeypatch.setenv(UNSET_KEY, "sk-test-SECRET")
+    with pytest.raises(ConfigError) as for_ask:
+        load_config(config_file)
+    with pytest.raises(ConfigError) as for_dashboard:
+        load_settings(config_file)
+    assert str(for_ask.value).startswith("[limits] has unknown settings: max_stepz.")
+    assert str(for_dashboard.value) == f"harness.toml: {for_ask.value}"
+
+
 # TC-003
 def test_the_last_arrival_day_of_a_source_table(curated):
     for day in (MAY_14, APRIL_30):
@@ -218,6 +245,20 @@ def test_values_are_formatted_by_unit():
     assert format_value(12.34, "percent") == "12.3%"
     assert format_value(1234, "count") == "1,234"
     assert format_value(0, "currency") == "0.00"
+
+
+# Review CR-11: a small negative value that rounds to zero is shown without a minus sign
+def test_a_value_that_rounds_to_zero_has_no_minus_sign():
+    from harness.dashboard_page import format_value
+
+    assert format_value(-0.004, "currency") == "0.00"
+    assert format_value(-0.04, "percent") == "0.0%"
+    assert format_value(-0.4, "count") == "0"
+    assert format_value(Decimal("-0.004"), "currency") == "0.00"
+    # A value that does not round to zero keeps its sign and its digits.
+    assert format_value(-0.006, "currency") == "-0.01"
+    assert format_value(-1234.5, "count") == "-1,234"
+    assert format_value(Decimal("1234567.891"), "currency") == "1,234,567.89"
 
 
 # TC-008

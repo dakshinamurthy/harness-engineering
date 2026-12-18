@@ -137,7 +137,10 @@ function flipSwitch(box) {
   rebuildPaste();
 }
 
-// The metric's definition as one line just above the tile's card, so it covers nothing inside a card (A-3).
+// The metric's definition as one line beside the tile's card, never on it (A-3; verify V-2, review CR-5).
+// The rule: just above the card when the whole line fits inside the window there; otherwise just under
+// the card's bottom edge. It is never held inside the window at the cost of lying on its card: a card
+// taller than the window pushes the line out of sight, and scrolling hides it in any case.
 function showDefinition(button) {
   const tip = document.getElementById("definition");
   const card = button.closest("section");
@@ -145,9 +148,10 @@ function showDefinition(button) {
   tip.textContent = button.getAttribute("data-definition");
   tip.hidden = false;
   const box = card.getBoundingClientRect();
-  // Held inside the window: a card in the first row may touch the top, a long line the right edge.
+  // Held inside the window sideways only: a long line may reach the right edge.
   const left = Math.max(EDGE, Math.min(box.left, window.innerWidth - tip.offsetWidth - EDGE));
-  const top = Math.max(EDGE, box.top - tip.offsetHeight - TIP_GAP);
+  const above = box.top - tip.offsetHeight - TIP_GAP;
+  const top = above >= EDGE ? above : box.bottom + TIP_GAP;
   // Two numbers set by name; the policy allows this and blocks a style attribute (security review F-3).
   tip.style.setProperty("left", left + "px");
   tip.style.setProperty("top", top + "px");
@@ -179,6 +183,8 @@ document.addEventListener("click", (event) => {
     return;
   }
   hideDefinition();
+  // Some events land on the document itself, which has no closest() (review CR-16).
+  if (!event.target.closest) return;
   const dialog = event.target.closest("dialog");
   if (!dialog) return;
   if (pressed(event, "copy")) {

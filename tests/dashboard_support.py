@@ -161,7 +161,8 @@ HOSTILE = ['<script>alert(1)</script>', '"><img src=x onerror=alert(1)>', "' onm
            '</pre><a href="https://example.test">x</a>', '</title><base href="//example.test/">', '&lt;b&gt;',
            '-->', '{{7*7}}', "x' OR '1'='1"]
 # Classes whose text the tests read inside a Query pop-up (test-plan.md, "Page contract").
-DIALOG_PARTS = ("sql", "params", "source", "request", "more", "none", "status")
+# "which" (review round, V-1): the words that say which period a query or a table of rows is for.
+DIALOG_PARTS = ("sql", "params", "source", "request", "more", "none", "status", "which")
 
 
 class Dialogs(HTMLParser):

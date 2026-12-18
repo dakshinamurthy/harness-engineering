@@ -1,7 +1,7 @@
 """Renders the dashboard as one HTML page and writes it: the document, the header and the cards.
 
 Design: .sdlc/dashboard-tile/technical-design.md D-4, D-5, D-10, D-16 to D-19; amendments SA-1 to SA-3,
-SA-6, SA-7, PA-5, PA-8, BA-9; spec A-3; ADR 0005.
+SA-6, SA-7, PA-5, PA-8, BA-9, RA-1, RA-3; spec A-3; ADR 0005.
 Every value that enters the page passes through `text`, into element text or a double-quoted attribute
 and nowhere else. The page loads nothing from outside itself: its styles and its one script are copied in
 from the files beside this module, and the script holds no data (D-17). The Query pop-ups are written by
@@ -15,8 +15,8 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
-from harness.dashboard import (FAILED, INCOMPLETE, NO_ROWS, NOT_YET, REFUSED, Dashboard, TileResult, is_ranked,
-                               no_comparison_reason)
+from harness.dashboard import (FAILED, INCOMPLETE, NO_ROWS, NOT_YET, REFUSED, Dashboard, TileResult, change_size,
+                               is_ranked, no_comparison_reason)
 from harness.dashboard_dialogs import dialog, text
 from harness.dashboard_panel import panel_lines
 from harness.metrics import Metric
@@ -57,7 +57,7 @@ def render_page(dashboard: Dashboard, metrics: dict[str, Metric], version: str) 
         *cards,
         "</div>",
         *dialogs,
-        # A-3: the one place a metric's definition is shown; the script fills it and puts it above a card.
+        # A-3: the one place a metric's definition is shown; the script fills it and puts it beside its card.
         '<div class="definition" hidden id="definition" role="tooltip"></div>',
         "</main>",
         "</body>",
@@ -92,10 +92,15 @@ def write_page(root: Path, as_of: date, page: str) -> Path:
 def format_value(value, unit: str) -> str:
     """A metric's value by its unit (R-005): currency with two decimals and no symbol, percent with one, count whole."""
     if unit == "currency":
-        return f"{value:,.2f}"
+        return f"{_rounded(value, 2):,.2f}"
     if unit == "percent":
-        return f"{value:.1f}%"
-    return f"{value:,.0f}"
+        return f"{_rounded(value, 1):.1f}%"
+    return f"{_rounded(value, 0):,.0f}"
+
+
+def _rounded(value, places: int):
+    # Review CR-11: a small negative value rounds to "-0.00"; adding zero drops that sign, as the pop-up's rows do.
+    return round(value, places) + 0
 
 
 def _safe_folder(folder: Path) -> Path:
@@ -109,8 +114,9 @@ def _safe_folder(folder: Path) -> Path:
 
 
 def _block(path: Path) -> str:
-    # Line ends are made the same on every machine, as a browser does before it hashes a block (SA-3).
-    return path.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    # SA-3: line ends must be the same on every machine, as a browser makes them before it hashes a block.
+    # Reading as text already turns every line end into "\n", so nothing more is done here (review CR-10).
+    return path.read_text(encoding="utf-8")
 
 
 def _hash(block: str) -> str:
@@ -159,7 +165,7 @@ def _card(number: int, result: TileResult, metrics: dict[str, Metric], as_of: da
         f'<section class="card" id="{card_id}" data-status="{text(result.status)}" '
         f'aria-labelledby="{card_id}-title"{hidden}>',
         f'<div class="band"><h2 class="title" id="{card_id}-title">{text(result.tile.title)}</h2>'
-        f"{_info_button(result, metrics)}{_rank(result)}</div>",
+        f"{_info_button(result, metrics)}{_rank(result, metrics)}</div>",
         '<div class="body">',
     ]
     if result.value is not None:
@@ -187,11 +193,11 @@ def _info_button(result: TileResult, metrics: dict[str, Metric]) -> str:
             f'aria-describedby="definition" data-definition="{text(metric.description)}">{INFO_ICON}</button>')
 
 
-def _rank(result: TileResult) -> str:
+def _rank(result: TileResult, metrics: dict[str, Metric]) -> str:
     if result.rank is None:
         # Plan decision P-4: a switched-off tile has no number at build. One that would be ranked (the rule of
         # dashboard.rank_results) gets an empty place, which the script numbers when its switch is flipped.
-        waits = not result.tile.enabled and is_ranked(result)
+        waits = not result.tile.enabled and is_ranked(result, metrics)
         return '<span class="rank"></span>' if waits else ""
     words = f"#{result.rank} · largest change" if result.rank == 1 else f"#{result.rank}"
     return f'<span class="rank">{text(words)}</span>'
@@ -199,16 +205,18 @@ def _rank(result: TileResult) -> str:
 
 def _change_lines(result: TileResult, metric: Metric) -> list[str]:
     """The change badge and what the change is measured against (R-005)."""
-    if result.percent_change is None:
+    # The one rule for what the badge shows, shared with the ranking (RA-1, RA-3).
+    size = change_size(result, metric)
+    if size is None:
         return [f'<p class="change flat">no comparison · {text(no_comparison_reason(result))}</p>']
     versus = f'<p class="versus">vs {text(result.period.previous_label)}</p>'
-    if result.change == 0:
-        # PA-5: no arrow and no better or worse for a change of exactly zero.
+    if size == 0:
+        # PA-5, RA-1: no arrow and no better or worse for a change that would read 0.0.
         return ['<p class="change flat">no change</p>', versus]
     rose = result.change > 0
     # A-2: a rate's change is the difference in points, not a percent of a percent.
-    size = f"{abs(result.change):.1f} points" if metric.unit == "percent" else f"{abs(result.percent_change):.1f}%"
-    words, tone = f"{'▲' if rose else '▼'} {size}", "flat"
+    unit = " points" if metric.unit == "percent" else "%"
+    words, tone = f"{'▲' if rose else '▼'} {size:.1f}{unit}", "flat"
     if metric.good_when:
         better = rose == (metric.good_when == "up")
         words, tone = f"{words} · {'better' if better else 'worse'}", "good" if better else "bad"

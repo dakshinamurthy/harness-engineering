@@ -95,7 +95,8 @@ phases:
     status: "run 1 done; the user's checks M-10 and M-11 open"
     run_1: { date: 2026-12-18, commit: 21b8f2c, by: orchestrator, asked: { by: user, verbatim: "Run verify" }, suite: "1558 passed", command: "both dates exit 0 with no key; harness form works", manual: "M-01 to M-07 and M-09 pass (parts of M-01, M-03, M-09 not run); M-08 part-checked; M-10 and M-11 are the user's", findings: ["V-1 minor: to-date pop-up tables unlabelled", "V-2 minor: tooltip covers the title band when the card touches the top of the window"], lake: "as_of=2026-04-30.duckdb rebuilt in the main checkout first", report: "verify/run-1/report.md" }
   review:
-    status: "reviewed; fix round in progress"
+    status: "reviewed; fix round committed"
+    fix_round: { built_by: "subagent", suite: "1594 passed", arbiter: "8 inside, 1 edge (copied labels), no violation", open: "what Copy query copies on a two-query tile: asked once, not answered, left as built" }
     date: 2026-12-18
     by: "subagent on a different model (opus); the code was written on fable"
     asked: { by: user, verbatim: "Run the code review" }

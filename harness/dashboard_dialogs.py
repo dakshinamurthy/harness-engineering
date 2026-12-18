@@ -1,6 +1,7 @@
 """The Query pop-up of each tile, and the one function every value passes through to enter the page.
 
-Design: .sdlc/dashboard-tile/technical-design.md D-12, D-14, D-17, D-24, SA-2, BA-9, BA-10; spec R-009; ADR 0005.
+Design: .sdlc/dashboard-tile/technical-design.md D-12, D-14, D-17, D-24, SA-2, BA-9, BA-10, RA-4; spec R-009;
+ADR 0005.
 Each pop-up is complete HTML at build time: the SQL and parameters are the ones recorded when the query ran,
 never rebuilt. `text` lives here because this module is the lowest of the three that write the page
 (dashboard_page and dashboard_panel import it), so there is one copy of it (SA-2).
@@ -52,16 +53,30 @@ def _query_lines(result: TileResult, curated_name: str, state_heading: str) -> l
     if not result.queries:
         reason = ": ".join(part for part in (state_heading, result.message) if part)
         return [f'<p class="none">No query ran for this tile. {text(reason)}</p>']
+    labels = _query_labels(result)
     # The query texts sit together in one element, so the script can copy them as one piece.
     lines = ["<h3>Query</h3>", '<div class="queries">']
-    for query in result.queries:
-        lines.append(f'<pre class="sql">{text(query.sql)}</pre>')
-        lines.append(f'<pre class="params">Parameters: {text(_as_json(query.params))}</pre>')
+    for label, query in zip(labels, result.queries):
+        lines += [*label, f'<pre class="sql">{text(query.sql)}</pre>',
+                  f'<pre class="params">Parameters: {text(_as_json(query.params))}</pre>']
     # D-24: the curated file's name only; its folder never reaches the page.
     lines += ["</div>", f'<p>Source: <span class="source">{text(curated_name)}</span></p>']
-    for query in result.queries:
-        lines += _rows_table(query)
+    for label, query in zip(labels, result.queries):
+        lines += [*label, *_rows_table(query)]
     return [*lines, f'<p class="rounded">{text(ROUNDED)}</p>']
+
+
+def _query_labels(result: TileResult) -> list[list[str]]:
+    """For each query that ran, the line saying which days it is for; no line for a tile's only query.
+
+    RA-4 (verify V-1, review CR-4): a to-date tile runs two queries, and nothing else in the pop-up
+    says in words which one is the comparison. The same line stands over each query and over its rows.
+    """
+    if len(result.queries) < 2:
+        return [[] for _ in result.queries]
+    period = result.period
+    return [[f'<p class="which">{text(words)}</p>']
+            for words in (f"The period: {period.label}", f"The comparison: {period.previous_label}")]
 
 
 def _rows_table(query: QueryResult) -> list[str]:
@@ -92,6 +107,10 @@ def _request_words(result: TileResult) -> str:
     if result.period is not None:
         period = result.period
         request |= {"period": period.kind, "from": period.start.isoformat(), "to": period.end.isoformat()}
+        if len(result.queries) > 1:
+            # RA-4 (review CR-4): the days the second query asked for, so the request names both sets of dates.
+            request["comparison"] = {"from": period.previous_start.isoformat(),
+                                     "to": period.previous_end.isoformat()}
     return _as_json(request, indent=2)
 
 

@@ -84,6 +84,8 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin:
   dialog h2 { margin: -0.75rem -0.75rem 0.75rem; }
 }
 dialog .rounded { color: var(--ui-muted); }
+/* Review round (V-1): the line saying which days a query or a table of rows is for. */
+dialog .which { margin: 0.75rem 0 0.25rem; font-weight: 600; }
 /* T-005: the Configure panel, the info icon and the one-line definition above a card (R-007, A-3). */
 .sub { margin-bottom: 0.75rem; }
 .tools { margin: 0 0 1.5rem; }

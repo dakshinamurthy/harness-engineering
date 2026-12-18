@@ -392,7 +392,7 @@ enabled = false
 | Key | What it does |
 |---|---|
 | `metric` | Required. A metric name from `metrics.toml`. |
-| `title` | With a title the entry is an extra tile. Without one it changes that metric's automatic tile. At most 80 characters. |
+| `title` | With a title the entry is an extra tile. Without one it changes that metric's automatic tile. It holds printable characters only, at most 80. |
 | `where` | Slices to hold the metric to, as in a `query_metric` request. |
 | `period` | `last_complete_month` (the default), `last_complete_quarter`, `month_to_date` or `quarter_to_date`. |
 | `from`, `to` | Fixed dates, quoted, `"YYYY-MM-DD"`; both together, and not with `period`. Compared with the period before only when they are one whole month or quarter. |

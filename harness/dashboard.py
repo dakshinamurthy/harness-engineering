@@ -1,8 +1,9 @@
 """Computes the dashboard: one result per tile, every number from the metric layer.
 
-Design: .sdlc/dashboard-tile/technical-design.md D-1, D-3, D-4, D-6, D-8, SA-4, PA-1, PA-2, PA-4 to PA-9;
-ADR 0005; spec N-2, N-4. This module writes no query of its own and opens nothing: the caller hands it a read-only
-connection. It returns plain data, so tests assert on numbers and the page module only formats them.
+Design: .sdlc/dashboard-tile/technical-design.md D-1, D-3, D-4, D-6, D-8, SA-4, PA-1, PA-2, PA-4 to PA-9,
+RA-1, RA-3; ADR 0005; spec N-2, N-4. This module writes no query of its own and opens nothing: the caller
+hands it a read-only connection. It returns plain data, so tests assert on numbers and the page module only
+formats them.
 """
 
 import sys
@@ -12,8 +13,8 @@ from itertools import count
 
 from harness import metric_data
 from harness.config import Limits
-from harness.dashboard_periods import LAST_COMPLETE_MONTH, LAST_COMPLETE_QUARTER, Period, resolve_period
-from harness.dashboard_tiles import Tile, automatic_tile, changes_automatic_tile
+from harness.dashboard_periods import Period, resolve_period
+from harness.dashboard_tiles import LAST_COMPLETE_PERIODS, Tile, automatic_tile, changes_automatic_tile
 from harness.lake import START
 from harness.metric_query import check_request, run_metric
 from harness.metrics import Metric
@@ -101,19 +102,19 @@ def build_dashboard(con, tiles: list[Tile], metrics: dict[str, Metric], context:
     # D-15: the day is read by the metric layer's module, for a table name that module holds.
     last_arrival = metric_data.last_arrival(con, metric_data.SOURCE_TABLES["fact_orders"])
     return Dashboard(as_of=context.as_of, last_arrival=last_arrival, curated_name=context.curated_name,
-                     results=rank_results(results),
+                     results=rank_results(results, metrics),
                      ignored=tuple(sorted(ignored, key=lambda entry: entry.position)))
 
 
-def rank_results(results: list[TileResult]) -> tuple[TileResult, ...]:
+def rank_results(results: list[TileResult], metrics: dict[str, Metric]) -> tuple[TileResult, ...]:
     """Display order (R-006, D-6): ranked tiles by size of percent change, then the rest as configured."""
     # sorted() keeps the configured order of equal sizes.
-    ranked = sorted((result for result in results if is_ranked(result)),
+    ranked = sorted((result for result in results if is_ranked(result, metrics)),
                     key=lambda result: -abs(result.percent_change))
     # Plan decision P-4: a switched-off tile keeps its place in the order, and the numbers count shown tiles only.
     numbers = count(1)
     numbered = [replace(result, rank=next(numbers)) if result.tile.enabled else result for result in ranked]
-    return (*numbered, *(result for result in results if not is_ranked(result)))
+    return (*numbered, *(result for result in results if not is_ranked(result, metrics)))
 
 
 def problem_count(results) -> int:
@@ -129,7 +130,8 @@ def change_between(value, previous) -> tuple:
     if previous is None:
         return None, None
     change = value - previous
-    return change, (100.0 * change / previous if previous else None)
+    # Review S-1: a whole-number 100, so exact decimals from the data divide like floats do.
+    return change, (100 * change / previous if previous else None)
 
 
 def no_comparison_reason(result: TileResult) -> str:
@@ -143,9 +145,24 @@ def no_comparison_reason(result: TileResult) -> str:
     return f"{period.previous_label} was zero"
 
 
-def is_ranked(result: TileResult) -> bool:
+def change_size(result: TileResult, metric: Metric):
+    """The size of the change as the badge shows it, to one decimal; None when there is no change to show.
+
+    A-2: a rate's change is the difference in points, any other metric's is the percent change.
+    RA-3: so a rate that was zero before still has a size, and any other metric that was zero has none.
+    RA-1: a size of 0 reads "no change" and is not ranked; the badge and the ranking both ask here,
+    so they cannot disagree about what "would display as 0.0" means.
+    """
+    shown = result.change if metric.unit == "percent" else result.percent_change
+    return None if shown is None else round(abs(shown), 1)
+
+
+def is_ranked(result: TileResult, metrics: dict[str, Metric]) -> bool:
     # R-006: only a complete period with a percent change has a size to be ordered by.
-    return result.status == OK and result.percent_change is not None
+    if result.status != OK or result.percent_change is None:
+        return False
+    # RA-1: a tile that reads "no change" has not moved, so it takes no rank.
+    return change_size(result, metrics[result.tile.metric]) != 0
 
 
 def _entry_problem(con, tile: Tile, metrics: dict[str, Metric], as_of: date) -> str:
@@ -166,7 +183,7 @@ def _tile_result(con, tile: Tile, metrics: dict[str, Metric], context: BuildCont
     period = None
     try:
         period = resolve_period(tile, context.as_of)
-        if _nothing_complete_yet(period):
+        if _nothing_complete_yet(tile, period):
             return TileResult(tile, period, NOT_YET, message=f"No complete {period.every} yet")
         return _answered(tile, period, _run_requests(con, _requests(tile, period), metrics, context))
     except QueryRejected as error:
@@ -178,9 +195,12 @@ def _tile_result(con, tile: Tile, metrics: dict[str, Metric], context: BuildCont
         return _failed(tile, period, error)
 
 
-def _nothing_complete_yet(period: Period) -> bool:
+def _nothing_complete_yet(tile: Tile, period: Period) -> bool:
+    # Review CR-9: decided from what the tile asks for, never from the words the page shows for a period.
+    # A tile with fixed dates carries the default period name, so its dates are looked at first.
+    last_complete = not tile.start and tile.period in LAST_COMPLETE_PERIODS
     # PA-2: the first day of data is the lake's own constant, not written again here.
-    return period.kind in (LAST_COMPLETE_MONTH, LAST_COMPLETE_QUARTER) and period.start < START
+    return last_complete and period.start < START
 
 
 def _requests(tile: Tile, period: Period) -> list[dict]:

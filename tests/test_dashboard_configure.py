@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+import harness.dashboard_panel
 from harness.dashboard import Dashboard, TileResult
 from harness.dashboard_page import render_page
 from harness.dashboard_tiles import Tile, load_tiles
@@ -354,6 +355,28 @@ def test_the_script_works_the_switches_and_the_tooltip_without_building_markup()
     # Only the two places the tooltip is put at are ever set as a style, and only by name.
     assert sorted(re.findall(r'style\.setProperty\("([a-z]+)"', SCRIPT)) == ["left", "top"]
     assert SCRIPT.count("style.") == 2 and "setAttribute(\"style" not in SCRIPT
+
+
+# V-2 (review CR-5): the definition is put above its card, or under the card's bottom edge, never on the card
+def test_the_script_never_puts_the_definition_on_its_own_card():
+    assert "const above = box.top - tip.offsetHeight - TIP_GAP;" in SCRIPT
+    assert "const top = above >= EDGE ? above : box.bottom + TIP_GAP;" in SCRIPT
+    # The old rule held the line inside the window even when that put it on the card.
+    assert "Math.max(EDGE, box.top" not in SCRIPT
+
+
+# Review CR-16: both places that ask an event's target for an element first make sure it can answer
+def test_the_script_guards_every_use_of_closest_on_an_events_target():
+    assert SCRIPT.count("event.target.closest(") == 2
+    assert SCRIPT.count("if (!event.target.closest) return") == 2
+
+
+# Review CR-8: the panel module offers the panel and nothing else
+def test_the_panel_module_has_one_public_function():
+    public = [name for name, value in vars(harness.dashboard_panel).items()
+              if callable(value) and getattr(value, "__module__", "") == "harness.dashboard_panel"
+              and not name.startswith("_")]
+    assert public == ["panel_lines"]
 
 
 # P-4: a tile that is off but would be ranked has an empty place for its number
