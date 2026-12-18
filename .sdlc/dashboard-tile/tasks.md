@@ -51,7 +51,7 @@ graph LR
 |----|-------|-----------|------|------|-------|--------|
 | T-001 | `python -m pydantic_agent dashboard` writes a page with a tile for every metric, with no model, key or network | None | 1 | M | backend | done |
 | T-002 | Each tile shows its change, its state and its rank; a tile that fails never stops the rest | T-001 | 2 | M | backend | done |
-| T-003 | `dashboard.toml` adds, changes and switches off tiles; an invalid entry is ignored and reported, a bad file stops the build | T-002 | 3 | M | backend | pending |
+| T-003 | `dashboard.toml` adds, changes and switches off tiles; an invalid entry is ignored and reported, a bad file stops the build | T-002 | 3 | M | backend | done |
 | T-004 | The Query pop-up shows the query that ran; the page is locked down | T-003 | 4 | M | backend | pending |
 | T-005 | Configure switches with paste lines, the info icon, the README | T-004 | 5 | M | backend | pending |
 
@@ -197,7 +197,7 @@ Notes for later tasks: E2E-011 hands its two extra tiles to the command by repla
 | Field | Value |
 |:------|:------|
 | **Blocked by** | T-002 |
-| **Status** | pending |
+| **Status** | done |
 | **Size** | M |
 | **Stack** | backend |
 | **Test cases (written first)** | E2E-007, E2E-008, E2E-009, TC-040 to TC-049, TC-SEC-05, TC-SEC-06 |
@@ -212,17 +212,17 @@ Notes for later tasks: E2E-011 hands its two extra tiles to the command by repla
 The user writes `[[tile]]` entries and builds again. An entry with a title is an extra tile; one without changes its metric's automatic tile; `enabled = false` hides a tile and the header counts it out. An invalid entry is ignored: it gets no tile, the command prints one line with its position and the reason, and the page says how many entries were ignored. A file that is bad as a whole stops the build with one line and exit 2, and an earlier page stays.
 
 **Acceptance criteria:**
-- [ ] `load_tiles` reads `dashboard.toml` when it exists: automatic tiles in `metrics.toml` order (changed in place by an untitled entry), then extras in file order. Other top-level tables are ignored.
-- [ ] Whole-file problems raise `ConfigError`, printed as one line naming the file, exit 2: not TOML (with the line), not UTF-8, cannot be read, over 256 KB (checked before parsing), `tile` not a list of tables, more than 50 tiles with the automatic ones (every `[[tile]]` entry counts, valid or not; checked before the first query).
-- [ ] An entry is invalid, and ignored, when it has: an unknown key, a wrong type, a missing or unknown metric, an unknown slice or a value its slice does not hold, a bad period (unknown name, `period` with `from`, `from` without `to`, dates `check_request` refuses), a title that is empty, over 80 characters after trimming, or not printable, or when it is a second untitled entry for one metric (PA-1).
-- [ ] Order of checks per entry, fixed: the entry's own checks, then `check_request`, and only if it returns "" then `value_problem`. The first problem ends that entry. `value_problem` is never called for an entry refused before it (spy). Only an entry that passes all three reaches `run_metric`; what `run_metric` then refuses is a tile state (`refused`), not an ignored entry.
-- [ ] Types are checked with `type(x) is`: `metric`, `title`, `period`, `from`, `to` are `str`; `enabled` is `bool`. A TOML date or date-time for `from` or `to` is invalid. `where` is left to `check_request`. No `str()` on a value of unknown type.
-- [ ] An ignored entry is not a tile and not a problem: no card, no switch, not in the tile count, not in the problem count. An invalid untitled entry leaves its metric's automatic tile as it was. There is no status `bad_entry` and no text "Tile could not be built" anywhere.
-- [ ] The command prints one stderr line per ignored entry, in file order: the version's name, the entry's position (entry 1 is the first `[[tile]]`) and the reason. Any key or value echoed passes through `metric_data.show`; the line holds no raw control character. Exit stays 0.
-- [ ] The page holds one element (id `ignored`) reading "1 entry in dashboard.toml was ignored" or "N entries in dashboard.toml were ignored"; it is absent when none was. No text from an ignored entry is written into the page.
-- [ ] A switched-off tile is computed and written into the page with `hidden` (D-4). The header reads "N of M tiles shown". The ranks written at build count visible tiles only.
-- [ ] A `where` value holding a quote or SQL reaches no query (TC-048).
-- [ ] The whole suite is green; CK-3 is empty.
+- [x] `load_tiles` reads `dashboard.toml` when it exists: automatic tiles in `metrics.toml` order (changed in place by an untitled entry), then extras in file order. Other top-level tables are ignored. *(After the extras, the returned list also holds each entry that is not well formed, as a `Tile` carrying only its `position` and `problem`; `build_dashboard` turns those into `Dashboard.ignored` and never builds them.)*
+- [x] Whole-file problems raise `ConfigError`, printed as one line naming the file, exit 2: not TOML (with the line), not UTF-8, cannot be read, over 256 KB (checked before parsing), `tile` not a list of tables, more than 50 tiles with the automatic ones (every `[[tile]]` entry counts, valid or not; checked before the first query).
+- [x] An entry is invalid, and ignored, when it has: an unknown key, a wrong type, a missing or unknown metric, an unknown slice or a value its slice does not hold, a bad period (unknown name, `period` with `from`, `from` without `to`, dates `check_request` refuses), a title that is empty, over 80 characters after trimming, or not printable, or when it is a second untitled entry for one metric (PA-1).
+- [x] Order of checks per entry, fixed: the entry's own checks, then `check_request`, and only if it returns "" then `value_problem`. The first problem ends that entry. `value_problem` is never called for an entry refused before it (spy). Only an entry that passes all three reaches `run_metric`; what `run_metric` then refuses is a tile state (`refused`), not an ignored entry.
+- [x] Types are checked with `type(x) is`: `metric`, `title`, `period`, `from`, `to` are `str`; `enabled` is `bool`. A TOML date or date-time for `from` or `to` is invalid. `where` is left to `check_request`. No `str()` on a value of unknown type.
+- [x] An ignored entry is not a tile and not a problem: no card, no switch, not in the tile count, not in the problem count. An invalid untitled entry leaves its metric's automatic tile as it was. There is no status `bad_entry` and no text "Tile could not be built" anywhere.
+- [x] The command prints one stderr line per ignored entry, in file order: the version's name, the entry's position (entry 1 is the first `[[tile]]`) and the reason. Any key or value echoed passes through `metric_data.show`; the line holds no raw control character. Exit stays 0.
+- [x] The page holds one element (id `ignored`) reading "1 entry in dashboard.toml was ignored" or "N entries in dashboard.toml were ignored"; it is absent when none was. No text from an ignored entry is written into the page.
+- [x] A switched-off tile is computed and written into the page with `hidden` (D-4). The header reads "N of M tiles shown". The ranks written at build count visible tiles only.
+- [x] A `where` value holding a quote or SQL reaches no query (TC-048).
+- [x] The whole suite is green; CK-3 is empty.
 
 **Likely files:**
 - `harness/dashboard_tiles.py` - reading and checking the file; the entries it ignores, with position and reason
@@ -230,7 +230,15 @@ The user writes `[[tile]]` entries and builds again. An entry with a title is an
 - `harness/dashboard_page.py` - hidden tiles, the count, the ignored-entries line
 - `harness/__main__.py` - printing the ignored-entry lines
 
-**Files changed:** *(filled in by the build phase)*
+**Files changed:**
+- `harness/dashboard_tiles.py` - reads and checks `dashboard.toml`: the whole-file problems (`ConfigError`), the entry's own checks, `Tile.position`, `automatic_tile` and `changes_automatic_tile` (public, used by the build), `FROM_FILE`
+- `harness/dashboard.py` - `IgnoredEntry`, `Dashboard.ignored`; `check_request` then `value_problem` for each entry before its tile is built; an invalid untitled entry falls back to the automatic tile (P-8); ranks number the shown tiles only (P-4)
+- `harness/dashboard_page.py` - the `hidden` attribute on a switched-off tile; the element `ignored` under the header
+- `harness/__main__.py` - one line per ignored entry on the error stream; `_build_dashboard_page` returns the `Dashboard`
+- `tests/test_dashboard_tiles.py` (new) - E2E-007 to E2E-009, TC-040 to TC-049, TC-SEC-05, TC-SEC-06 (32 tests)
+- `tests/test_dashboard_states.py` - E2E-011 only: its two extra tiles now come from a real `dashboard.toml` instead of a replaced `load_tiles` (T-002's note; asked for by the orchestrator). Its assertions are unchanged. This file is outside the footprint written above.
+
+Notes for later tasks: `tests/dashboard_support.py` did not need to change. A switched-off tile that would be ranked keeps its place in the order but has no `rank` element at build; T-005's script has to number it when its switch is flipped (the rule is `status == ok` with a percent change, private in `harness/dashboard.py`). The element `ignored` sits under the header until T-005 moves it into the Configure panel. TC-048 checks the requests and the SQL of every query; the parameters are recorded from T-004 on. A problem tile that is switched off is still counted in "N tiles have a problem". File sizes: `dashboard.py` 240, `dashboard_page.py` 207, `dashboard_tiles.py` 176, `__main__.py` 237.
 
 ---
 

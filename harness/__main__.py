@@ -12,7 +12,7 @@ from harness.compare import CompareError, check_comparable, compare, read_scorec
 from harness.compare_read import clean
 from harness.compare_text import render
 from harness.config import ConfigError, load_config, load_settings
-from harness.dashboard import BuildContext, build_dashboard, problem_count
+from harness.dashboard import BuildContext, Dashboard, build_dashboard, problem_count
 from harness.dashboard_tiles import load_tiles
 from harness.evals import EvalSetupError, run_evals
 from harness.lake import LakeError, build_lake, curated_file, parse_as_of
@@ -22,6 +22,8 @@ from harness.warehouse import build_warehouse
 
 # Longest printed explanation (security F-1): one or two sentences fit with room to spare.
 EXPLANATION_WIDTH = 600
+# Longest line for an ignored dashboard.toml entry: the metric layer's longest sentence names every metric.
+IGNORED_ENTRY_WIDTH = 600
 
 
 def _parser(name: str) -> argparse.ArgumentParser:
@@ -123,7 +125,7 @@ def _init_lake(name: str, lake_root: Path, as_of_text: str) -> int:
 def _dashboard(name: str, args) -> int:
     """Write the dashboard page and print its path (dashboard-tile command contract)."""
     try:
-        page_file, problems = _build_dashboard_page(name, args)
+        page_file, dashboard = _build_dashboard_page(name, args)
     except ConfigError as error:
         print(f"{name}: error: {error}", file=sys.stderr)
         return 2
@@ -136,15 +138,21 @@ def _dashboard(name: str, args) -> int:
         # state on the page, and harness/dashboard.py prints a failure's detail where it catches it (N-4).
         print(f"{name}: error: {type(error).__name__}: {error}".replace("\n", " "), file=sys.stderr)
         return 1
+    for entry in dashboard.ignored:
+        # PA-1, PA-9: one line per ignored entry, on the error stream so the first line of output stays the
+        # page's path. The reason can echo the file's own text, so it is cleaned and cut (security review F-4).
+        line = f"{name}: dashboard.toml entry {entry.position} ignored: {entry.reason}"
+        print(clean(line, limit=IGNORED_ENTRY_WIDTH), file=sys.stderr)
     print(page_file)
+    problems = problem_count(dashboard.results)
     if problems:
         # PA-4: after the path, so the first line of output stays the page's path (R-001); still exit 0 (R-008).
         print("1 tile has a problem" if problems == 1 else f"{problems} tiles have a problem")
     return 0
 
 
-def _build_dashboard_page(name: str, args) -> tuple[Path, int]:
-    """Build and write the page; returns its path and how many tiles have a problem."""
+def _build_dashboard_page(name: str, args) -> tuple[Path, Dashboard]:
+    """Build and write the page; returns its path and what was built."""
     # Settings only (D-2): no model profile is resolved and no key is read; --model is ignored.
     settings = load_settings(args.config)
     # Parsed before any path is built, so only a date object reaches the file name (SA-6).
@@ -159,7 +167,7 @@ def _build_dashboard_page(name: str, args) -> tuple[Path, int]:
     finally:
         con.close()
     page_file = dashboard_page.write_page(settings.root, as_of, dashboard_page.render_page(dashboard, metrics, name))
-    return page_file, problem_count(dashboard.results)
+    return page_file, dashboard
 
 
 def _ask(version: AgentVersion, config, question: str, as_of_text: str) -> int:

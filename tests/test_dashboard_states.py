@@ -474,6 +474,14 @@ def test_the_problem_count_leaves_out_incomplete_and_not_yet_tiles():
     assert problem_count([made("Refused", "refused"), made("Empty", "no_rows"), made("Failed", "failed")]) == 3
 
 
+# BA-8 (the user, 2026-12-18): the count covers only tiles that are shown.
+def test_the_problem_count_leaves_out_switched_off_tiles():
+    refused = made("Refused", "refused")
+    switched_off = TileResult(tile=Tile(key="Off", title="Off", metric="net_revenue", enabled=False), period=APRIL,
+                              status="failed", value=None, change=None, percent_change=None)
+    assert problem_count([refused, switched_off]) == 1
+
+
 # TC-034: one refused tile, through the command
 def test_one_refused_tile_prints_one_tile_has_a_problem(monkeypatch, project, capsys):
     failing_for(monkeypatch, {"all_orders": QueryRejected("No orders have arrived.")})
@@ -524,10 +532,11 @@ def test_a_page_as_of_20_january_has_no_complete_month_yet(monkeypatch, tmp_path
     (project / "harness.toml").write_text(f'{PROFILE}[lake]\nroot = "{january_lake.parent.parent}"\n')
     monkeypatch.delenv(UNSET_KEY, raising=False)
     monkeypatch.chdir(project)
-    # dashboard.toml is read from T-003 on; until then the two extra tiles are handed to the command here.
-    extras = [a_tile("completed_orders", "month_to_date", title="Completed orders, month to date"),
-              a_tile("average_order_value", "last_complete_quarter", title="Average order value, by quarter")]
-    monkeypatch.setattr("harness.__main__.load_tiles", lambda path, metrics: [*load_tiles(path, metrics), *extras])
+    (project / "dashboard.toml").write_text(
+        '[[tile]]\nmetric = "completed_orders"\ntitle = "Completed orders, month to date"\n'
+        'period = "month_to_date"\n\n'
+        '[[tile]]\nmetric = "average_order_value"\ntitle = "Average order value, by quarter"\n'
+        'period = "last_complete_quarter"\n', encoding="utf-8")
     assert run_command(monkeypatch, "dashboard", "--as-of", "2026-01-20") == 0
     printed = capsys.readouterr()
     assert printed.out.splitlines() == [str(built_page(project, JANUARY_20))] and printed.err == ""

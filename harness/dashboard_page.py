@@ -1,7 +1,7 @@
 """Renders the dashboard as one HTML page and writes it.
 
-Design: .sdlc/dashboard-tile/technical-design.md D-5, D-10, D-16, D-18; amendments SA-2, SA-6, SA-7, PA-5, PA-8;
-ADR 0005.
+Design: .sdlc/dashboard-tile/technical-design.md D-4, D-5, D-10, D-16, D-18; amendments SA-2, SA-6, SA-7, PA-1,
+PA-5, PA-8; ADR 0005.
 Every value that enters the page passes through `_text`, into element text or a double-quoted attribute
 and nowhere else. The page loads nothing from outside itself: its styles are copied in from the file
 beside this module.
@@ -15,6 +15,7 @@ from pathlib import Path
 
 from harness.dashboard import (FAILED, INCOMPLETE, NO_ROWS, NOT_YET, REFUSED, Dashboard, TileResult,
                                no_comparison_reason)
+from harness.dashboard_tiles import FROM_FILE
 from harness.metrics import Metric
 
 STYLES_FILE = Path(__file__).with_name("dashboard_page.css")
@@ -41,6 +42,7 @@ def render_page(dashboard: Dashboard, metrics: dict[str, Metric], version: str) 
         "<main>",
         "<h1>Business dashboard</h1>",
         _header(dashboard, version),
+        *_ignored_lines(dashboard),
         '<div class="grid">',
         *cards,
         "</div>",
@@ -127,12 +129,24 @@ def _header(dashboard: Dashboard, version: str) -> str:
             f"built by <code>{_text(command)}</code></p>")
 
 
+def _ignored_lines(dashboard: Dashboard) -> list[str]:
+    """How many dashboard.toml entries were left off the page (PA-1); nothing an ignored entry wrote is shown."""
+    ignored = len(dashboard.ignored)
+    if not ignored:
+        return []
+    words = (f"1 entry in {FROM_FILE} was ignored" if ignored == 1
+             else f"{ignored} entries in {FROM_FILE} were ignored")
+    return [f'<p class="sub" id="ignored">{_text(words)}</p>']
+
+
 def _card(number: int, result: TileResult, metrics: dict[str, Metric], as_of: date) -> str:
     # SA-1: ids come from the tile's position, never from its title or metric.
     card_id = _text(f"t{number}")
+    # D-4: a switched-off tile is in the page with its numbers, only not shown.
+    hidden = "" if result.tile.enabled else " hidden"
     lines = [
         f'<section class="card" id="{card_id}" data-status="{_text(result.status)}" '
-        f'aria-labelledby="{card_id}-title">',
+        f'aria-labelledby="{card_id}-title"{hidden}>',
         f'<div class="band"><h2 class="title" id="{card_id}-title">{_text(result.tile.title)}</h2>'
         f"{_rank(result)}</div>",
         '<div class="body">',

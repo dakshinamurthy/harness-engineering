@@ -1,20 +1,21 @@
 """Computes the dashboard: one result per tile, every number from the metric layer.
 
-Design: .sdlc/dashboard-tile/technical-design.md D-1, D-3, D-6, D-8, SA-4, PA-2, PA-4 to PA-8; ADR 0005;
-spec N-2, N-4. This module writes no query of its own and opens nothing: the caller hands it a read-only
+Design: .sdlc/dashboard-tile/technical-design.md D-1, D-3, D-4, D-6, D-8, SA-4, PA-1, PA-2, PA-4 to PA-9;
+ADR 0005; spec N-2, N-4. This module writes no query of its own and opens nothing: the caller hands it a read-only
 connection. It returns plain data, so tests assert on numbers and the page module only formats them.
 """
 
 import sys
 from dataclasses import dataclass, replace
 from datetime import date
+from itertools import count
 
 from harness import metric_data
 from harness.config import Limits
 from harness.dashboard_periods import LAST_COMPLETE_MONTH, LAST_COMPLETE_QUARTER, Period, resolve_period
-from harness.dashboard_tiles import Tile
+from harness.dashboard_tiles import Tile, automatic_tile, changes_automatic_tile
 from harness.lake import START
-from harness.metric_query import run_metric
+from harness.metric_query import check_request, run_metric
 from harness.metrics import Metric
 from harness.sql_runner import QueryRejected, QueryResult
 
@@ -53,14 +54,24 @@ class TileResult:
 
 
 @dataclass(frozen=True)
+class IgnoredEntry:
+    """A dashboard.toml entry that is not well formed: it gets no tile and is reported (PA-1)."""
+    # 1 for the first [[tile]] in the file.
+    position: int
+    reason: str
+
+
+@dataclass(frozen=True)
 class Dashboard:
     as_of: date
     # D-8: the orders' last arrival day, the day the tiles' own notes name.
     last_arrival: date | None
     # D-24: the curated file's name only; its folder never reaches the page.
     curated_name: str
-    # In display order.
+    # In display order; a switched-off tile is computed too and written into the page hidden (D-4).
     results: tuple[TileResult, ...]
+    # PA-9: in file order. Some entries are only found invalid here, against the as-of date and the data.
+    ignored: tuple[IgnoredEntry, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -72,12 +83,26 @@ class BuildContext:
 
 
 def build_dashboard(con, tiles: list[Tile], metrics: dict[str, Metric], context: BuildContext) -> Dashboard:
-    """One result per tile, largest change first, read through `con` (a read-only connection)."""
-    results = rank_results([_tile_result(con, tile, metrics, context) for tile in tiles])
+    """One result per well-formed tile, largest change first, read through `con` (a read-only connection)."""
+    results, ignored = [], []
+    for tile in tiles:
+        try:
+            problem = _entry_problem(con, tile, metrics, context.as_of)
+        except Exception as error:  # I-12: an error while checking one entry is that tile's own state.
+            results.append(_failed(tile, None, error))
+            continue
+        if problem:
+            ignored.append(IgnoredEntry(tile.position, problem))
+            if not changes_automatic_tile(tile):
+                continue
+            # Plan decision P-8: an invalid entry without a title leaves its metric's automatic tile as it was.
+            tile = automatic_tile(tile.metric)
+        results.append(_tile_result(con, tile, metrics, context))
     # D-15: the day is read by the metric layer's module, for a table name that module holds.
     last_arrival = metric_data.last_arrival(con, metric_data.SOURCE_TABLES["fact_orders"])
     return Dashboard(as_of=context.as_of, last_arrival=last_arrival, curated_name=context.curated_name,
-                     results=results)
+                     results=rank_results(results),
+                     ignored=tuple(sorted(ignored, key=lambda entry: entry.position)))
 
 
 def rank_results(results: list[TileResult]) -> tuple[TileResult, ...]:
@@ -85,13 +110,18 @@ def rank_results(results: list[TileResult]) -> tuple[TileResult, ...]:
     # sorted() keeps the configured order of equal sizes.
     ranked = sorted((result for result in results if _is_ranked(result)),
                     key=lambda result: -abs(result.percent_change))
-    numbered = [replace(result, rank=number) for number, result in enumerate(ranked, start=1)]
+    # Plan decision P-4: a switched-off tile keeps its place in the order, and the numbers count shown tiles only.
+    numbers = count(1)
+    numbered = [replace(result, rank=next(numbers)) if result.tile.enabled else result for result in ranked]
     return (*numbered, *(result for result in results if not _is_ranked(result)))
 
 
 def problem_count(results) -> int:
-    """How many tiles have a problem the command reports (PA-4): not incomplete ones, not `not_yet` ones."""
-    return sum(1 for result in results if result.status in PROBLEMS)
+    """How many shown tiles have a problem the command reports (PA-4): not incomplete ones, not `not_yet` ones.
+
+    A switched-off tile is not on the page, so its problem is not counted (BA-8).
+    """
+    return sum(1 for result in results if result.tile.enabled and result.status in PROBLEMS)
 
 
 def change_between(value, previous) -> tuple:
@@ -116,6 +146,19 @@ def no_comparison_reason(result: TileResult) -> str:
 def _is_ranked(result: TileResult) -> bool:
     # R-006: only a complete period with a percent change has a size to be ordered by.
     return result.status == OK and result.percent_change is not None
+
+
+def _entry_problem(con, tile: Tile, metrics: dict[str, Metric], as_of: date) -> str:
+    """Why a dashboard.toml entry is not built, or "" (PA-1). A tile no entry touched is not checked."""
+    if tile.problem or not tile.position:
+        return tile.problem
+    # A named period's dates come from the as-of date, not from the entry, so the as-of day stands in
+    # for them here and only what the entry itself wrote is judged.
+    day = as_of.isoformat()
+    request = {"metric": tile.metric, "from": tile.start or day, "to": tile.end or day, "where": tile.where}
+    # SA-4: the metric layer's check first; value_problem puts the slice name into its query and is safe
+    # only for a `where` that check has passed.
+    return check_request(request, metrics, as_of) or metric_data.value_problem(con, tile.where)
 
 
 def _tile_result(con, tile: Tile, metrics: dict[str, Metric], context: BuildContext) -> TileResult:

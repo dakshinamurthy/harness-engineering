@@ -310,3 +310,13 @@ Interim state after T-001: a tile whose query is refused or fails stops the buil
 Ruled inside by the arbiter: `not_yet` is decided in `dashboard.py` from the data's first day (`harness.lake.START`), so `resolve_period` stays pure date arithmetic; a failed tile's detail line on the error stream starts with `dashboard:`; `TileResult.period` is `None` when resolving the period itself fails.
 
 Heads-up for T-004 and T-005: `harness/dashboard_page.py` is at 193 of 300 lines. If a task projects it past 300, the build stops and asks before any module is added.
+
+### T-003 (2026-12-18)
+
+| # | Changes | After | The user |
+|---|---|---|---|
+| BA-8 | PA-4, the printed count | "N tiles have a problem" counts only tiles that are shown. A switched-off tile with a problem is not counted. Fixed by the orchestrator, test first, after the build. | "Count only tiles that are shown (Recommended)" |
+
+Ruled inside by the arbiter: `load_tiles` returns an entry that is not well formed as a `Tile` holding only its position and problem, and `build_dashboard` turns those, and entries the metric layer's checks refuse, into `Dashboard.ignored`; `Tile.position`, `automatic_tile`, `changes_automatic_tile` and `IgnoredEntry` are new names in the approved modules; an unknown metric is found at build time, so its line carries the metric layer's sentence; a named period is checked with the as-of day as stand-in dates; the terminal line is `<version>: dashboard.toml entry N ignored: <reason>`, printed by `__main__.py`.
+
+For T-005: the script renumbers the visible ranks when a switch is flipped, and the "N entries were ignored" line moves from under the header into the Configure panel.
