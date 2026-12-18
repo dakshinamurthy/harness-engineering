@@ -1,9 +1,11 @@
 """A tile's line as SVG written at build time: the card's line area that holds it or says why there is none,
 and the Trend pop-up's full chart with its table of points.
 
-Design: .sdlc/chart-output/technical-design.md D-1, D-3, D-4, D-5, D-9, SA-2; plan decisions P-2, P-3, P-8, P-9;
-spec R-001, R-002, R-003, R-005, R-006; ADR 0006. No chart library and no script: the page holds finished markup.
-SA-2: a word (a title, a warning, a reason) goes only into element text or `aria-label`, through `text`.
+Design: .sdlc/chart-output/technical-design.md D-1, D-3, D-4, D-5, D-9, D-10, SA-1, SA-2; plan decisions P-2, P-3,
+P-6, P-8, P-9; spec R-001 to R-006; ADR 0006. No chart library: the page holds finished markup, every month's
+marker and label included, and dashboard_charts.js only shows one marker at a time (SA-1).
+SA-2: a word (a title, a warning, a reason) goes only into element text or `aria-label`, and a month's label
+into its marker's one `data-label`, each through `text`.
 Geometry and `class` hold numbers this module formats and fixed words. Colours are in dashboard_page.css only.
 SA-4, I-12: the points come from dashboard_trends, so each value is None or a finite number.
 """
@@ -31,6 +33,11 @@ NO_ROWS_WORDS = "No rows"
 # How far a printed value sits left of the line's first month, and a printed word below its own place.
 TICK_GAP = 8
 TEXT_DROP = 4
+# How far a marker's vertical line reaches past the top and the foot of the line's own room, as in the prototype.
+CROSS_REACH = 4
+# D-10, SA-6: the line a point is read on, empty until the script copies a marker's label into it. It has its
+# own class, never `status`, which the copy code writes to, and no live-region role (not approved).
+READING_LINE = '<p class="reading"></p>'
 
 
 @dataclass(frozen=True)
@@ -59,7 +66,8 @@ def small_line(trend: Trend, title: str, unit: str) -> list[str]:
     """The card's line area for a tile that has a trend (P-3): the line, its caption and warning, or a note."""
     if trend.status == DRAWN:
         state = DRAWN
-        inside = [chart(trend.points, title, unit, SMALL), f'<p class="caption">{text(_caption(trend))}</p>']
+        inside = [chart(trend.points, title, unit, SMALL), READING_LINE,
+                  f'<p class="caption">{text(_caption(trend))}</p>']
         if trend.message:
             # D-3: the metric layer's warning about data that has not fully arrived sits under the line.
             inside.append(f'<p class="trend-warning">{text(trend.message)}</p>')
@@ -75,7 +83,7 @@ def small_line(trend: Trend, title: str, unit: str) -> list[str]:
 
 def trend_body(trend: Trend, title: str, unit: str) -> list[str]:
     """The chart-and-table part of a drawn trend's pop-up (R-003, P-2): dashboard_page hands it to `trend_dialog`."""
-    lines = [chart(trend.points, title, unit, FULL), f'<p class="scale">{text(SCALE_WORDS)}</p>']
+    lines = [chart(trend.points, title, unit, FULL), READING_LINE, f'<p class="scale">{text(SCALE_WORDS)}</p>']
     if trend.message:
         # D-3: the same warning as under the small line.
         lines.append(f'<p class="trend-warning">{text(trend.message)}</p>')
@@ -98,8 +106,11 @@ def chart(points: tuple[TrendPoint, ...], title: str, unit: str, frame: Frame) -
     marks = _axes(points, unit, frame) if frame.foot else []
     marks += [_run_mark(run) for run in runs]
     marks.append(_circle("latest", runs[-1][-1], LATEST_RADIUS))
+    # D-10: the markers come last, so the one the script shows is drawn over the line and the latest dot.
+    marks += [_marker(point, place, unit, frame) for point, place in zip(points, places) if place is not None]
     # SA-2: no <title>, no xmlns, no style; the name is an attribute, escaped where it is placed.
-    return (f'<svg class="chart {text(frame.name)}" role="img" aria-label="{text(name)}" '
+    # D-10: the Tab key reaches a chart, so its points can be read with the arrow keys.
+    return (f'<svg class="chart {text(frame.name)}" role="img" tabindex="0" aria-label="{text(name)}" '
             f'viewBox="0 0 {text(frame.width)} {text(frame.height)}">{"".join(marks)}</svg>')
 
 
@@ -156,6 +167,21 @@ def _run_mark(run: list) -> str:
         return _circle("dot", run[0], DOT_RADIUS)
     steps = " L".join(f"{_number(x)},{_number(y)}" for x, y in run)
     return f'<path class="line" d="M{steps}"/>'
+
+
+def _marker(point: TrendPoint, place: tuple, unit: str, frame: Frame) -> str:
+    """One month's marker (R-004, D-10): its vertical line, its dot and the words the script copies when it is shown.
+
+    SA-1: the build draws the vertical line once per month, so the script moves nothing. Both parts stand on
+    the month's own place across, so the marker's middle on screen is its month's (P-6).
+    """
+    across = _number(place[0])
+    # The label is the month and the value as the pop-up's table prints them, and nothing else (SA-2).
+    label = f"{short_month_label(point.month)}: {format_value(point.value, unit)}"
+    top, foot = frame.edge - CROSS_REACH, frame.height - frame.foot - frame.edge + CROSS_REACH
+    return (f'<g class="marker" data-label="{text(label)}">'
+            f'<line class="cross" x1="{across}" x2="{across}" y1="{_number(top)}" y2="{_number(foot)}"/>'
+            f'{_circle("point", place, LATEST_RADIUS)}</g>')
 
 
 def _circle(name: str, place: tuple, radius) -> str:

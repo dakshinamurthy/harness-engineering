@@ -207,3 +207,23 @@ def read_trend_dialogs(html: str) -> dict:
 def with_class(elements: list, name: str) -> list:
     """The attributes of each element that has this class."""
     return [attributes for _, attributes in elements if name in (attributes.get("class") or "").split()]
+
+
+def read_markers(elements: list) -> list:
+    """Each chart among these (tag, attributes) elements, in order (T-004): the chart's own attributes plus
+    `markers`, one dict per marker with its `data-label`, its vertical `cross` line and its `point`, and
+    `after`, the element that follows the chart's last part."""
+    charts = []
+    for tag, attributes in elements:
+        classes = (attributes.get("class") or "").split()
+        if tag == "svg" and "chart" in classes:
+            charts.append({**attributes, "markers": [], "after": None})
+        elif not charts or charts[-1]["after"] is not None:
+            continue
+        elif tag == "g" and "marker" in classes:
+            charts[-1]["markers"].append({**attributes, "cross": [], "point": []})
+        elif classes and classes[0] in ("cross", "point"):
+            charts[-1]["markers"][-1][classes[0]].append(attributes)
+        elif tag not in ("path", "circle", "line", "text"):
+            charts[-1]["after"] = (tag, attributes)
+    return charts

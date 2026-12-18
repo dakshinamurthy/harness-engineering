@@ -37,7 +37,8 @@ REFUSAL = "No orders have arrived after 2026-04-30; the request starts on 2026-0
 WARNING = "No orders have arrived after 2026-04-30; the period to 2026-05-31 is incomplete."
 # The allow-list as it stood before this feature (tests/test_dashboard_security.py), written out by hand, and
 # the closed set each task of this feature adds to it (SA-2, E-1). T-002 writes one new attribute and no new tag;
-# T-003 writes the full chart's grid lines and its printed values and months.
+# T-003 writes the full chart's grid lines and its printed values and months; T-004 writes each month's marker
+# with its label, and makes a chart reachable with the Tab key.
 TAGS_BEFORE = {"html", "head", "meta", "title", "style", "script", "body", "main", "h1", "h2", "h3", "p", "strong",
                "code", "div", "section", "span", "button", "dialog", "pre", "table", "thead", "tbody", "tr", "th",
                "td", "ul", "li", "input", "label", "svg", "circle", "path"}
@@ -46,8 +47,8 @@ ATTRIBUTES_BEFORE = {"lang", "charset", "http-equiv", "content", "name", "class"
                      "aria-expanded", "aria-label", "aria-describedby", "aria-hidden", "autocomplete", "checked",
                      "for", "data-definition", "data-lines-on", "data-lines-off", "data-empty", "viewbox", "width",
                      "height", "cx", "cy", "r", "d"}
-ADDED_TAGS = {"line", "text"}
-ADDED_ATTRIBUTES = {"data-trend", "x", "y", "x1", "x2", "y1", "y2"}
+ADDED_TAGS = {"line", "text", "g"}
+ADDED_ATTRIBUTES = {"data-trend", "x", "y", "x1", "x2", "y1", "y2", "data-label", "tabindex"}
 REFUSED_TAGS = {"foreignobject", "a", "use", "image", "animate", "set"}
 REFUSED_ATTRIBUTES = {"href", "xlink:href", "style", "xmlns"}
 NUMBER = r"\d+(?:\.\d+)?"
@@ -187,7 +188,8 @@ def test_each_chart_is_an_image_named_by_title_points_and_latest_value(monkeypat
         assert read["aria-label"] == f"{title} by month, 4 points, latest {formatted(values[-1], metric.unit)}"
         assert len(read["paths"]) == 1 and len(path_places(read["paths"][0])) == 4
         assert len(read["latest"]) == 1 and read["dots"] == []
-        assert "aria-hidden" not in read and "tabindex" not in read
+        # T-004 (D-10): every small chart can be reached with the Tab key.
+        assert "aria-hidden" not in read and read["tabindex"] == "0"
 
 
 # TC-123: four values
@@ -206,7 +208,8 @@ def test_four_values_are_one_line_evenly_spaced_with_the_latest_month_marked():
     assert heights == sorted(heights, reverse=True) and len(set(heights)) == 4, "a larger value is higher up"
     (latest,) = read["latest"]
     assert circle_place(latest) == places[-1]
-    assert read["tags"] == ["path", "circle"] and "text" not in read["tags"]
+    # T-004 (D-10, SA-1): after the line and the latest dot, one marker per month: its vertical line and its dot.
+    assert read["tags"] == ["path", "circle"] + ["g", "line", "circle"] * 4 and "text" not in read["tags"]
     assert_inside_the_view_box(read)
 
 
@@ -287,7 +290,8 @@ def test_the_line_area_shows_its_state_in_words():
     # D-3: the warning sits under the line and its caption.
     order = [attributes.get("class") for tag, attributes in read["drawn with a warning"]["inside"] if tag != "path"
              and tag != "circle"]
-    assert order == ["chart small", "caption", "trend-warning"]
+    # T-004: the four months' markers are inside the chart, and the line a point is read on is right under it.
+    assert order == ["chart small", *["marker", "cross"] * 4, "reading", "caption", "trend-warning"]
     short = read["too short"]
     assert short["areas"] == ["too_short"] and short["trend-note"] == [TOO_SHORT_WORDS]
     assert short["text"].strip() == TOO_SHORT_WORDS and short["charts"] == [] and short["caption"] == []
@@ -396,10 +400,12 @@ def test_the_charts_hold_numbers_and_fixed_words_only(monkeypatch, project):
             assert attributes["id"] in security.FIXED_IDS or re.fullmatch(r"t\d+(-[a-z-]+)?", attributes["id"])
     for card in read_trends(html):
         for tag, attributes in card["inside"]:
-            assert tag in ("svg", "path", "circle", "p", "strong"), tag
-            assert set(attributes) <= {"class", "role", "aria-label", "viewbox", "d", "cx", "cy", "r"}, attributes
+            assert tag in ("svg", "path", "circle", "p", "strong", "g", "line"), tag
+            assert set(attributes) <= {"class", "role", "aria-label", "viewbox", "d", "cx", "cy", "r", "tabindex",
+                                       "data-label", "x1", "x2", "y1", "y2"}, attributes
             assert set((attributes.get("class") or "").split()) <= {
-                "chart", "small", "line", "dot", "latest", "caption", "trend-warning", "trend-note"}, attributes
+                "chart", "small", "line", "dot", "latest", "caption", "trend-warning", "trend-note", "marker",
+                "cross", "point", "reading"}, attributes
     # T-003: the Trend pop-up is the same closed set, with the full chart's lines and printed words.
     popups = read_trend_dialogs(html)
     assert len(popups) == 12
@@ -432,7 +438,9 @@ def test_hostile_trend_words_are_shown_as_text(hostile):
     card = only_card(html)
     assert card["trend-warning"] == [hostile]
     assert card["charts"][0]["aria-label"] == f"{hostile} by month, 4 points, latest 4.00"
-    assert card["areas"] == ["drawn"] and len(card["inside"]) == 5
+    # The chart, its line and latest dot, the caption and the warning; T-004 adds four markers of three
+    # elements each and the reading line. Hostile words add no element.
+    assert card["areas"] == ["drawn"] and len(card["inside"]) == 5 + 4 * 3 + 1
     html = hand_built(Trend("failed", message=hostile), title=hostile)
     security.assert_only_the_templates_markup(html)
     card = only_card(html)
@@ -478,11 +486,12 @@ GROSS_OFF = '[[tile]]\nmetric = "gross_revenue"\nenabled = false\n'
 SAMPLE_LABELS = ["Jan 2026", "Feb 2026", "Mar 2026", "Apr 2026"]
 # Everything a Trend pop-up may hold (SA-2, the page contract): a tag, attribute or class outside these is a defect.
 POPUP_TAGS = {"h2", "h3", "svg", "line", "text", "path", "circle", "p", "table", "thead", "tbody", "tr", "th", "td",
-              "div", "pre", "span", "button"}
+              "div", "pre", "span", "button", "g"}
 POPUP_ATTRIBUTES = {"class", "id", "role", "aria-label", "viewbox", "d", "cx", "cy", "r", "x", "y", "x1", "x2", "y1",
-                    "y2", "type"}
+                    "y2", "type", "tabindex", "data-label"}
 POPUP_CLASSES = {"chart", "full", "grid", "tick", "month", "line", "dot", "latest", "scale", "trend-warning",
-                 "points", "queries", "sql", "params", "source", "request", "status", "actions", "copy", "close"}
+                 "points", "queries", "sql", "params", "source", "request", "status", "actions", "copy", "close",
+                 "marker", "cross", "point", "reading"}
 
 
 def middle_text(low, high, unit: str) -> str:
@@ -626,7 +635,8 @@ def test_a_gap_reads_no_rows_and_the_warning_is_in_the_pop_up():
     assert read["aria-label"] == "Hand built by month, 3 points, latest 4.50"
     # The warning sits between the line about the scale and the table.
     order = [attributes.get("class") for tag, attributes in popup["elements"] if tag in ("svg", "p", "table")]
-    assert order[:4] == ["chart full", "scale", "trend-warning", "points"]
+    # T-004: the line a point is read on is right under the chart.
+    assert order[:5] == ["chart full", "reading", "scale", "trend-warning", "points"]
 
 
 # TC-133, D-9: equal values, and a range over two years

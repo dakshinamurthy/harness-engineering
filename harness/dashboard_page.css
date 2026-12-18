@@ -139,3 +139,12 @@ button.trend { margin: 0.75rem 0 0 0.5rem; }
 dialog .scale { color: var(--ui-muted); }
 dialog table.points { width: auto; min-width: 50%; }
 dialog table.points td + td, dialog table.points th + th { text-align: right; }
+/* chart-output T-004: reading a point (R-004, D-10). The build draws every month's marker, its dot and its
+   vertical line; the script shows one at a time by the class "on". A marker out of sight keeps its place,
+   because the script finds the nearest month from the markers' places on screen (plan decision P-6). */
+.chart .marker { visibility: hidden; pointer-events: none; }
+.chart .marker.on { visibility: visible; }
+.chart .cross { stroke: var(--ui-muted); stroke-width: 1; }
+.chart .point { fill: var(--chart-line); stroke: var(--ui-surface); stroke-width: 2; }
+/* The line a point is read on keeps its height when empty, so the card does not jump as a point is read. */
+.reading { min-height: 1.25rem; margin: 0.25rem 0 0; font-size: 0.8125rem; font-weight: 600; }

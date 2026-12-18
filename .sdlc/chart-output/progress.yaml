@@ -86,12 +86,14 @@ phases:
     status: skipped
     reason: "the spec says ai_driven: false"
   build:
-    status: in_progress
+    status: completed
+    completed_at: 2026-12-19
     started_at: 2026-12-19
     tasks:
       T-001: { status: completed, suite: "1656 passed", arbiter: edge, committed: true }
       T-002: { status: completed, suite: "1705 passed (orchestrator's own run)", arbiter: inside, committed: true }
       T-003: { status: completed, suite: "1728 passed (orchestrator's own run)", arbiter: edge, committed: true }
+      T-004: { status: completed, suite: "1744 passed (orchestrator's own run)", arbiter: edge, committed: true, attempts: "one build, stopped once and continued" }
     definition_of_done:
       source: ".sdlc/definition-of-done.yaml phases.build_per_task, chosen by the user on 2026-12-19: \"The project's existing lines\""
       lines:
@@ -153,4 +155,17 @@ autonomy_log:
         question: "The Trend pop-up's plain-words request is rebuilt from the trend's points and the tile (the SQL and parameters are the recorded ones). It cannot differ from what ran today, but the range rule now exists in two places and is pinned by a test for the sample range only. Accept it, or have the trend record the request that ran?"
         effect_until_answered: "none on the page; the code review is asked to look at it"
     test_edits: ["E-1 allow-list gains line, text, x, y, x1, x2, y1, y2", "E-3 button count 57 -> 96 (13 drawn trends x 3 buttons)", "E-6 read_dialogs narrowed to Query pop-ups", "this feature's own TC-SEC-12 test extended; nothing weakened"]
+    action: "committed on feature/chart-output under standing approval SA-1"
+  - task: T-004
+    arbiter: { verdict: edge, model: sonnet, violations: none }
+    orchestrator_decision:
+      what: "The builder stopped before editing tests/test_dashboard_charts.py (created by this feature in T-002). The orchestrator told it to continue without asking the user: closed sets widened by exactly the T-004 names, no assertion removed, exact checks kept exact."
+      arbiter_ruling: "edge: defensible, not clearly inside; it should have come to the user"
+    held_for_user:
+      - id: H-4
+        question: "May tests this feature created in earlier tasks be updated by later tasks, when each edit only adds to a closed set or makes an exact check match the new design? (Done once in T-004; changed checks include 'no tabindex' -> 'tabindex is 0' and an element count 5 -> 18.)"
+        effect_until_answered: "the edits are committed; say if they should be undone or reworked"
+      - id: H-5
+        question: "The architecture map's rows for dashboard_page.py and dashboard.py do not list the new modules they import (like H-1 for dashboard_tiles). May those dependency columns be updated?"
+        effect_until_answered: "three rows of docs/architecture.md are out of date in their dependency column"
     action: "committed on feature/chart-output under standing approval SA-1"

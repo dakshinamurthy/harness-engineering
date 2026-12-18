@@ -29,6 +29,8 @@ from harness.metrics import Metric
 
 STYLES_FILE = Path(__file__).with_name("dashboard_page.css")
 SCRIPT_FILE = Path(__file__).with_name("dashboard_page.js")
+# chart-output D-11: reading a point is a second file, because the first is near the 300-line limit.
+CHART_SCRIPT_FILE = Path(__file__).with_name("dashboard_charts.js")
 FOLDER_NAME = "dashboards"
 # A state's note: its heading and its tone (R-008, PA-8). A `not_yet` tile's message is the whole note (PA-2).
 NOTES = {INCOMPLETE: ("Incomplete period", "warn"), REFUSED: ("No data for this period", "error"),
@@ -120,7 +122,9 @@ def _hash(block: str) -> str:
 
 
 def _head(as_of: date) -> str:
-    styles, script = _block(STYLES_FILE), _block(SCRIPT_FILE)
+    # chart-output D-11, SA-1: the two script files are one block, joined by exactly one line break, and the
+    # hash below is taken over the joined text as it is placed.
+    styles, script = _block(STYLES_FILE), _block(SCRIPT_FILE) + "\n" + _block(CHART_SCRIPT_FILE)
     # SA-3: only these two blocks may run or style the page; nothing may be loaded from anywhere.
     policy = (f"default-src 'none'; script-src '{_hash(script)}'; style-src '{_hash(styles)}'; "
               "base-uri 'none'; form-action 'none'")
