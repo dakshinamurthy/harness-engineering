@@ -154,3 +154,88 @@ def read_page(html: str) -> Page:
     page.feed(html)
     page.close()
     return page
+
+
+# The security review's hostile strings (security-review.md, "TDD fixtures"): text that must stay text.
+HOSTILE = ['<script>alert(1)</script>', '"><img src=x onerror=alert(1)>', "' onmouseover='x",
+           '</pre><a href="https://example.test">x</a>', '</title><base href="//example.test/">', '&lt;b&gt;',
+           '-->', '{{7*7}}', "x' OR '1'='1"]
+# Classes whose text the tests read inside a Query pop-up (test-plan.md, "Page contract").
+DIALOG_PARTS = ("sql", "params", "source", "request", "more", "none", "status")
+
+
+class Dialogs(HTMLParser):
+    """The Query pop-ups of a built page, read with the standard library's parser (added for T-004).
+
+    `dialogs`: dialog id -> a dict with `labelledby`, `heading` (the text of the element it is labelled by),
+    `text` (all its text), one list of texts per class in DIALOG_PARTS, `tables` (each with `columns` and
+    `rows`), and `copy` and `close` (the attributes of each such button).
+    """
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.dialogs = {}
+        self._open = []
+        self._dialog = None
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if tag == "dialog":
+            self._dialog = {"labelledby": attributes.get("aria-labelledby"), "heading": "", "text": "", "tables": [],
+                            "copy": [], "close": [], **{part: [] for part in DIALOG_PARTS}}
+            self.dialogs[attributes.get("id")] = self._dialog
+        elif self._dialog is not None:
+            self._start_inside(tag, attributes)
+        if tag not in VOID_TAGS:
+            self._open.append((tag, attributes))
+
+    def _start_inside(self, tag, attributes):
+        dialog, classes = self._dialog, (attributes.get("class") or "").split()
+        for part in DIALOG_PARTS:
+            if part in classes:
+                dialog[part].append("")
+        if tag == "button":
+            for kind in ("copy", "close"):
+                if kind in classes:
+                    dialog[kind].append(attributes)
+        if tag == "table":
+            dialog["tables"].append({"columns": [], "rows": []})
+        if tag == "tr" and any(opened == "tbody" for opened, _ in self._open):
+            dialog["tables"][-1]["rows"].append([])
+        if tag == "th":
+            dialog["tables"][-1]["columns"].append("")
+        if tag == "td":
+            dialog["tables"][-1]["rows"][-1].append("")
+
+    def handle_endtag(self, tag):
+        while self._open:
+            closed, _ = self._open.pop()
+            if closed == tag:
+                break
+        if tag == "dialog":
+            self._dialog = None
+
+    def handle_data(self, data):
+        dialog = self._dialog
+        if dialog is None or not self._open:
+            return
+        dialog["text"] += data
+        tag, _ = self._open[-1]
+        if tag == "th":
+            dialog["tables"][-1]["columns"][-1] += data
+        if tag == "td":
+            dialog["tables"][-1]["rows"][-1][-1] += data
+        for _, attributes in self._open:
+            if attributes.get("id") == dialog["labelledby"]:
+                dialog["heading"] += data
+            for part in (attributes.get("class") or "").split():
+                if part in DIALOG_PARTS:
+                    dialog[part][-1] += data
+
+
+def read_dialogs(html: str) -> dict:
+    """Every Query pop-up of the page, by dialog id."""
+    reader = Dialogs()
+    reader.feed(html)
+    reader.close()
+    return reader.dialogs

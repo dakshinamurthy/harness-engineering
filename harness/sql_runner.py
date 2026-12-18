@@ -27,6 +27,9 @@ class QueryResult:
     truncated: bool
     seconds: float
     warnings: list = field(default_factory=list)
+    # dashboard-tile D-14, SA-9: the values bound to the `?` of `sql`, so the dashboard shows the query that
+    # ran. Last and defaulted; the agent's tool output names its fields one by one and never this one.
+    params: list = field(default_factory=list)
 
 
 def connect(path: Path) -> duckdb.DuckDBPyConnection:
@@ -85,4 +88,6 @@ def run_query(con: duckdb.DuckDBPyConnection, sql: str, limits: Limits, params: 
     finally:
         timer.cancel()
     truncated = len(rows) > limits.max_rows_fetched
-    return QueryResult(sql, columns, rows[: limits.max_rows_fetched], truncated, time.monotonic() - started)
+    # A copy, so a caller that changes its list afterwards cannot change what is recorded as run (SA-9).
+    return QueryResult(sql, columns, rows[: limits.max_rows_fetched], truncated, time.monotonic() - started,
+                       params=list(params or []))

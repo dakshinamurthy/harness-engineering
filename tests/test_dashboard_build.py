@@ -261,7 +261,10 @@ def test_a_dashboard_module_holds_no_sql_and_imports_only_what_it_may(module):
 def test_the_page_loads_nothing_from_outside_itself(pages, as_of):
     page = pages[as_of]
     assert page.head[0] == ("meta", {"charset": "utf-8"})
-    assert not set(page.tags) & {"link", "img", "iframe", "object", "embed", "base", "form", "a", "script"}
+    # T-004 gives the page its one script, copied in and named by hash in the policy (D-18, D-19), so "script"
+    # left this list; tests/test_dashboard_page.py (TC-066) and test_dashboard_security.py (TC-SEC-04) pin it.
+    assert not set(page.tags) & {"link", "img", "iframe", "object", "embed", "base", "form", "a"}
+    assert page.tags.count("script") == 1
     for name in page.attribute_names:
         assert name not in ("src", "href", "srcset", "action", "style") and not name.startswith("on"), name
     (style,) = page.styles

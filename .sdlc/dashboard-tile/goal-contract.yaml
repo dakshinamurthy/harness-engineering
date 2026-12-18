@@ -41,6 +41,7 @@ invariants:
   - { id: I-7, rule: "A tile that is refused or fails shows its own error; every other tile is built and the page is written." }
   # The list (user, 2026-12-18: "Yes, all six"): harness/__main__.py, harness/config.py, harness/sql_runner.py, harness/metric_data.py,
   # .gitignore, README.md, each only as technical-design.md D-2, D-13 to D-15 describe; plus docs/architecture.md.
+  # Added 2026-12-18 (user: "Two small modules by concept"): new harness/dashboard_dialogs.py and harness/dashboard_panel.py (design BA-9).
   # Added 2026-12-18 (user: "Yes, and for later commands too"): tests/test_pydantic_cli.py, only the expected list of commands
   # in the usage line, when an approved feature adds a command.
   - { id: I-8, rule: "No existing file changes beyond the list the user approved at design." }

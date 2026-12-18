@@ -320,3 +320,12 @@ Heads-up for T-004 and T-005: `harness/dashboard_page.py` is at 193 of 300 lines
 Ruled inside by the arbiter: `load_tiles` returns an entry that is not well formed as a `Tile` holding only its position and problem, and `build_dashboard` turns those, and entries the metric layer's checks refuse, into `Dashboard.ignored`; `Tile.position`, `automatic_tile`, `changes_automatic_tile` and `IgnoredEntry` are new names in the approved modules; an unknown metric is found at build time, so its line carries the metric layer's sentence; a named period is checked with the as-of day as stand-in dates; the terminal line is `<version>: dashboard.toml entry N ignored: <reason>`, printed by `__main__.py`.
 
 For T-005: the script renumbers the visible ranks when a switch is flipped, and the "N entries were ignored" line moves from under the header into the Configure panel.
+
+### T-004 (2026-12-18)
+
+| # | Changes | After | The user |
+|---|---|---|---|
+| BA-9 | D-1, "four modules" | Six dashboard modules. The Query pop-up markup moves, unchanged in behaviour, from `dashboard_page.py` to a new `harness/dashboard_dialogs.py`; the Configure panel and paste lines go in a new `harness/dashboard_panel.py`. `dashboard_page.py` keeps the document, header and cards. Both new modules follow the dashboard modules' import rule and are added to the tests' module list. Done at the start of T-005. | "Two small modules by concept (Recommended)" |
+| BA-10 | D-12, the pop-up's rows | Decimal values in the rows are shown rounded to at most 2 places, with a line saying values are rounded for display. The tile's number and Copy query are unaffected. Done in T-005. | "Rounded for reading (Recommended)" |
+
+Ruled inside by the arbiter: parameters shown as "Parameters: " plus a JSON list; a to-date tile's two queries shown in one block; the request shown as JSON with `metric`, `where`, `period`, `from`, `to`; Escape left to the dialog's own behaviour, with focus returned by a `close` listener; T-001's TC-012 now expects exactly one script. Checked by the orchestrator in a real browser on the real page: Query opens the pop-up, Copy query shows "Copied", Escape closes it and focus returns to the tile's button, and the console is clean under the policy.

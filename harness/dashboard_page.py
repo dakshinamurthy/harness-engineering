@@ -1,13 +1,16 @@
 """Renders the dashboard as one HTML page and writes it.
 
-Design: .sdlc/dashboard-tile/technical-design.md D-4, D-5, D-10, D-16, D-18; amendments SA-2, SA-6, SA-7, PA-1,
-PA-5, PA-8; ADR 0005.
+Design: .sdlc/dashboard-tile/technical-design.md D-4, D-5, D-10, D-12, D-14, D-16 to D-19, D-24; amendments
+SA-1 to SA-3, SA-6, SA-7, PA-1, PA-5, PA-8; ADR 0005.
 Every value that enters the page passes through `_text`, into element text or a double-quoted attribute
-and nowhere else. The page loads nothing from outside itself: its styles are copied in from the file
-beside this module.
+and nowhere else. The page loads nothing from outside itself: its styles and its one script are copied in
+from the files beside this module, and the script holds no data (D-17).
 """
 
+import base64
+import hashlib
 import html
+import json
 import os
 import tempfile
 from datetime import date
@@ -17,8 +20,12 @@ from harness.dashboard import (FAILED, INCOMPLETE, NO_ROWS, NOT_YET, REFUSED, Da
                                no_comparison_reason)
 from harness.dashboard_tiles import FROM_FILE
 from harness.metrics import Metric
+from harness.sql_runner import QueryResult
 
 STYLES_FILE = Path(__file__).with_name("dashboard_page.css")
+SCRIPT_FILE = Path(__file__).with_name("dashboard_page.js")
+# D-12: the pop-up shows this many rows of each query, then how many more there were.
+ROWS_SHOWN = 20
 FOLDER_NAME = "dashboards"
 # A state's note: its heading and its tone (R-008, PA-8). A `not_yet` tile's message is the whole note (PA-2).
 NOTES = {INCOMPLETE: ("Incomplete period", "warn"), REFUSED: ("No data for this period", "error"),
@@ -34,6 +41,7 @@ def render_page(dashboard: Dashboard, metrics: dict[str, Metric], version: str) 
     """The whole page as one string. `version` is the agent version whose command line built it (DA-1)."""
     cards = [_card(number, result, metrics, dashboard.as_of)
              for number, result in enumerate(dashboard.results, start=1)]
+    dialogs = [_dialog(number, result, dashboard) for number, result in enumerate(dashboard.results, start=1)]
     return "\n".join([
         "<!DOCTYPE html>",
         '<html lang="en">',
@@ -46,6 +54,7 @@ def render_page(dashboard: Dashboard, metrics: dict[str, Metric], version: str) 
         '<div class="grid">',
         *cards,
         "</div>",
+        *dialogs,
         "</main>",
         "</body>",
         "</html>",
@@ -100,18 +109,30 @@ def _safe_folder(folder: Path) -> Path:
     return folder
 
 
-def _styles() -> str:
-    # Line ends are made the same on every machine, so the block placed in the page is the same text (SA-3).
-    return STYLES_FILE.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n")
+def _block(path: Path) -> str:
+    # Line ends are made the same on every machine, as a browser does before it hashes a block (SA-3).
+    return path.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _hash(block: str) -> str:
+    """A block's name in the policy (D-19): SHA-256 over the text exactly as it is placed in the page."""
+    return "sha256-" + base64.b64encode(hashlib.sha256(block.encode("utf-8")).digest()).decode("ascii")
 
 
 def _head(as_of: date) -> str:
+    styles, script = _block(STYLES_FILE), _block(SCRIPT_FILE)
+    # SA-3: only these two blocks may run or style the page; nothing may be loaded from anywhere.
+    policy = (f"default-src 'none'; script-src '{_hash(script)}'; style-src '{_hash(styles)}'; "
+              "base-uri 'none'; form-action 'none'")
     # SA-2: the character set comes first, so no browser guesses it; the title holds fixed words and the date only.
+    # SA-3: the policy comes before the blocks it governs.
     return "\n".join([
         "<head>",
         '<meta charset="utf-8">',
+        f'<meta http-equiv="Content-Security-Policy" content="{_text(policy)}">',
         f"<title>Business dashboard as of {_text(as_of.isoformat())}</title>",
-        f"<style>{_styles()}</style>",
+        f"<style>{styles}</style>",
+        f"<script>{script}</script>",
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         "</head>",
     ])
@@ -159,6 +180,7 @@ def _card(number: int, result: TileResult, metrics: dict[str, Metric], as_of: da
         f'<p class="period">{_text(_period_words(result))}</p>',
         *_note_lines(result),
         f'<p class="asof">As of {_text(as_of.isoformat())}</p>',
+        f'<button class="query" type="button" aria-haspopup="dialog" aria-controls="{card_id}-query">Query</button>',
         "</div>",
         "</section>",
     ]
@@ -205,3 +227,66 @@ def _note_lines(result: TileResult) -> list[str]:
     heading, tone = NOTES[result.status]
     strong = f"<strong>{_text(heading)}</strong> " if heading else ""
     return [f'<p class="note {_text(tone)}">{strong}{_text(result.message)}</p>']
+
+
+def _dialog(number: int, result: TileResult, dashboard: Dashboard) -> str:
+    """One tile's Query pop-up, complete at build time (D-17): the script only opens, closes and copies it."""
+    dialog_id = _text(f"t{number}-query")
+    heading = f"{result.tile.title} · as of {dashboard.as_of.isoformat()}"
+    # R-009: with no query there is nothing to copy.
+    disabled = "" if result.queries else " disabled"
+    return "\n".join([
+        f'<dialog id="{dialog_id}" aria-labelledby="{dialog_id}-title">',
+        f'<h2 id="{dialog_id}-title">{_text(heading)}</h2>',
+        *_query_lines(result, dashboard.curated_name),
+        "<h3>Request</h3>",
+        f'<pre class="request">{_text(_request_words(result))}</pre>',
+        '<p class="status" role="status"></p>',
+        f'<p class="actions"><button class="copy" type="button"{disabled}>Copy query</button> '
+        '<button class="close" type="button">Close</button></p>',
+        "</dialog>",
+    ])
+
+
+def _query_lines(result: TileResult, curated_name: str) -> list[str]:
+    """What ran for the tile (R-009): the SQL and parameters as recorded when it ran, never rebuilt (D-14)."""
+    if not result.queries:
+        heading, _ = NOTES.get(result.status, ("", ""))
+        reason = ": ".join(part for part in (heading, result.message) if part)
+        return [f'<p class="none">No query ran for this tile. {_text(reason)}</p>']
+    # The query texts sit together in one element, so the script can copy them as one piece.
+    lines = ["<h3>Query</h3>", '<div class="queries">']
+    for query in result.queries:
+        lines.append(f'<pre class="sql">{_text(query.sql)}</pre>')
+        lines.append(f'<pre class="params">Parameters: {_text(_as_json(query.params))}</pre>')
+    # D-24: the curated file's name only; its folder never reaches the page.
+    lines += ["</div>", f'<p>Source: <span class="source">{_text(curated_name)}</span></p>']
+    for query in result.queries:
+        lines += _rows_table(query)
+    return lines
+
+
+def _rows_table(query: QueryResult) -> list[str]:
+    """The first rows of one query's result and how many more there were (D-12)."""
+    heads = "".join(f"<th>{_text(column)}</th>" for column in query.columns)
+    lines = ["<table>", f"<thead><tr>{heads}</tr></thead>", "<tbody>"]
+    for row in query.rows[:ROWS_SHOWN]:
+        lines.append("<tr>" + "".join(f"<td>{_text(cell)}</td>" for cell in row) + "</tr>")
+    lines += ["</tbody>", "</table>"]
+    if len(query.rows) > ROWS_SHOWN:
+        lines.append(f'<p class="more">{_text(len(query.rows) - ROWS_SHOWN)} more</p>')
+    return lines
+
+
+def _request_words(result: TileResult) -> str:
+    """The tile's metric request, with the dates its period resolved to (R-009)."""
+    request = {"metric": result.tile.metric, "where": result.tile.where}
+    if result.period is not None:
+        period = result.period
+        request |= {"period": period.kind, "from": period.start.isoformat(), "to": period.end.isoformat()}
+    return _as_json(request, indent=2)
+
+
+def _as_json(value, indent: int | None = None) -> str:
+    # A date parameter reads as its ISO text; the result still passes through `_text` where it is placed.
+    return json.dumps(value, indent=indent, ensure_ascii=False, default=str)

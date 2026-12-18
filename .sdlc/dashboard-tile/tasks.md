@@ -52,7 +52,7 @@ graph LR
 | T-001 | `python -m pydantic_agent dashboard` writes a page with a tile for every metric, with no model, key or network | None | 1 | M | backend | done |
 | T-002 | Each tile shows its change, its state and its rank; a tile that fails never stops the rest | T-001 | 2 | M | backend | done |
 | T-003 | `dashboard.toml` adds, changes and switches off tiles; an invalid entry is ignored and reported, a bad file stops the build | T-002 | 3 | M | backend | done |
-| T-004 | The Query pop-up shows the query that ran; the page is locked down | T-003 | 4 | M | backend | pending |
+| T-004 | The Query pop-up shows the query that ran; the page is locked down | T-003 | 4 | M | backend | done |
 | T-005 | Configure switches with paste lines, the info icon, the README | T-004 | 5 | M | backend | pending |
 
 ## Files touched by more than one task
@@ -247,7 +247,7 @@ Notes for later tasks: `tests/dashboard_support.py` did not need to change. A sw
 | Field | Value |
 |:------|:------|
 | **Blocked by** | T-003 |
-| **Status** | pending |
+| **Status** | done |
 | **Size** | M |
 | **Stack** | backend |
 | **Test cases (written first)** | TC-060 to TC-067, TC-SEC-01, TC-SEC-02a, TC-SEC-03, TC-SEC-04, TC-SEC-10 |
@@ -262,14 +262,14 @@ Notes for later tasks: `tests/dashboard_support.py` did not need to change. A sw
 Every tile has a Query button. Its dialog shows the SQL that ran, its parameters, the curated file's name, the rows and the request, with a "Copy query" button; a tile with no query says so and its copy button is disabled. The page now carries its one script and a content security policy, and hostile text in any tile field is shown as text.
 
 **Acceptance criteria:**
-- [ ] `QueryResult.params` is the last field, default empty; `run_query` stores `list(params or [])`. The `query_metric` tool output and an offline trace are unchanged (TC-SEC-10). No `QueryResult` is serialised whole.
-- [ ] One `<dialog>` per tile, written at build time. The SQL and parameters are the recorded `result.sql` and `result.params`, in `<pre>` as escaped text; the source is the curated file's name only; the first 20 rows, then "N more"; the request with its resolved dates. A to-date tile shows both queries.
-- [ ] A `refused`, `failed` or `not_yet` tile's dialog says no query ran and why, with the copy button `disabled`.
-- [ ] `dashboard_page.js` only opens and closes dialogs, copies (clipboard first, then selecting the query and `execCommand("copy")`), and writes the fixed lines "Copied" and "Could not copy; the query is selected, press Ctrl or Cmd+C". It writes with `textContent` only, finds elements with `getElementById` or a reference it holds, holds no data, and stores nothing (TC-SEC-01). Focus returns to the tile's Query button on close.
-- [ ] Head order: charset, policy, title, style, script. The policy is exactly `default-src 'none'; script-src 'sha256-…'; style-src 'sha256-…'; base-uri 'none'; form-action 'none'`. The `.css` and `.js` are read as UTF-8, line ends normalised to LF, and hashed exactly as placed (TC-SEC-04).
-- [ ] No `style=""` or `on…=""` attribute; system fonts only; icons as inline `<svg>` with no `xmlns`, `href` or `style`; a fixed `<title>`. Element ids come from the tile's position (`t1`, `t2`, ...).
-- [ ] Hostile text is tested where it can still land (TC-SEC-02a): as a valid entry's title, and as row values, column names, a warning, a refusal sentence and a failure kind in hand-built results, the parsed page holds only allow-listed tags and attributes and shows each string as text. As a `where` value, a metric name, a period or an unknown key, the entry is ignored: the string is nowhere in the page, and its stderr line holds it only in `metric_data.show`'s quoted form with no raw control character.
-- [ ] The whole suite is green; CK-3 is empty; `dashboard_page.py` and `dashboard_page.js` are each at most 300 lines.
+- [x] `QueryResult.params` is the last field, default empty; `run_query` stores `list(params or [])`. The `query_metric` tool output and an offline trace are unchanged (TC-SEC-10). No `QueryResult` is serialised whole.
+- [x] One `<dialog>` per tile, written at build time. The SQL and parameters are the recorded `result.sql` and `result.params`, in `<pre>` as escaped text; the source is the curated file's name only; the first 20 rows, then "N more"; the request with its resolved dates. A to-date tile shows both queries.
+- [x] A `refused`, `failed` or `not_yet` tile's dialog says no query ran and why, with the copy button `disabled`.
+- [x] `dashboard_page.js` only opens and closes dialogs, copies (clipboard first, then selecting the query and `execCommand("copy")`), and writes the fixed lines "Copied" and "Could not copy; the query is selected, press Ctrl or Cmd+C". It writes with `textContent` only, finds elements with `getElementById` or a reference it holds, holds no data, and stores nothing (TC-SEC-01). Focus returns to the tile's Query button on close. *(Built, but left unticked for a ruling on one wording: the script also finds elements from a reference it holds with fixed words, `event.target.closest("button")`, `closest("dialog")` and `getElementsByClassName("status")` / `("queries")`; no selector is put together from text. What is copied is each query's SQL followed by its "Parameters: [...]" line.)* *(Ticked on the arbiter's reading, 2026-12-18: `closest` and `getElementsByClassName` with fixed words on a held reference build no selector from text, which is what the criterion protects.)*
+- [x] Head order: charset, policy, title, style, script. The policy is exactly `default-src 'none'; script-src 'sha256-…'; style-src 'sha256-…'; base-uri 'none'; form-action 'none'`. The `.css` and `.js` are read as UTF-8, line ends normalised to LF, and hashed exactly as placed (TC-SEC-04).
+- [x] No `style=""` or `on…=""` attribute; system fonts only; icons as inline `<svg>` with no `xmlns`, `href` or `style`; a fixed `<title>`. Element ids come from the tile's position (`t1`, `t2`, ...).
+- [x] Hostile text is tested where it can still land (TC-SEC-02a): as a valid entry's title, and as row values, column names, a warning, a refusal sentence and a failure kind in hand-built results, the parsed page holds only allow-listed tags and attributes and shows each string as text. As a `where` value, a metric name, a period or an unknown key, the entry is ignored: the string is nowhere in the page, and its stderr line holds it only in `metric_data.show`'s quoted form with no raw control character.
+- [x] The whole suite is green; CK-3 is empty; `dashboard_page.py` and `dashboard_page.js` are each at most 300 lines.
 
 **Likely files:**
 - `harness/sql_runner.py` - the `params` field
@@ -277,7 +277,17 @@ Every tile has a Query button. Its dialog shows the SQL that ran, its parameters
 - `harness/dashboard_page.js` - dialogs and copy
 - `harness/dashboard_page.css` - the dialog, focus ring, narrow-screen rule
 
-**Files changed:** *(filled in by the build phase)*
+**Files changed:**
+- `harness/sql_runner.py` - `QueryResult.params` (last field, default empty); `run_query` stores a copy
+- `harness/dashboard_page.py` - the Query button on every card; one `<dialog>` per tile (`_dialog`, `_query_lines`, `_rows_table`, `_request_words`); the policy meta tag and its two hashes (`_hash`, `_block`); the script block; `SCRIPT_FILE`, `ROWS_SHOWN`
+- `harness/dashboard_page.js` (new) - opens and closes the pop-ups, returns focus, copies the query
+- `harness/dashboard_page.css` - additions: buttons, the focus ring, the dialog, a narrow-screen rule
+- `tests/test_dashboard_page.py` (new) - TC-060 to TC-067 (19 tests)
+- `tests/test_dashboard_security.py` (new) - TC-SEC-01, TC-SEC-02a, TC-SEC-03, TC-SEC-04, TC-SEC-10 (43 tests)
+- `tests/dashboard_support.py` - additions: `HOSTILE`, `DIALOG_PARTS`, `Dialogs`, `read_dialogs`
+- `tests/test_dashboard_build.py` - TC-012 only: "script" left the list of tags the page must not hold, and the test now expects exactly one; T-004 replaces "the page has no script". This file is outside the footprint written above.
+
+Notes for T-005: `harness/dashboard_page.py` is at 292 of 300 lines, so the panel, the paste lines, the info icon and the tooltip cannot be added to it; where they go needs the user's decision before T-005 starts. `dashboard_page.js` is at 97 lines. The parameters are shown as `Parameters: ` and a JSON list (a date as its ISO text); the request is shown as JSON with `metric`, `where`, `period`, `from`, `to`. The dialogs sit after the grid, outside the cards, so a card's own texts are unchanged. T-004 adds no icon, so there is no `<svg>` in the page yet. The script listens for `click` and for the dialogs' `close` event; Escape is the dialog's own behaviour, so there is no `keydown` listener yet (TC-085 expects one, for the tooltip).
 
 ---
 
