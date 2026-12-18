@@ -24,7 +24,7 @@ Local model (Ollama):
 
 ```bash
 ollama serve
-ollama pull qwen2.5:14b
+ollama pull qwen2.5:7b
 .venv/bin/python -m harness --model local ask "What was total net revenue in EMEA in March 2026?"
 .venv/bin/python -m harness --model local --model-id llama3.2:3b eval
 ```
