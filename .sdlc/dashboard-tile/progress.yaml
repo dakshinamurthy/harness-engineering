@@ -1,0 +1,87 @@
+feature: dashboard-tile
+created: 2026-12-17
+lane: full
+autonomy_mode: moderate
+request_verbatim:
+  - "Start with the spec for Dashboard tile, monitor and chart output"
+  - "Can these tiles be dynamically configured instead of everything from dashboard.topml file? How about we add an enable/disable for each? The tile with the highest deviation gets the highest priority"
+  - "Can the dashboard also show the data or query that powered the number?"
+  - "Make it like a pop-up with a copy option on click of query button"
+split: { by: user, decision: "three specs, tile first", then: [chart-output, monitor] }
+stacks:
+  backends:
+    - { name: backend, language: python, framework: none, test_framework: pytest, source_dirs: [harness], test_dir: tests }
+  frontends: []
+source_control: { branch: feature/dashboard-tile, base_branch: main, worktree: "../data-agent-harness-dashboard-tile", created_at: 2026-12-18 }
+phases:
+  prototype:
+    status: completed
+    completed_at: 2026-12-17
+    signed_off: v4
+    sha: 45b95bb71f362fbf771b3595d0c8e1d06d96fc96ae9f18aba0a8b7909d9f079c
+    approval: { by: user, decision: approve, verbatim: "This looks good. Approved" }
+    questions_answered:
+      - "which as-of date the page used and what changed: accepted as shown in v4 (header line, as-of on every tile)"
+      - "incomplete and failed tiles: accepted as shown in v4 (each tile carries its own note; the rest still build)"
+    open_questions:
+      - "layout: number cards or compact rows (v4 holds both; the user chose neither)"
+      - "where a switch made on the page is kept (paste lines, browser memory, or a local server)"
+      - "whether a tile with an incomplete period is ranked, and where tiles with no comparison or an error sit"
+      - "Copy query was not seen succeeding on a real click"
+    artifacts: [prototype/v4/index.html, prototype/feedback.md]
+  spec:
+    status: completed
+    completed_at: 2026-12-17
+    started_at: 2026-12-17
+    drafted_at: 2026-12-17
+    artifact: feature-spec.md
+    ai_driven: false
+    approval: { by: user, decision: approve, verbatim: "Approve", covers: "the spec and its three proposed feature lines for the definition of done; A-1 stands unless the user says otherwise" }
+    must_not: { by: user, confirmed: [N-1, N-2, N-3, N-4] }
+    open_for_design: [O-1, O-2, O-3, O-4, O-5, O-6]
+    unconfirmed_assumptions: [A-1]
+    work_type: { value: new feature, by: user }
+    answers:
+      tile_source: "a file the user writes (round 1); widened by prototype F-1 to automatic tiles from metrics.toml plus dashboard.toml for extras and changes"
+      output: "clickable prototype first; a static HTML page as prototyped"
+      period: "relative to the as-of date; fixed dates also allowed"
+      tile_content: "value plus change against the previous period"
+      ranking: "rank only complete periods; unranked tiles follow in the configured order"
+      layout: "number cards only"
+      success: "two as-of builds match the metric layer, and the user names the biggest mover in under a minute"
+    amendments: { date: 2026-12-18, by: user, verbatim: "Approve", source: ".sdlc/monitor/feature-spec.md 7a", items: [A-1, A-2, A-3] }
+  design:
+    status: completed
+    completed_at: 2026-12-18
+    started_at: 2026-12-18
+    drafted_at: 2026-12-18
+    artifact: technical-design.md
+    approval: { by: user, decision: approve, verbatim: "Approve", covers: "technical-design.md with decisions D-1 to D-25, including the seven marked obvious or follows" }
+    research: "read-only subagent; spot-checked by the orchestrator"
+    grill: { rounds: 3, answered_by: user, log: conversation-design.md }
+    decisions: "D-1 to D-25; open: OQ-1 (verify), OQ-2 (monitor design)"
+    spec_change: "R-003 exit code 1 -> 2, approved in the grill"
+    proposed_branch_name: feature/dashboard-tile
+    adr: "docs/adr/0005"
+    amendment_after_approval: { date: 2026-12-18, by: user, id: DA-1, verbatim: "Shared code, run as pydantic_agent (Recommended)" }
+  security:
+    status: completed
+    completed_at: 2026-12-18
+    started_at: 2026-12-18
+    by: "subagent of the main session"
+    artifact: security-review.md
+    verdict: "approve with conditions: 0 Critical, 0 High, 1 Medium, 6 Low, 4 Info"
+    approval: { by: user, decision: "conditions adopted", verbatim: ["Yes, add it (Recommended)", "This will be a static html for some time. It will eventually move to a portal which is dynamically handled", "Yes, adopt all (Recommended)"], applied_as: "technical-design.md amendments SA-1 to SA-10" }
+  goal_contract: { status: in_force, approved_at: 2026-12-18, by: user, verbatim: "Approve (Recommended)", artifact: goal-contract.yaml }
+  plan:
+    status: completed
+    completed_at: 2026-12-18
+    by: "subagent of the main session; revised once for the user's answers"
+    artifacts: [user-flows.md, test-plan.md, tasks.md]
+    approval: { by: user, decision: approve, verbatim: "Approve and start T-001 (Recommended)", with: "design amendments PA-1 to PA-9, spec amendments A-4 to A-6" }
+    tasks: [T-001, T-002, T-003, T-004, T-005]
+    test_cases: { automated: 78, manual: 11 }
+  build:
+    status: in_progress
+    started_at: 2026-12-18
+    tasks_done: []

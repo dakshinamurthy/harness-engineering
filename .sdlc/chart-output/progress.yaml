@@ -1,0 +1,46 @@
+feature: chart-output
+created: 2026-12-17
+lane: full
+autonomy_mode: moderate
+request_verbatim:
+  - "Start with the spec for Dashboard tile, monitor and chart output"
+  - "B, by month"
+depends_on: [dashboard-tile]
+stacks:
+  backends:
+    - { name: backend, language: python, framework: none, test_framework: pytest, source_dirs: [harness], test_dir: tests }
+  frontends: []
+source_control: { branch: null, base_branch: main, note: "no branch yet; prototype and spec files are untracked on main" }
+phases:
+  prototype:
+    status: completed
+    completed_at: 2026-12-17
+    signed_off: v2
+    sha: 0a2132bf10cdd6ed04428de80b46bfa8d46593b6394d483ac890d7a8070c08ea
+    approval: { by: user, decision: approve, verbatim: "Sign off v2" }
+    questions_answered:
+      - "placement: B, a small line in the tile plus a Trend pop-up"
+      - "grain: by month"
+      - "incomplete period: the open month is left off the line, with a caption"
+    open_questions:
+      - "keyboard use of the line was not seen working on a real key press"
+    artifacts: [prototype/v2/index.html, prototype/feedback.md]
+  spec:
+    status: completed
+    completed_at: 2026-12-17
+    started_at: 2026-12-17
+    drafted_at: 2026-12-17
+    artifact: feature-spec.md
+    ai_driven: false
+    approval: { by: user, decision: approve, verbatim: "Yes", covers: "the spec and its three proposed feature lines for the definition of done" }
+    open_for_design: [O-1, O-2, O-3, O-4, O-5]
+    work_type: { value: new feature, by: user }
+    answers:
+      place: "both, dashboard first: charts on tiles are the MVP; a chart in the agent's answer is deferred"
+      kinds: "trend line only"
+      open_month: "leave it off the line"
+      scale: "fit the data; axis labelled in the pop-up"
+      must_not: "the user kept one of four offered: a failed chart never hides the tile"
+      history: "last 12 complete months"
+      which_tiles: "every tile, always by month"
+      success: "offline tests only"

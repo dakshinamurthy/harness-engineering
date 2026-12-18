@@ -1,0 +1,61 @@
+feature: monitor
+created: 2026-12-17
+lane: full
+autonomy_mode: moderate
+request_verbatim:
+  - "Start with the spec for Dashboard tile, monitor and chart output"
+  - "What moved becomes a point and the corresponding tile will be prioritised in the display order."
+  - "When i meant a point, i mean a row in the table. This record will determine which of the metrics have moved. I didn't mean a point on the chart."
+  - "Under what moved, can we also have a last column that says why this moved?"
+  - "Written by the agent"
+depends_on: [dashboard-tile, chart-output]
+stacks:
+  backends:
+    - { name: backend, language: python, framework: none, test_framework: pytest, source_dirs: [harness], test_dir: tests }
+  frontends: []
+source_control: { branch: null, base_branch: main, note: "no branch yet; prototype and spec files are untracked on main" }
+phases:
+  prototype:
+    status: completed
+    completed_at: 2026-12-17
+    signed_off: v8
+    sha: 669b68044f1cb8ff9c77aaf3b200667b524371a30a8e08532b5a9a21e31624de
+    approval: { by: user, decision: approve, verbatim: "Sign off v8" }
+    amended_by: { version: v9, sha: 94c49df29fefc4be333eec8ee14ccaeb319970b5b2ebb106ab3beebdbe056071, change: "the tooltip shortened to one line, asked for in the sign-off message (\"Can you shorten the tooltip\")" }
+    questions_answered:
+      - "one What moved table above the tiles, one row per thing that moved, with a Why column written by the agent"
+      - "tiles with rows first, by their largest row"
+      - "a threshold decides what is a row; nothing passing it is a valid result"
+    open_questions:
+      - "at most three rows per metric and slices under 5% of their metric skipped (orchestrator's guesses)"
+      - "a rate's change shown as a percent of a percent"
+    artifacts: [prototype/v9/index.html, prototype/feedback.md]
+  spec:
+    status: completed
+    completed_at: 2026-12-18
+    started_at: 2026-12-17
+    drafted_at: 2026-12-18
+    artifacts: [feature-spec.md, prompt.md, golden-data.md, golden-data.json]
+    approval: { by: user, decision: approve, verbatim: "Approve", covers: "the spec, its three feature lines for the definition of done, and the three amendments to the dashboard-tile spec" }
+    must_not: { by: user, confirmed: [N-1, N-2, N-3, N-4] }
+    open_for_design: [O-1, O-2, O-3, O-4, O-5, O-6, O-7]
+    owed_by_user: ["reference answers for GD-301 to GD-304"]
+    amends: { spec: dashboard-tile, items: ["R-006 order: moved tiles first", "R-005: rates change in points", "new: info icon with the metric's definition"], effective: "2026-12-18, applied to .sdlc/dashboard-tile/feature-spec.md" }
+    work_type: { value: new feature, by: user }
+    ai_driven: true
+    answers:
+      watches: "period over period: every metric and one level down by each allowed slice, last complete month against the month before"
+      finding_rule: "a threshold the user can set, default 10%"
+      order: "tiles with rows first; changes dashboard-tile R-006"
+      depth: "one slice at a time"
+      why: "written by the agent (the orchestrator recommended computing it)"
+      agent_runs: "a separate monitor step that saves rows; the dashboard only reads them"
+      explain_how: "the existing ask path"
+      how_many: "the five largest rows"
+      no_answer: "a plain status"
+      tile_extras: "a row's Show tile control is an icon; each tile has an info icon whose hover shows the metric's one-line definition above the card"
+      rates: "in points, for rates"
+      limits: "three rows per metric and the 5% rule, both kept; the 10 largest rows in all (chosen after the real sample data gave 33 rows at 10%)"
+      success: "rows exact offline; why judged on a real model: at least 4 of 5 golden rows name the right driver by the user's reading, none with an unsupported figure"
+      direction: "Dashboard eventually becomes the app where the tiles and the search box sit (the user; recorded as deferred)"
+    amendment_after_approval: { date: 2026-12-18, by: user, ids: [MA-1, MA-2], verbatim: "PydanticAI version only (Recommended)" }
