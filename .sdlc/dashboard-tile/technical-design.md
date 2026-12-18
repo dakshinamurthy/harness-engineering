@@ -343,3 +343,14 @@ No verdict outside the contract; nothing needed the user's decision. Recorded fo
 Ruled inside by the arbiter: the one escape function lives in `dashboard_dialogs.py` and the other page modules import it; paste lines are prepared at build as TOML text in `data-` attributes and joined with `textContent`; the Configure button has no `aria-controls` (its name and `aria-expanded` carry it); switches carry `autocomplete="off"` so a reload restores nothing; the panel lists tiles in configured order; the security test's allow-lists gained 7 tags and 18 attributes for the new markup, none of which can carry script or load anything.
 
 Checked by the orchestrator in a real browser on a page built with a `dashboard.toml`: the info icon's tooltip shows the one-line definition above the card; switching a hidden tile on shows it with its rank; switching a tile off hides it and renumbers the rest; the paste lines follow; the panel's three notes are present; the console is clean.
+
+## Amendments from the code review (2026-12-18)
+
+Review: `review-code.md` (approve with follow-ups; 0 Critical, 0 Major, 6 Minor, 10 Nit), by a different model. The user's answers:
+
+| # | Finding | Changes | After | The user |
+|---|---|---|---|---|
+| RA-1 | CR-1 | PA-5 | A change that would display as 0.0 (points for a rate, percent otherwise) reads "no change", with no arrow and no better or worse, and the tile is not ranked. | "Yes (Recommended)" |
+| RA-2 | CR-2 | D-3, the periods table | When a to-date period ends on the last day of its month or quarter, it is compared with the whole previous month or quarter. On every other day it is compared with the same days of the previous period, as before. | "Yes, whole against whole (Recommended)" |
+| RA-3 | CR-3 | BA-6, A-2 | A rate whose previous value was zero shows its change in points. The tile stays unranked, because it has no percent change. A metric that is not a rate still reads "no comparison · <previous period> was zero". | "Yes, show points, unranked (Recommended)" |
+| RA-4 | CR-4 to CR-16, V-1, V-2 | Fix round scope | All of it: the comparison is labelled in a to-date pop-up and its dates shown in the request (V-1, CR-4); the tooltip never covers its own card (V-2, CR-5); "this tile stands in for its metric's automatic tile" has one copy (CR-6); and the nits CR-8 to CR-16. CR-7 is left: `main` behaves the same way today. | "All of it (Recommended)" |

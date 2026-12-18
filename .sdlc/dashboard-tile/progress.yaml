@@ -94,6 +94,14 @@ phases:
   verify:
     status: "run 1 done; the user's checks M-10 and M-11 open"
     run_1: { date: 2026-12-18, commit: 21b8f2c, by: orchestrator, asked: { by: user, verbatim: "Run verify" }, suite: "1558 passed", command: "both dates exit 0 with no key; harness form works", manual: "M-01 to M-07 and M-09 pass (parts of M-01, M-03, M-09 not run); M-08 part-checked; M-10 and M-11 are the user's", findings: ["V-1 minor: to-date pop-up tables unlabelled", "V-2 minor: tooltip covers the title band when the card touches the top of the window"], lake: "as_of=2026-04-30.duckdb rebuilt in the main checkout first", report: "verify/run-1/report.md" }
+  review:
+    status: "reviewed; fix round in progress"
+    date: 2026-12-18
+    by: "subagent on a different model (opus); the code was written on fable"
+    asked: { by: user, verbatim: "Run the code review" }
+    verdict: "approve with follow-ups: 0 Critical, 0 Major, 6 Minor, 10 Nit, 3 unconfirmed suspicions"
+    artifact: review-code.md
+    user: { CR-1: "Yes", CR-2: "Yes, whole against whole", CR-3: "Yes, show points, unranked", scope: "All of it" }
 autonomy_log:
   - { date: 2026-12-18, task: T-001, arbiter: "subagent (sonnet), read-only", verdicts: { "1 edit tests/test_pydantic_cli.py:188": outside, "2 render_page version parameter": edge, "3 load_config shares helpers": edge, "4 PageError": inside, "5 page file mode 0600": edge, "6 counts with separators": inside, "7 interim: a failing tile stops the build until T-002": edge, "8 non-table lake or limits is a one-line error": inside, "9 commit T-001 once the suite is green": edge }, user: "1: Yes, and for later commands too; 2, 3, 5: accepted; 7: noted; commit approved" }
   - { date: 2026-12-18, task: T-002, arbiter: "subagent (sonnet), read-only", verdicts: { "1 three T-001 order assertions changed": edge, "2 ranked only with a percent change": edge, "3 stderr line prefix": inside, "4 not_yet decided in dashboard.py": inside, "5 no-comparison wording": inside, "6 to-date second request": inside, "7 period may be None": inside, "8 ask now about a fifth module": "inside (do not ask in advance)", "9 commit T-002": inside }, violations_found: none, user: "1: Accept; 2: Yes, correct the wording; 5: Keep them; commit approved" }
