@@ -1,0 +1,142 @@
+"""Shared pieces for the dashboard's tests: a project folder, the metric layer's own answer, a page reader.
+
+test-plan.md, "How the tests are set up". Expected numbers come from `direct`, never from dashboard code.
+Importing `tests.pydantic_support` is what keeps a real model from being called anywhere in these tests.
+"""
+
+from datetime import date
+from html.parser import HTMLParser
+from pathlib import Path
+
+from harness.config import Limits
+from harness.metric_query import run_metric
+from harness.metrics import load_metrics
+from tests.pydantic_support import run_command  # noqa: F401  (re-exported for the dashboard's tests)
+
+REPO = Path(__file__).resolve().parents[1]
+PROJECT_METRICS = REPO / "metrics.toml"
+METRICS = load_metrics(PROJECT_METRICS)
+MAY_14 = date(2026, 5, 14)
+APRIL_30 = date(2026, 4, 30)
+# The default profile reads its key from a variable no test sets: the dashboard must not care (D-2, N-1).
+UNSET_KEY = "DASHBOARD_TEST_UNSET_KEY"
+PROFILE = ('default_model = "keyed"\n[models.keyed]\nprovider = "openai_compatible"\nmodel = "m"\n'
+           f'api_key_env = "{UNSET_KEY}"\n')
+# Classes whose text the tests read inside a tile (test-plan.md, "Page contract").
+TILE_PARTS = ("title", "rank", "value", "change", "versus", "period", "note", "asof")
+VOID_TAGS = ("meta", "input", "br", "hr", "link", "img", "base", "embed", "source", "wbr", "col", "area", "track")
+
+
+def lake_root(curated_lake) -> Path:
+    """The session lake's folder: the curated files sit in <root>/curated."""
+    return curated_lake[MAY_14].parent.parent
+
+
+def dashboard_project(tmp_path, curated_lake, tiles_text=None, metrics_text=None) -> Path:
+    """A project folder under tmp_path that reads the session lake; returns its harness.toml."""
+    tmp_path.mkdir(exist_ok=True)
+    (tmp_path / "metrics.toml").write_text(metrics_text or PROJECT_METRICS.read_text())
+    if tiles_text is not None:
+        (tmp_path / "dashboard.toml").write_text(tiles_text, encoding="utf-8")
+    config_file = tmp_path / "harness.toml"
+    config_file.write_text(f'{PROFILE}[lake]\nroot = "{lake_root(curated_lake)}"\n')
+    return config_file
+
+
+def run_harness(monkeypatch, *arguments) -> int:
+    """Run `python -m harness <arguments>` in this process, as tests/test_compare.py does."""
+    from harness.__main__ import main
+
+    monkeypatch.setattr("sys.argv", ["harness", *(str(argument) for argument in arguments)])
+    return main()
+
+
+def direct(con, request: dict, as_of: date, metrics=None):
+    """The metric layer's own answer for one request: the independent source of every expected number."""
+    return run_metric(con, request, metrics or METRICS, as_of, Limits())
+
+
+def direct_row(con, request: dict, as_of: date, metrics=None) -> dict:
+    """The first row of `direct`, by column name."""
+    result = direct(con, request, as_of, metrics)
+    return dict(zip(result.columns, result.rows[0]))
+
+
+def built_page(project: Path, as_of: date) -> Path:
+    return project / "dashboards" / f"as_of={as_of.isoformat()}.html"
+
+
+class Page(HTMLParser):
+    """What a built page holds, read with the standard library's parser.
+
+    `elements`: every (tag, attributes) in order. `head`: the tags inside <head>, in order.
+    `texts`: element id -> all the text inside it. `tiles`: one dict per card with `id`, `status`, `hidden`
+    and the text of each part by class name. `styles`, `scripts`: the text of each such block.
+    """
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.elements, self.head, self.tiles, self.styles, self.scripts = [], [], [], [], []
+        self.texts = {}
+        self._open = []
+        self._in_tile = 0
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        self.elements.append((tag, attributes))
+        if any(opened == "head" for opened, _ in self._open):
+            self.head.append((tag, attributes))
+        if tag == "section" and "card" in (attributes.get("class") or "").split():
+            self.tiles.append({"id": attributes.get("id"), "status": attributes.get("data-status"),
+                               "hidden": "hidden" in attributes})
+            self._in_tile = len(self._open) + 1
+        if tag == "style":
+            self.styles.append("")
+        if tag == "script":
+            self.scripts.append("")
+        if tag not in VOID_TAGS:
+            self._open.append((tag, attributes))
+
+    def handle_endtag(self, tag):
+        while self._open:
+            closed, _ = self._open.pop()
+            if closed == tag:
+                break
+        if len(self._open) < self._in_tile:
+            self._in_tile = 0
+
+    def handle_data(self, data):
+        if not self._open:
+            return
+        tag, _ = self._open[-1]
+        if tag == "style":
+            self.styles[-1] += data
+        if tag == "script":
+            self.scripts[-1] += data
+        for _, attributes in self._open:
+            if "id" in attributes:
+                self.texts[attributes["id"]] = self.texts.get(attributes["id"], "") + data
+        if self._in_tile:
+            self._add_tile_text(data)
+
+    def _add_tile_text(self, data):
+        tile = self.tiles[-1]
+        for _, attributes in self._open[self._in_tile:]:
+            for name in (attributes.get("class") or "").split():
+                if name in TILE_PARTS:
+                    tile[name] = tile.get(name, "") + data
+
+    @property
+    def tags(self) -> list:
+        return [tag for tag, _ in self.elements]
+
+    @property
+    def attribute_names(self) -> set:
+        return {name for _, attributes in self.elements for name in attributes}
+
+
+def read_page(html: str) -> Page:
+    page = Page()
+    page.feed(html)
+    page.close()
+    return page

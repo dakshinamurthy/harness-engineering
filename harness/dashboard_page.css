@@ -1,0 +1,31 @@
+/* The dashboard page's styles, copied into the page whole (dashboard-tile D-18).
+   Colours and sizes are the Personal UI sage kit's token values, copied as values so the page
+   opens from disk with nothing to load. Fonts are named, never embedded (security review F-3). */
+:root {
+  --ui-sans: "Inter", "Source Sans 3", system-ui, sans-serif;
+  --ui-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --ui-canvas: #F7F8F5;
+  --ui-surface: #FFFFFF;
+  --ui-card-border: #D7E0D8;
+  --ui-card-header: #DAEADF;
+  --ui-text: #202923;
+  --ui-muted: #526158;
+  --ui-green: #23624F;
+  --ui-radius: 8px;
+  --ui-card-radius: 14px;
+  --ui-card-shadow: 0 2px 6px rgb(17 17 17 / 7%);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ui-canvas); color: var(--ui-text); font: 1rem/1.45 var(--ui-sans); }
+main { max-width: 1120px; margin: 0 auto; padding: 1.5rem; }
+h1 { font-size: 1.75rem; margin: 0 0 0.25rem; }
+.sub { color: var(--ui-muted); margin: 0 0 1.5rem; }
+code { font-family: var(--ui-mono); font-size: 0.875rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; }
+.card { background: var(--ui-surface); border: 1px solid var(--ui-card-border);
+  border-radius: var(--ui-card-radius); box-shadow: var(--ui-card-shadow); overflow: hidden; }
+.card .title { margin: 0; font-size: 1rem; background: var(--ui-card-header); padding: 0.75rem 1rem; }
+.card .body { padding: 1rem; }
+.value { font-size: 2.5rem; font-weight: 600; line-height: 1.1; margin: 0 0 0.5rem; overflow-wrap: anywhere; }
+.period, .asof { color: var(--ui-muted); font-size: 0.875rem; margin: 0.25rem 0 0; }
+[hidden] { display: none !important; }

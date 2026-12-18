@@ -283,3 +283,18 @@ The user's answers when the plan was put to them. Where one differs from an earl
 The statuses are now: `ok`, `incomplete`, `no_rows`, `refused`, `failed`, `not_yet`.
 
 Known and accepted: `harness/lake.py:76` names `python -m harness init-lake` in its message whichever version ran; `lake.py` is not among the files this feature may change.
+
+## Deviations approved in the build phase (2026-12-18, T-001)
+
+Arbiter verdicts in `progress.yaml` (`autonomy_log`); the user's answers quoted.
+
+| # | Changes | Before | After | The user |
+|---|---|---|---|---|
+| BA-1 | D-2, PA-3 | `load_config` calls `load_settings`. | Both use the same private helpers (`_read`, `_settings`) in `harness/config.py`. PA-3's behaviour is unchanged and tested (TC-013); existing error messages keep their wording and order. | "Accept (Recommended)" |
+| BA-2 | The Backend table | `render_page(dashboard, metrics) -> str`. | `render_page(dashboard, metrics, version) -> str`: the version's name, for the header's command (DA-1, SA-7). | "Accept both (Recommended)" |
+| BA-3 | D-10 | The page file's mode was not stated. | The page is written with mode 0600 (readable by its owner only). | "Accept both (Recommended)" |
+| BA-4 | D-13 | Six existing files may change. | Also `tests/test_pydantic_cli.py`, only the expected list of commands in the usage line, now and when a later approved feature adds a command. | "Yes, and for later commands too (Recommended)" |
+
+Also from T-001, ruled inside by the arbiter: a new exception `dashboard_page.PageError` for an unsafe `dashboards` folder (exit 1); counts shown with thousands separators; `lake` or `limits` written as a non-table in `harness.toml` is a one-line error.
+
+Interim state after T-001: a tile whose query is refused or fails stops the build with one line and exit 1. T-002 makes it that tile's own state (I-7, I-12).

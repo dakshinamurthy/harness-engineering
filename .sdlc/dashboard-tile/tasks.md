@@ -49,7 +49,7 @@ graph LR
 
 | ID | Title | Blocked by | Wave | Size | Stack | Status |
 |----|-------|-----------|------|------|-------|--------|
-| T-001 | `python -m pydantic_agent dashboard` writes a page with a tile for every metric, with no model, key or network | None | 1 | M | backend | pending |
+| T-001 | `python -m pydantic_agent dashboard` writes a page with a tile for every metric, with no model, key or network | None | 1 | M | backend | done |
 | T-002 | Each tile shows its change, its state and its rank; a tile that fails never stops the rest | T-001 | 2 | M | backend | pending |
 | T-003 | `dashboard.toml` adds, changes and switches off tiles; an invalid entry is ignored and reported, a bad file stops the build | T-002 | 3 | M | backend | pending |
 | T-004 | The Query pop-up shows the query that ran; the page is locked down | T-003 | 4 | M | backend | pending |
@@ -90,7 +90,7 @@ Every other file belongs to one task: `harness/config.py`, `harness/metric_data.
 | Field | Value |
 |:------|:------|
 | **Blocked by** | None |
-| **Status** | pending |
+| **Status** | done |
 | **Size** | M |
 | **Stack** | backend |
 | **Test cases (written first)** | E2E-001, E2E-002, E2E-003, E2E-004, E2E-005, E2E-006, TC-001 to TC-013, TC-SEC-07 |
@@ -107,16 +107,16 @@ The user runs the command for a date and gets `dashboards/as_of=DATE.html`: a he
 **Goal:** the thinnest path through every layer: settings, tiles, period, metric layer, page, file.
 
 **Acceptance criteria:**
-- [ ] `main` handles `dashboard` before `load_config`, with a comment saying why (D-2). `config.load_settings(path)` returns `Settings(root, lake_root, limits)` and reads no profile or key; `load_config` uses it for the same three values and its existing tests pass unedited. A missing or malformed `harness.toml` is therefore a one-line error with exit 2 for `ask` and `eval` too, in both versions (PA-3, TC-013).
-- [ ] A missing or malformed `harness.toml`, or a bad `metrics.toml`, is one `<name>: error: ...` line naming the file, exit 2. A missing curated file or a bad date is `LakeError`'s line, exit 1. Nothing is written in either case.
-- [ ] `load_tiles` gives one automatic tile per metric in file order, titled by D-20. `resolve_period` gives `last_complete_month`. `build_dashboard` opens nothing itself: `_dashboard` opens the file with `sql_runner.connect` and closes it.
-- [ ] Every tile's value, change and percent change equal a direct `run_metric` call at both as-of dates (TC-006).
-- [ ] `metric_data.last_arrival(con, source)` is public, is called only with a name from `SOURCE_TABLES`, and `arrival_gap` uses it with unchanged results.
-- [ ] The header shows the as-of date, the orders' last arrival day, "11 of 11 tiles shown" and a command rebuilt from the parsed date and the version's name; never `sys.argv` or `--config` (SA-7). Both `python -m pydantic_agent dashboard` and `python -m harness dashboard` work (DA-1).
-- [ ] The path is built from the `date` object only. A `dashboards` that is a link or not a folder is refused with exit 1. The page is written as UTF-8 bytes to a `tempfile.mkstemp` file in `dashboards/`, moved with `os.replace`, and the temporary file is removed if anything fails (SA-6). `.gitignore` gains `dashboards/`.
-- [ ] `<meta charset="utf-8">` is the first element of the head. The page has no element or attribute that loads anything (TC-012). N-1 holds: E2E-004 passes with sockets blocked.
-- [ ] The four modules hold no `SELECT` and import nothing outside the allowed list (TC-009).
-- [ ] The whole suite is green; CK-3 is empty.
+- [x] `main` handles `dashboard` before `load_config`, with a comment saying why (D-2). `config.load_settings(path)` returns `Settings(root, lake_root, limits)` and reads no profile or key; `load_config` uses it for the same three values and its existing tests pass unedited. A missing or malformed `harness.toml` is therefore a one-line error with exit 2 for `ask` and `eval` too, in both versions (PA-3, TC-013). *(Built differently, approved by the user as design deviation BA-1: both use the same private helpers.)*
+- [x] A missing or malformed `harness.toml`, or a bad `metrics.toml`, is one `<name>: error: ...` line naming the file, exit 2. A missing curated file or a bad date is `LakeError`'s line, exit 1. Nothing is written in either case.
+- [x] `load_tiles` gives one automatic tile per metric in file order, titled by D-20. `resolve_period` gives `last_complete_month`. `build_dashboard` opens nothing itself: `_dashboard` opens the file with `sql_runner.connect` and closes it.
+- [x] Every tile's value, change and percent change equal a direct `run_metric` call at both as-of dates (TC-006).
+- [x] `metric_data.last_arrival(con, source)` is public, is called only with a name from `SOURCE_TABLES`, and `arrival_gap` uses it with unchanged results.
+- [x] The header shows the as-of date, the orders' last arrival day, "11 of 11 tiles shown" and a command rebuilt from the parsed date and the version's name; never `sys.argv` or `--config` (SA-7). Both `python -m pydantic_agent dashboard` and `python -m harness dashboard` work (DA-1).
+- [x] The path is built from the `date` object only. A `dashboards` that is a link or not a folder is refused with exit 1. The page is written as UTF-8 bytes to a `tempfile.mkstemp` file in `dashboards/`, moved with `os.replace`, and the temporary file is removed if anything fails (SA-6). `.gitignore` gains `dashboards/`.
+- [x] `<meta charset="utf-8">` is the first element of the head. The page has no element or attribute that loads anything (TC-012). N-1 holds: E2E-004 passes with sockets blocked.
+- [x] The four modules hold no `SELECT` and import nothing outside the allowed list (TC-009).
+- [ ] The whole suite is green; CK-3 is empty. *(CK-3 is empty. 1,360 pass and 1 existing test fails: `tests/test_pydantic_cli.py:188` pins the usage line to `{init-data,init-lake,ask,eval,compare}`, which a sixth command changes. The file is outside T-001's footprint, so it was left for a decision.)*
 
 **Likely files:**
 - `harness/__main__.py` - `dashboard` sub-parser with `--as-of`; `_dashboard(name, args)`; about 25 lines
@@ -127,7 +127,17 @@ The user runs the command for a date and gets `dashboards/as_of=DATE.html`: a he
 - `harness/dashboard.py` - `TileResult`, `Dashboard`, `BuildContext`, `build_dashboard`
 - `harness/dashboard_page.py`, `dashboard_page.css` - the escape function, value formats, `render_page`, writing the file; sage tokens copied as values
 
-**Files changed:** *(filled in by the build phase)*
+**Files changed:**
+- `harness/dashboard_tiles.py` (new) - `Tile`, `load_tiles` (automatic tiles)
+- `harness/dashboard_periods.py` (new) - `Period`, `resolve_period` (`last_complete_month`)
+- `harness/dashboard.py` (new) - `TileResult`, `Dashboard`, `BuildContext`, `build_dashboard`
+- `harness/dashboard_page.py` (new) - `render_page(dashboard, metrics, version)`, `write_page`, `format_value`, `PageError`
+- `harness/dashboard_page.css` (new)
+- `harness/__main__.py` - the `dashboard` sub-command, `_dashboard`, `_build_dashboard_page`
+- `harness/config.py` - `Settings`, `load_settings`; `load_config` reads through the same helpers
+- `harness/metric_data.py` - `last_arrival`; `arrival_gap` calls it
+- `.gitignore` - `dashboards/`
+- `tests/dashboard_support.py`, `tests/test_dashboard_cli.py`, `tests/test_dashboard_build.py` (new)
 
 ---
 

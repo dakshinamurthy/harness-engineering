@@ -6,13 +6,17 @@ from pathlib import Path
 
 import duckdb
 
+from harness import dashboard_page, sql_runner
 from harness.app import HARNESS, AgentVersion
 from harness.compare import CompareError, check_comparable, compare, read_scorecard
 from harness.compare_read import clean
 from harness.compare_text import render
-from harness.config import ConfigError, load_config
+from harness.config import ConfigError, load_config, load_settings
+from harness.dashboard import BuildContext, build_dashboard
+from harness.dashboard_tiles import load_tiles
 from harness.evals import EvalSetupError, run_evals
-from harness.lake import LakeError, build_lake, parse_as_of
+from harness.lake import LakeError, build_lake, curated_file, parse_as_of
+from harness.metrics import load_metrics
 from harness.tools import CANNOT_ANSWER
 from harness.warehouse import build_warehouse
 
@@ -44,6 +48,9 @@ def _parser(name: str) -> argparse.ArgumentParser:
     compare_parser = commands.add_parser("compare", help="Show what changed between two scorecards.")
     compare_parser.add_argument("old", help="The baseline scorecard file.")
     compare_parser.add_argument("new", help="The scorecard file to compare with it.")
+    dashboard_parser = commands.add_parser("dashboard", help="Write the dashboard page: a tile for every metric.")
+    dashboard_parser.add_argument("--as-of", default="", metavar="DATE",
+                                  help="Build from the curated file of this day (YYYY-MM-DD). Default: the newest.")
     return parser
 
 
@@ -113,6 +120,42 @@ def _init_lake(name: str, lake_root: Path, as_of_text: str) -> int:
     return 0
 
 
+def _dashboard(name: str, args) -> int:
+    """Write the dashboard page and print its path (dashboard-tile command contract)."""
+    try:
+        page_file = _build_dashboard_page(name, args)
+    except ConfigError as error:
+        print(f"{name}: error: {error}", file=sys.stderr)
+        return 2
+    except (LakeError, dashboard_page.PageError) as error:
+        print(f"{name}: error: {error}", file=sys.stderr)
+        return 1
+    except (OSError, duckdb.Error, sql_runner.QueryRejected) as error:
+        # A page that cannot be written, a file that will not open or a query that fails is one line
+        # with its kind, as for init-lake. A failing tile gets its own state on the page with T-002.
+        print(f"{name}: error: {type(error).__name__}: {error}".replace("\n", " "), file=sys.stderr)
+        return 1
+    print(page_file)
+    return 0
+
+
+def _build_dashboard_page(name: str, args) -> Path:
+    # Settings only (D-2): no model profile is resolved and no key is read; --model is ignored.
+    settings = load_settings(args.config)
+    # Parsed before any path is built, so only a date object reaches the file name (SA-6).
+    as_of = parse_as_of(args.as_of) if args.as_of else None
+    curated, as_of = curated_file(settings.lake_root, as_of)
+    metrics = load_metrics(settings.root / "metrics.toml")
+    tiles = load_tiles(settings.root / "dashboard.toml", metrics)
+    # The one place the curated file is opened, read-only and confined (security review F-9).
+    con = sql_runner.connect(curated)
+    try:
+        dashboard = build_dashboard(con, tiles, metrics, BuildContext(as_of, settings.limits, curated.name))
+    finally:
+        con.close()
+    return dashboard_page.write_page(settings.root, as_of, dashboard_page.render_page(dashboard, metrics, name))
+
+
 def _ask(version: AgentVersion, config, question: str, as_of_text: str) -> int:
     name = version.name
     try:
@@ -140,6 +183,10 @@ def main(version: AgentVersion = HARNESS) -> int:
         # Before load_config: comparing two files needs no config file, profile or key,
         # and load_config stops on an unset key variable (R-006, D2).
         return _print_comparison(name, args.old, args.new)
+    if args.command == "dashboard":
+        # Before load_config: the dashboard calls no model, and load_config stops on a profile
+        # whose key variable is unset (dashboard-tile D-2, spec N-1).
+        return _dashboard(name, args)
     try:
         config = load_config(args.config, args.model, args.model_id)
     except ConfigError as error:

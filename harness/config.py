@@ -53,6 +53,14 @@ class Config:
     lake_root: Path | None = None
 
 
+@dataclass(frozen=True)
+class Settings:
+    """What a command needs when it uses no model: no profile is resolved and no key is read (dashboard-tile D-2)."""
+    root: Path
+    lake_root: Path
+    limits: Limits
+
+
 PROVIDERS = {"anthropic", "openai_compatible"}
 
 
@@ -62,8 +70,7 @@ def load_config(path: Path, model_name: str = "", model_id: str = "") -> Config:
     model_name picks a [models.<name>] profile; model_id overrides its model string,
     handy for trying another local model without editing the file.
     """
-    raw = tomllib.loads(path.read_text())
-    root = path.parent.resolve()
+    raw = _read(path)
     profiles = raw.get("models", {})
     name = model_name or raw.get("default_model", "")
     if name not in profiles:
@@ -74,14 +81,49 @@ def load_config(path: Path, model_name: str = "", model_id: str = "") -> Config:
     if model_id:
         profile = ModelProfile(**{**profile.__dict__, "model": model_id})
     profile = _with_api_key(profile)
-    limits = _limits(raw.get("limits", {}))
+    # The same three values load_settings gives, from the one place that works them out (dashboard-tile PA-3).
+    settings = _settings(path, raw)
     return Config(
-        root=root,
-        warehouse_path=root / raw.get("warehouse", {}).get("path", "data/warehouse.duckdb"),
-        limits=limits,
+        root=settings.root,
+        warehouse_path=settings.root / raw.get("warehouse", {}).get("path", "data/warehouse.duckdb"),
+        limits=settings.limits,
         model=profile,
-        lake_root=root / raw.get("lake", {}).get("root", "data/lake"),
+        lake_root=settings.lake_root,
     )
+
+
+def load_settings(path: Path) -> Settings:
+    """The project root, the lake root and the limits, or a one-line ConfigError naming the file.
+
+    It looks at no model profile and reads no key, so a command that calls no model runs with
+    a profile whose key variable is unset (dashboard-tile D-2).
+    """
+    raw = _read(path)
+    try:
+        return _settings(path, raw)
+    except ConfigError as error:
+        raise ConfigError(f"{path.name}: {error}") from None
+
+
+def _read(path: Path) -> dict:
+    """The file as TOML; a missing, unreadable or malformed file is one line, not a traceback (PA-3)."""
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+        raise ConfigError(f"{path.name} at {path} cannot be read: {error}".replace("\n", " ")) from None
+
+
+def _settings(path: Path, raw: dict) -> Settings:
+    root = path.parent.resolve()
+    return Settings(root=root, lake_root=root / _table(raw, "lake").get("root", "data/lake"),
+                    limits=_limits(_table(raw, "limits")))
+
+
+def _table(raw: dict, name: str) -> dict:
+    table = raw.get(name, {})
+    if not isinstance(table, dict):
+        raise ConfigError(f"{name} must be a table, written as [{name}].")
+    return table
 
 
 def _limits(settings: dict) -> Limits:
