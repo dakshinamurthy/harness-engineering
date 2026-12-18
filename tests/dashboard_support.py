@@ -239,3 +239,56 @@ def read_dialogs(html: str) -> dict:
     reader.feed(html)
     reader.close()
     return reader.dialogs
+
+
+class Controls(HTMLParser):
+    """The controls and the Configure panel of a built page (added for T-005).
+
+    `buttons`: one dict per button, its attributes plus `text`. `inputs`: the attributes of each input.
+    `labels`: the `for` of each label -> its text. `sources`: a switch's id -> the source written beside it.
+    `inside_config`: the ids of the elements inside the Configure panel.
+    """
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.buttons, self.inputs, self.labels, self.sources, self.inside_config = [], [], {}, {}, []
+        self._open = []
+        self._switch = None
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if any(opened.get("id") == "config" for _, opened in self._open) and "id" in attributes:
+            self.inside_config.append(attributes["id"])
+        if tag == "button":
+            self.buttons.append({**attributes, "text": ""})
+        if tag == "input":
+            self.inputs.append(attributes)
+            self._switch = attributes.get("id")
+        if tag == "label":
+            self.labels[attributes.get("for")] = ""
+        if tag not in VOID_TAGS:
+            self._open.append((tag, attributes))
+
+    def handle_endtag(self, tag):
+        while self._open:
+            closed, _ = self._open.pop()
+            if closed == tag:
+                break
+        if tag == "li":
+            self._switch = None
+
+    def handle_data(self, data):
+        for tag, attributes in self._open:
+            if tag == "button":
+                self.buttons[-1]["text"] += data
+            if tag == "label":
+                self.labels[attributes.get("for")] += data
+            if "source" in (attributes.get("class") or "").split() and self._switch:
+                self.sources[self._switch] = self.sources.get(self._switch, "") + data
+
+
+def read_controls(html: str) -> Controls:
+    controls = Controls()
+    controls.feed(html)
+    controls.close()
+    return controls

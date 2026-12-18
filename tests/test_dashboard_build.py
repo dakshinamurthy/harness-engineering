@@ -23,7 +23,8 @@ from tests.dashboard_support import (APRIL_30, MAY_14, METRICS, PROJECT_METRICS,
                                      dashboard_project, direct, direct_row, lake_root, read_page, run_command)
 
 APRIL = {"from": "2026-04-01", "to": "2026-04-30"}
-MODULES = ("dashboard_tiles", "dashboard_periods", "dashboard", "dashboard_page")
+MODULES = ("dashboard_tiles", "dashboard_periods", "dashboard", "dashboard_page", "dashboard_dialogs",
+           "dashboard_panel")
 ALLOWED_HARNESS = {"config", "lake", "metrics", "metric_query", "metric_data", "sql_runner", *MODULES}
 TWELFTH_METRIC = ('\n[gross_per_customer]\ndescription = "Gross revenue per active customer"\n'
                   'numerator = "gross_revenue"\ndenominator = "active_customers"\nunit = "currency"\n')

@@ -1,0 +1,100 @@
+"""The Query pop-up of each tile, and the one function every value passes through to enter the page.
+
+Design: .sdlc/dashboard-tile/technical-design.md D-12, D-14, D-17, D-24, SA-2, BA-9, BA-10; spec R-009; ADR 0005.
+Each pop-up is complete HTML at build time: the SQL and parameters are the ones recorded when the query ran,
+never rebuilt. `text` lives here because this module is the lowest of the three that write the page
+(dashboard_page and dashboard_panel import it), so there is one copy of it (SA-2).
+"""
+
+import html
+import json
+from decimal import Decimal
+
+from harness.dashboard import Dashboard, TileResult
+from harness.sql_runner import QueryResult
+
+# D-12: the pop-up shows this many rows of each query, then how many more there were.
+ROWS_SHOWN = 20
+# BA-10: decimal values in the rows are rounded for reading; the tile's number and the copied query are not.
+DECIMAL_PLACES = 2
+ROUNDED = f"Values are rounded to {DECIMAL_PLACES} decimal places for display."
+
+
+def text(value) -> str:
+    """The one way a value enters the page (SA-2): safe as element text and inside a double-quoted attribute."""
+    return html.escape(str(value), quote=True)
+
+
+def dialog(number: int, result: TileResult, dashboard: Dashboard, state_heading: str) -> str:
+    """One tile's Query pop-up, complete at build time (D-17): the script only opens, closes and copies it.
+
+    `state_heading` is the heading of the tile's own note ("No data for this period"), or "" when it has none.
+    """
+    dialog_id = text(f"t{number}-query")
+    heading = f"{result.tile.title} · as of {dashboard.as_of.isoformat()}"
+    # R-009: with no query there is nothing to copy.
+    disabled = "" if result.queries else " disabled"
+    return "\n".join([
+        f'<dialog id="{dialog_id}" aria-labelledby="{dialog_id}-title">',
+        f'<h2 id="{dialog_id}-title">{text(heading)}</h2>',
+        *_query_lines(result, dashboard.curated_name, state_heading),
+        "<h3>Request</h3>",
+        f'<pre class="request">{text(_request_words(result))}</pre>',
+        '<p class="status" role="status"></p>',
+        f'<p class="actions"><button class="copy" type="button"{disabled}>Copy query</button> '
+        '<button class="close" type="button">Close</button></p>',
+        "</dialog>",
+    ])
+
+
+def _query_lines(result: TileResult, curated_name: str, state_heading: str) -> list[str]:
+    """What ran for the tile (R-009): the SQL and parameters as recorded when it ran, never rebuilt (D-14)."""
+    if not result.queries:
+        reason = ": ".join(part for part in (state_heading, result.message) if part)
+        return [f'<p class="none">No query ran for this tile. {text(reason)}</p>']
+    # The query texts sit together in one element, so the script can copy them as one piece.
+    lines = ["<h3>Query</h3>", '<div class="queries">']
+    for query in result.queries:
+        lines.append(f'<pre class="sql">{text(query.sql)}</pre>')
+        lines.append(f'<pre class="params">Parameters: {text(_as_json(query.params))}</pre>')
+    # D-24: the curated file's name only; its folder never reaches the page.
+    lines += ["</div>", f'<p>Source: <span class="source">{text(curated_name)}</span></p>']
+    for query in result.queries:
+        lines += _rows_table(query)
+    return [*lines, f'<p class="rounded">{text(ROUNDED)}</p>']
+
+
+def _rows_table(query: QueryResult) -> list[str]:
+    """The first rows of one query's result and how many more there were (D-12)."""
+    heads = "".join(f"<th>{text(column)}</th>" for column in query.columns)
+    lines = ["<table>", f"<thead><tr>{heads}</tr></thead>", "<tbody>"]
+    for row in query.rows[:ROWS_SHOWN]:
+        lines.append("<tr>" + "".join(f"<td>{text(_for_reading(cell))}</td>" for cell in row) + "</tr>")
+    lines += ["</tbody>", "</table>"]
+    if len(query.rows) > ROWS_SHOWN:
+        lines.append(f'<p class="more">{text(len(query.rows) - ROWS_SHOWN)} more</p>')
+    return lines
+
+
+def _for_reading(cell):
+    """A row value as the pop-up shows it (BA-10): a decimal value is cut to 2 places, anything else is as it is."""
+    if type(cell) is float:
+        # Adding zero turns a rounded "-0.0" into "0.0".
+        return round(cell, DECIMAL_PLACES) + 0.0
+    if type(cell) is Decimal and cell.as_tuple().exponent < -DECIMAL_PLACES:
+        return cell.quantize(Decimal(1).scaleb(-DECIMAL_PLACES))
+    return cell
+
+
+def _request_words(result: TileResult) -> str:
+    """The tile's metric request, with the dates its period resolved to (R-009)."""
+    request = {"metric": result.tile.metric, "where": result.tile.where}
+    if result.period is not None:
+        period = result.period
+        request |= {"period": period.kind, "from": period.start.isoformat(), "to": period.end.isoformat()}
+    return _as_json(request, indent=2)
+
+
+def _as_json(value, indent: int | None = None) -> str:
+    # A date parameter reads as its ISO text; the result still passes through `_text` where it is placed.
+    return json.dumps(value, indent=indent, ensure_ascii=False, default=str)

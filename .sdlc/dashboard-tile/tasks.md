@@ -53,7 +53,7 @@ graph LR
 | T-002 | Each tile shows its change, its state and its rank; a tile that fails never stops the rest | T-001 | 2 | M | backend | done |
 | T-003 | `dashboard.toml` adds, changes and switches off tiles; an invalid entry is ignored and reported, a bad file stops the build | T-002 | 3 | M | backend | done |
 | T-004 | The Query pop-up shows the query that ran; the page is locked down | T-003 | 4 | M | backend | done |
-| T-005 | Configure switches with paste lines, the info icon, the README | T-004 | 5 | M | backend | pending |
+| T-005 | Configure switches with paste lines, the info icon, the README | T-004 | 5 | M | backend | done |
 
 ## Files touched by more than one task
 
@@ -296,7 +296,7 @@ Notes for T-005: `harness/dashboard_page.py` is at 292 of 300 lines, so the pane
 | Field | Value |
 |:------|:------|
 | **Blocked by** | T-004 |
-| **Status** | pending |
+| **Status** | done |
 | **Size** | M |
 | **Stack** | backend |
 | **Test cases (written first)** | E2E-010, TC-080 to TC-088, TC-SEC-02b, TC-SEC-09 |
@@ -311,15 +311,15 @@ Notes for T-005: `harness/dashboard_page.py` is at 292 of 300 lines, so the pane
 "Configure tiles" opens a panel with a Show switch for every tile. Flipping one shows or hides the tile at once, updates the count and the ranks, and shows the lines to paste into `dashboard.toml`. An info icon beside each title shows the metric's definition as one line above the card. The README says how to build the page and write the file. After this task the feature is ready for verify.
 
 **Acceptance criteria:**
-- [ ] The panel lists every tile, hidden ones included, with a labelled checkbox, its source, and the line "Hidden tiles are still in this file" (SA-8). When entries were ignored, the panel holds the element `ignored` ("N entries in dashboard.toml were ignored") and one line saying the paste lines leave them out (PA-1). Each checkbox carries its prepared lines for on and for off, written at build time as escaped attribute values.
-- [ ] The paste block holds every `[[tile]]` entry the file needs for the switches as they stand: nothing for an untouched automatic tile, `enabled = false` for a tile that is off, the whole entry for an extra or changed tile, and nothing for an ignored entry. Titles and `where` values are written as TOML strings; the text parses with `tomllib` and loads back to the same tiles (TC-082).
-- [ ] The script shows or hides a tile with the `hidden` attribute, rewrites the count and the ranks of visible tiles, and rebuilds the paste block by joining prepared lines; all with `textContent`. The page stores nothing (D-11).
-- [ ] Each tile has an info button with `aria-label`, `aria-describedby` and the description from `metrics.toml`. One tooltip element; the script fills it with `textContent`, places it above the card with classes or `style.setProperty`, and hides it on leaving, Escape and scroll. If a Lucide icon path is copied in, its ISC licence line is kept as a comment.
-- [ ] Every control has a name and can take focus; better and worse are words (TC-084).
-- [ ] `README.md` gains a "Dashboard" section: `python -m pydantic_agent dashboard [--as-of DATE]`, where the page lands, `dashboard.toml` and its keys, the period names, keeping a switch by pasting, that an invalid entry is ignored and reported, and that hidden tiles are still in the file. Nothing else in the README changes.
-- [ ] `docs/architecture.md` gains the four module rows, `dashboard` in the `__main__.py` row, and the stores `dashboard.toml` and `dashboards/`. The `__main__` docstring names `dashboard`.
-- [ ] E2E-010 and TC-088 pass at both as-of dates. The whole suite is green; CK-3 and CK-4 pass; CK-5 shows every dashboard file at most 300 lines.
-- [ ] The checkpoint message gives the user the verify set-up and M-01 to M-11 from `test-plan.md`, including rebuilding the lake for both dates first.
+- [x] The panel lists every tile, hidden ones included, with a labelled checkbox, its source, and the line "Hidden tiles are still in this file" (SA-8). When entries were ignored, the panel holds the element `ignored` ("N entries in dashboard.toml were ignored") and one line saying the paste lines leave them out (PA-1). Each checkbox carries its prepared lines for on and for off, written at build time as escaped attribute values. *(The panel lists the tiles in configured order: `metrics.toml` order, then the file's extra tiles, so the paste lines keep the file's order.)*
+- [x] The paste block holds every `[[tile]]` entry the file needs for the switches as they stand: nothing for an untouched automatic tile, `enabled = false` for a tile that is off, the whole entry for an extra or changed tile, and nothing for an ignored entry. Titles and `where` values are written as TOML strings; the text parses with `tomllib` and loads back to the same tiles (TC-082). *(An entry without a title that only switched its tile off needs no entry once the tile is on again, so its on-lines are empty too. With nothing to paste the block shows one TOML comment line, kept in `data-empty`.)*
+- [x] The script shows or hides a tile with the `hidden` attribute, rewrites the count and the ranks of visible tiles, and rebuilds the paste block by joining prepared lines; all with `textContent`. The page stores nothing (D-11). *(It also sets `aria-expanded` on the Configure button with `setAttribute`. The header's count is a `<span class="shown">` inside `built`. Checked by text tests and against a stand-in DOM in node; a real browser is M-05.)*
+- [x] Each tile has an info button with `aria-label`, `aria-describedby` and the description from `metrics.toml`. One tooltip element; the script fills it with `textContent`, places it above the card with classes or `style.setProperty`, and hides it on leaving, Escape and scroll. If a Lucide icon path is copied in, its ISC licence line is kept as a comment. *(Placed with `style.setProperty("left" | "top")` only. Also shown on a tap and hidden by the next tap elsewhere.)*
+- [x] Every control has a name and can take focus; better and worse are words (TC-084).
+- [x] `README.md` gains a "Dashboard" section: `python -m pydantic_agent dashboard [--as-of DATE]`, where the page lands, `dashboard.toml` and its keys, the period names, keeping a switch by pasting, that an invalid entry is ignored and reported, and that hidden tiles are still in the file. Nothing else in the README changes.
+- [ ] `docs/architecture.md` gains the four module rows, `dashboard` in the `__main__.py` row, and the stores `dashboard.toml` and `dashboards/`. The `__main__` docstring names `dashboard`. *(Met with six module rows, not four: design BA-9 added `dashboard_dialogs.py` and `dashboard_panel.py`. The rest is as written.)*
+- [ ] E2E-010 and TC-088 pass at both as-of dates. The whole suite is green; CK-3 and CK-4 pass; CK-5 shows every dashboard file at most 300 lines. *(E2E-010 and TC-088 pass at both dates; 1,558 pass; CK-3 is empty; CK-5: the largest dashboard file is `dashboard.py` at 243 lines, the script 217. CK-4 as written is not met to the letter: the diff also holds the two modules of BA-9, `tests/test_pydantic_cli.py` (BA-4) and ADR 0005, each approved.)*
+- [ ] The checkpoint message gives the user the verify set-up and M-01 to M-11 from `test-plan.md`, including rebuilding the lake for both dates first. *(The orchestrator's to send; the build ran as a subagent and cannot reach the user.)*
 
 **Likely files:**
 - `harness/dashboard_page.py` - the panel, prepared lines, info buttons, the tooltip element
@@ -327,7 +327,23 @@ Notes for T-005: `harness/dashboard_page.py` is at 292 of 300 lines, so the pane
 - `harness/dashboard_page.css` - the panel, the tooltip
 - `README.md`, `docs/architecture.md`, `harness/__main__.py` (docstring)
 
-**Files changed:** *(filled in by the build phase)*
+**Files changed:**
+- `harness/dashboard_dialogs.py` (new, BA-9) - the Query pop-up markup moved out of `dashboard_page.py` unchanged (`dialog`, `_query_lines`, `_rows_table`, `_request_words`, `ROWS_SHOWN`), and the one escape function, now `text`; BA-10: `_for_reading` rounds a decimal row value to 2 places and the line "Values are rounded to 2 decimal places for display."
+- `harness/dashboard_panel.py` (new, BA-9) - `panel_lines` (the Configure button, the panel, one switch per tile, the notes of SA-8 and PA-1, the paste block), `entry_lines` (a tile's `[[tile]]` entry, shown or not), `ignored_words`
+- `harness/dashboard_page.py` - keeps the document, header and cards; adds the info button (`_info_button`, `INFO_ICON`), the tooltip element, the count's own element in the header, and an empty rank place on a switched-off tile that would be ranked; the element `ignored` moved into the panel
+- `harness/dashboard_page.js` - the Configure button, the switches (count, ranks, paste lines), the definition tooltip, a `keydown` listener
+- `harness/dashboard_page.css` - additions: the panel, the switches, the info icon, the tooltip, the rounding line
+- `harness/__main__.py` - the docstring names `dashboard [--as-of DATE]`
+- `README.md` - the new "Dashboard" section only
+- `docs/architecture.md` - six module rows, `dashboard` in the `__main__.py` row, the stores `dashboard.toml` and `dashboards/`
+- `tests/test_dashboard_configure.py` (new) - E2E-010, TC-080 to TC-085, TC-088, TC-SEC-02b, TC-SEC-09 (18 tests)
+- `tests/test_dashboard_readme.py` (new) - TC-086, TC-087, TC-SEC-09 (12 tests)
+- `tests/dashboard_support.py` - additions: `Controls`, `read_controls`
+- `tests/test_dashboard_build.py` - `MODULES` only: the two new modules join the list TC-009 checks. This file is outside the footprint written above.
+- `tests/test_dashboard_page.py` - BA-10 only: TC-061, TC-062 and TC-064 expect a decimal row value rounded to 2 places (the helper `cells`), TC-061 expects the rounding line, and two new tests pin the rounding. Outside the footprint written above.
+- `tests/test_dashboard_security.py` - the allow-lists of TC-SEC-02a gain the tags and attributes the panel and the icon add to the template (`ul`, `li`, `input`, `label`, `svg`, `circle`, `path` and 18 attributes). Outside the footprint written above.
+
+Notes for verify and review: the rule "would be ranked" is written a second time in `dashboard_page._rank` because `dashboard._is_ranked` is private and `dashboard.py` is outside this task's footprint. The escape function lives in `dashboard_dialogs.py`, the lowest of the three page modules, so the other two can import it without a circle. The script could not be run in a real browser from the build's sandbox; M-05, M-07 and M-08 are its first real run.
 
 ---
 

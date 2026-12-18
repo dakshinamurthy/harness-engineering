@@ -37,6 +37,11 @@ ALLOWED_TAGS = {"html", "head", "meta", "title", "style", "script", "body", "mai
                 "td"}
 ALLOWED_ATTRIBUTES = {"lang", "charset", "http-equiv", "content", "name", "class", "id", "data-status",
                       "aria-labelledby", "hidden", "type", "aria-haspopup", "aria-controls", "role", "disabled"}
+# T-005 adds the Configure panel's switches and the info icon to the template (TC-SEC-02b): these and no others.
+ALLOWED_TAGS |= {"ul", "li", "input", "label", "svg", "circle", "path"}
+ALLOWED_ATTRIBUTES |= {"aria-expanded", "aria-label", "aria-describedby", "aria-hidden", "autocomplete", "checked",
+                       "for", "data-definition", "data-lines-on", "data-lines-off", "data-empty", "viewbox", "width",
+                       "height", "cx", "cy", "r", "d"}
 # The ids of the page contract that do not come from a tile's position (test-plan.md).
 FIXED_IDS = {"built", "ignored", "configure", "config", "paste", "definition"}
 POLICY = "default-src 'none'; script-src '{script}'; style-src '{style}'; base-uri 'none'; form-action 'none'"

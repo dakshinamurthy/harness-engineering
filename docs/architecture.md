@@ -6,7 +6,7 @@ How the data agent harness fits together, as the metric-layer design leaves it (
 
 | Module | Role | May depend on |
 |---|---|---|
-| `harness/__main__.py` | Command line: init-data, init-lake, ask, eval, compare | everything below |
+| `harness/__main__.py` | Command line: init-data, init-lake, ask, eval, compare, dashboard | everything below |
 | `harness/app.py` | Wires one question: curated file, metrics, tools, model, trace, loop; stamps the accepted answer with the as-of date and the free-SQL caveat | config, lake, metrics, loop, tools, models, trace, sql_runner |
 | `harness/loop.py` | Agent loop; counts, traces and ends runs; calls the answer gate | answer_gate, tools, metrics, catalog, models, model_retry, trace |
 | `harness/answer_gate.py` | The answer gate both agent versions call: form, headline and figure checks on a finishing call (ADR 0004) | checks, answer_figures, tools |
@@ -20,6 +20,12 @@ How the data agent harness fits together, as the metric-layer design leaves it (
 | `harness/lake.py`, `harness/curated.py` | Build the lake; find the curated file for a date | warehouse |
 | `harness/warehouse.py` | Generates the sample business (kept for init-data and the lake build) | — |
 | `harness/evals.py`, `scorecard.py`, `compare*.py` | Golden evals, scorecards, comparing them | app, metric_query, lake |
+| `harness/dashboard_tiles.py` | The dashboard's tiles: one automatic tile per metric, changed and added to by the optional `dashboard.toml`; an entry that is not well formed is kept only as its position and reason | config, metrics, metric_data |
+| `harness/dashboard_periods.py` | Resolves a tile's period and the period before it from the as-of date; date arithmetic only | dashboard_tiles |
+| `harness/dashboard.py` | Computes one result per tile through `run_metric`, ranks them, and lists the ignored entries; writes no query of its own (ADR 0005) | config, lake, metrics, metric_query, metric_data, sql_runner, dashboard_tiles, dashboard_periods |
+| `harness/dashboard_page.py` (with `dashboard_page.css`, `dashboard_page.js`) | Renders the document, the header and the cards as one HTML page with a content security policy, and writes it to `dashboards/` | metrics, dashboard, dashboard_dialogs, dashboard_panel |
+| `harness/dashboard_dialogs.py` | The Query pop-up of each tile (the SQL and parameters as recorded), and the one function that escapes every value entering the page | sql_runner, dashboard |
+| `harness/dashboard_panel.py` | The Configure panel: a Show switch per tile and the prepared `[[tile]]` lines to paste into `dashboard.toml` | metrics, dashboard, dashboard_tiles, dashboard_dialogs |
 | `harness/config.py`, `models.py`, `model_retry.py`, `trace.py` | Settings, model adapters, retries, trace log | — |
 | `pydantic_agent/` | The second agent version, on PydanticAI: `__main__.py` (command line), `app.py` (wires one question), `run.py` (steps one run and words its ending), `tools.py` (run state, six tools, the gate as output validator), `models.py` (profile to model, retries) | harness `__main__`, app, tools, answer_gate, loop (for `RunResult`, `system_prompt`), trace, config, lake, metrics, sql_runner, compare_read, models (`safe_error_text`), model_retry |
 
@@ -30,6 +36,8 @@ How the data agent harness fits together, as the metric-layer design leaves it (
 - `data/warehouse.duckdb` — old warehouse, kept, not read by the agent.
 - `metrics.toml` — metric definitions (ADR 0002).
 - `evals/results/`, `runs/` — scorecards and traces.
+- `dashboard.toml` — optional; the dashboard's extra, changed and switched-off tiles; read only by the dashboard (dashboard_tiles.py).
+- `dashboards/` — one built page per as-of date, `as_of=YYYY-MM-DD.html`; written only by the `dashboard` command (dashboard_page.py); ignored by git.
 
 ## Boundaries
 

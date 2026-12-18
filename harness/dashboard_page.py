@@ -1,36 +1,37 @@
-"""Renders the dashboard as one HTML page and writes it.
+"""Renders the dashboard as one HTML page and writes it: the document, the header and the cards.
 
-Design: .sdlc/dashboard-tile/technical-design.md D-4, D-5, D-10, D-12, D-14, D-16 to D-19, D-24; amendments
-SA-1 to SA-3, SA-6, SA-7, PA-1, PA-5, PA-8; ADR 0005.
-Every value that enters the page passes through `_text`, into element text or a double-quoted attribute
+Design: .sdlc/dashboard-tile/technical-design.md D-4, D-5, D-10, D-16 to D-19; amendments SA-1 to SA-3,
+SA-6, SA-7, PA-5, PA-8, BA-9; spec A-3; ADR 0005.
+Every value that enters the page passes through `text`, into element text or a double-quoted attribute
 and nowhere else. The page loads nothing from outside itself: its styles and its one script are copied in
-from the files beside this module, and the script holds no data (D-17).
+from the files beside this module, and the script holds no data (D-17). The Query pop-ups are written by
+dashboard_dialogs and the Configure panel by dashboard_panel (BA-9).
 """
 
 import base64
 import hashlib
-import html
-import json
 import os
 import tempfile
 from datetime import date
 from pathlib import Path
 
-from harness.dashboard import (FAILED, INCOMPLETE, NO_ROWS, NOT_YET, REFUSED, Dashboard, TileResult,
+from harness.dashboard import (FAILED, INCOMPLETE, NO_ROWS, NOT_YET, REFUSED, Dashboard, TileResult, is_ranked,
                                no_comparison_reason)
-from harness.dashboard_tiles import FROM_FILE
+from harness.dashboard_dialogs import dialog, text
+from harness.dashboard_panel import panel_lines
 from harness.metrics import Metric
-from harness.sql_runner import QueryResult
 
 STYLES_FILE = Path(__file__).with_name("dashboard_page.css")
 SCRIPT_FILE = Path(__file__).with_name("dashboard_page.js")
-# D-12: the pop-up shows this many rows of each query, then how many more there were.
-ROWS_SHOWN = 20
 FOLDER_NAME = "dashboards"
 # A state's note: its heading and its tone (R-008, PA-8). A `not_yet` tile's message is the whole note (PA-2).
 NOTES = {INCOMPLETE: ("Incomplete period", "warn"), REFUSED: ("No data for this period", "error"),
          NO_ROWS: ("No rows for this period", "error"), FAILED: ("The query failed", "error"),
          NOT_YET: ("", "plain")}
+# The Lucide "info" icon (https://lucide.dev), ISC licence, Copyright (c) Lucide Contributors. Drawn in the
+# page itself: nothing is loaded (SA-3). Its line colour and width are set in dashboard_page.css.
+INFO_ICON = ('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="10"/>'
+             '<path d="M12 16v-4"/><path d="M12 8h.01"/></svg>')
 
 
 class PageError(Exception):
@@ -41,7 +42,8 @@ def render_page(dashboard: Dashboard, metrics: dict[str, Metric], version: str) 
     """The whole page as one string. `version` is the agent version whose command line built it (DA-1)."""
     cards = [_card(number, result, metrics, dashboard.as_of)
              for number, result in enumerate(dashboard.results, start=1)]
-    dialogs = [_dialog(number, result, dashboard) for number, result in enumerate(dashboard.results, start=1)]
+    dialogs = [dialog(number, result, dashboard, NOTES.get(result.status, ("", ""))[0])
+               for number, result in enumerate(dashboard.results, start=1)]
     return "\n".join([
         "<!DOCTYPE html>",
         '<html lang="en">',
@@ -50,11 +52,13 @@ def render_page(dashboard: Dashboard, metrics: dict[str, Metric], version: str) 
         "<main>",
         "<h1>Business dashboard</h1>",
         _header(dashboard, version),
-        *_ignored_lines(dashboard),
+        *panel_lines(dashboard, metrics),
         '<div class="grid">',
         *cards,
         "</div>",
         *dialogs,
+        # A-3: the one place a metric's definition is shown; the script fills it and puts it above a card.
+        '<div class="definition" hidden id="definition" role="tooltip"></div>',
         "</main>",
         "</body>",
         "</html>",
@@ -94,11 +98,6 @@ def format_value(value, unit: str) -> str:
     return f"{value:,.0f}"
 
 
-def _text(value) -> str:
-    """The one way a value enters the page (SA-2): safe as element text and inside a double-quoted attribute."""
-    return html.escape(str(value), quote=True)
-
-
 def _safe_folder(folder: Path) -> Path:
     # SA-6: writing through a link would put the page somewhere else, as harness/lake.py refuses for its folders.
     if folder.is_symlink():
@@ -129,8 +128,8 @@ def _head(as_of: date) -> str:
     return "\n".join([
         "<head>",
         '<meta charset="utf-8">',
-        f'<meta http-equiv="Content-Security-Policy" content="{_text(policy)}">',
-        f"<title>Business dashboard as of {_text(as_of.isoformat())}</title>",
+        f'<meta http-equiv="Content-Security-Policy" content="{text(policy)}">',
+        f"<title>Business dashboard as of {text(as_of.isoformat())}</title>",
         f"<style>{styles}</style>",
         f"<script>{script}</script>",
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
@@ -145,41 +144,32 @@ def _header(dashboard: Dashboard, version: str) -> str:
     shown = sum(1 for result in dashboard.results if result.tile.enabled)
     # SA-7: the command is put together from the parsed date and the version's name, never from what was typed.
     command = f"python -m {version} dashboard --as-of {as_of}"
-    return (f'<p class="sub" id="built">As of <strong>{_text(as_of)}</strong> · {_text(arrived)} · '
-            f"{_text(shown)} of {_text(len(dashboard.results))} tiles shown · "
-            f"built by <code>{_text(command)}</code></p>")
-
-
-def _ignored_lines(dashboard: Dashboard) -> list[str]:
-    """How many dashboard.toml entries were left off the page (PA-1); nothing an ignored entry wrote is shown."""
-    ignored = len(dashboard.ignored)
-    if not ignored:
-        return []
-    words = (f"1 entry in {FROM_FILE} was ignored" if ignored == 1
-             else f"{ignored} entries in {FROM_FILE} were ignored")
-    return [f'<p class="sub" id="ignored">{_text(words)}</p>']
+    return (f'<p class="sub" id="built">As of <strong>{text(as_of)}</strong> · {text(arrived)} · '
+            # The count is its own element, so the script can rewrite it when a switch is flipped (D-11).
+            f'<span class="shown">{text(shown)}</span> of {text(len(dashboard.results))} tiles shown · '
+            f"built by <code>{text(command)}</code></p>")
 
 
 def _card(number: int, result: TileResult, metrics: dict[str, Metric], as_of: date) -> str:
     # SA-1: ids come from the tile's position, never from its title or metric.
-    card_id = _text(f"t{number}")
+    card_id = text(f"t{number}")
     # D-4: a switched-off tile is in the page with its numbers, only not shown.
     hidden = "" if result.tile.enabled else " hidden"
     lines = [
-        f'<section class="card" id="{card_id}" data-status="{_text(result.status)}" '
+        f'<section class="card" id="{card_id}" data-status="{text(result.status)}" '
         f'aria-labelledby="{card_id}-title"{hidden}>',
-        f'<div class="band"><h2 class="title" id="{card_id}-title">{_text(result.tile.title)}</h2>'
-        f"{_rank(result)}</div>",
+        f'<div class="band"><h2 class="title" id="{card_id}-title">{text(result.tile.title)}</h2>'
+        f"{_info_button(result, metrics)}{_rank(result)}</div>",
         '<div class="body">',
     ]
     if result.value is not None:
         metric = metrics[result.tile.metric]
-        lines.append(f'<p class="value">{_text(format_value(result.value, metric.unit))}</p>')
+        lines.append(f'<p class="value">{text(format_value(result.value, metric.unit))}</p>')
         lines += _change_lines(result, metric)
     lines += [
-        f'<p class="period">{_text(_period_words(result))}</p>',
+        f'<p class="period">{text(_period_words(result))}</p>',
         *_note_lines(result),
-        f'<p class="asof">As of {_text(as_of.isoformat())}</p>',
+        f'<p class="asof">As of {text(as_of.isoformat())}</p>',
         f'<button class="query" type="button" aria-haspopup="dialog" aria-controls="{card_id}-query">Query</button>',
         "</div>",
         "</section>",
@@ -187,18 +177,31 @@ def _card(number: int, result: TileResult, metrics: dict[str, Metric], as_of: da
     return "\n".join(lines)
 
 
+def _info_button(result: TileResult, metrics: dict[str, Metric]) -> str:
+    """The icon beside the title that shows the metric's definition above the card (A-3)."""
+    metric = metrics.get(result.tile.metric)
+    if metric is None:
+        return ""
+    # The description rides in an attribute as escaped text; the script copies it with textContent (SA-1).
+    return (f'<button class="info" type="button" aria-label="{text(f"Definition of {result.tile.title}")}" '
+            f'aria-describedby="definition" data-definition="{text(metric.description)}">{INFO_ICON}</button>')
+
+
 def _rank(result: TileResult) -> str:
     if result.rank is None:
-        return ""
+        # Plan decision P-4: a switched-off tile has no number at build. One that would be ranked (the rule of
+        # dashboard.rank_results) gets an empty place, which the script numbers when its switch is flipped.
+        waits = not result.tile.enabled and is_ranked(result)
+        return '<span class="rank"></span>' if waits else ""
     words = f"#{result.rank} · largest change" if result.rank == 1 else f"#{result.rank}"
-    return f'<span class="rank">{_text(words)}</span>'
+    return f'<span class="rank">{text(words)}</span>'
 
 
 def _change_lines(result: TileResult, metric: Metric) -> list[str]:
     """The change badge and what the change is measured against (R-005)."""
     if result.percent_change is None:
-        return [f'<p class="change flat">no comparison · {_text(no_comparison_reason(result))}</p>']
-    versus = f'<p class="versus">vs {_text(result.period.previous_label)}</p>'
+        return [f'<p class="change flat">no comparison · {text(no_comparison_reason(result))}</p>']
+    versus = f'<p class="versus">vs {text(result.period.previous_label)}</p>'
     if result.change == 0:
         # PA-5: no arrow and no better or worse for a change of exactly zero.
         return ['<p class="change flat">no change</p>', versus]
@@ -209,7 +212,7 @@ def _change_lines(result: TileResult, metric: Metric) -> list[str]:
     if metric.good_when:
         better = rose == (metric.good_when == "up")
         words, tone = f"{words} · {'better' if better else 'worse'}", "good" if better else "bad"
-    return [f'<p class="change {_text(tone)}">{_text(words)}</p>', versus]
+    return [f'<p class="change {text(tone)}">{text(words)}</p>', versus]
 
 
 def _period_words(result: TileResult) -> str:
@@ -225,68 +228,5 @@ def _note_lines(result: TileResult) -> list[str]:
     if result.status not in NOTES:
         return []
     heading, tone = NOTES[result.status]
-    strong = f"<strong>{_text(heading)}</strong> " if heading else ""
-    return [f'<p class="note {_text(tone)}">{strong}{_text(result.message)}</p>']
-
-
-def _dialog(number: int, result: TileResult, dashboard: Dashboard) -> str:
-    """One tile's Query pop-up, complete at build time (D-17): the script only opens, closes and copies it."""
-    dialog_id = _text(f"t{number}-query")
-    heading = f"{result.tile.title} · as of {dashboard.as_of.isoformat()}"
-    # R-009: with no query there is nothing to copy.
-    disabled = "" if result.queries else " disabled"
-    return "\n".join([
-        f'<dialog id="{dialog_id}" aria-labelledby="{dialog_id}-title">',
-        f'<h2 id="{dialog_id}-title">{_text(heading)}</h2>',
-        *_query_lines(result, dashboard.curated_name),
-        "<h3>Request</h3>",
-        f'<pre class="request">{_text(_request_words(result))}</pre>',
-        '<p class="status" role="status"></p>',
-        f'<p class="actions"><button class="copy" type="button"{disabled}>Copy query</button> '
-        '<button class="close" type="button">Close</button></p>',
-        "</dialog>",
-    ])
-
-
-def _query_lines(result: TileResult, curated_name: str) -> list[str]:
-    """What ran for the tile (R-009): the SQL and parameters as recorded when it ran, never rebuilt (D-14)."""
-    if not result.queries:
-        heading, _ = NOTES.get(result.status, ("", ""))
-        reason = ": ".join(part for part in (heading, result.message) if part)
-        return [f'<p class="none">No query ran for this tile. {_text(reason)}</p>']
-    # The query texts sit together in one element, so the script can copy them as one piece.
-    lines = ["<h3>Query</h3>", '<div class="queries">']
-    for query in result.queries:
-        lines.append(f'<pre class="sql">{_text(query.sql)}</pre>')
-        lines.append(f'<pre class="params">Parameters: {_text(_as_json(query.params))}</pre>')
-    # D-24: the curated file's name only; its folder never reaches the page.
-    lines += ["</div>", f'<p>Source: <span class="source">{_text(curated_name)}</span></p>']
-    for query in result.queries:
-        lines += _rows_table(query)
-    return lines
-
-
-def _rows_table(query: QueryResult) -> list[str]:
-    """The first rows of one query's result and how many more there were (D-12)."""
-    heads = "".join(f"<th>{_text(column)}</th>" for column in query.columns)
-    lines = ["<table>", f"<thead><tr>{heads}</tr></thead>", "<tbody>"]
-    for row in query.rows[:ROWS_SHOWN]:
-        lines.append("<tr>" + "".join(f"<td>{_text(cell)}</td>" for cell in row) + "</tr>")
-    lines += ["</tbody>", "</table>"]
-    if len(query.rows) > ROWS_SHOWN:
-        lines.append(f'<p class="more">{_text(len(query.rows) - ROWS_SHOWN)} more</p>')
-    return lines
-
-
-def _request_words(result: TileResult) -> str:
-    """The tile's metric request, with the dates its period resolved to (R-009)."""
-    request = {"metric": result.tile.metric, "where": result.tile.where}
-    if result.period is not None:
-        period = result.period
-        request |= {"period": period.kind, "from": period.start.isoformat(), "to": period.end.isoformat()}
-    return _as_json(request, indent=2)
-
-
-def _as_json(value, indent: int | None = None) -> str:
-    # A date parameter reads as its ISO text; the result still passes through `_text` where it is placed.
-    return json.dumps(value, indent=indent, ensure_ascii=False, default=str)
+    strong = f"<strong>{text(heading)}</strong> " if heading else ""
+    return [f'<p class="note {text(tone)}">{strong}{text(result.message)}</p>']

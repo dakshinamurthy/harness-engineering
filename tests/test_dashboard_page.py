@@ -8,6 +8,7 @@ spec (R-009) and the design (D-12, D-14, D-24).
 import json
 from dataclasses import fields
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -26,6 +27,8 @@ APRIL = Period(date(2026, 4, 1), date(2026, 4, 30), "last complete month", "Apri
 MONTHLY = {"from": "2026-04-01", "to": "2026-04-30", "every": "month", "compare": "previous"}
 STYLES_FILE = REPO / "harness" / "dashboard_page.css"
 SCRIPT_FILE = REPO / "harness" / "dashboard_page.js"
+# BA-10: the pop-up says its rows are rounded; the tile's number and the copied query are not.
+ROUNDED = "Values are rounded to 2 decimal places for display."
 SAMPLE = ('[[tile]]\nmetric = "net_revenue"\ntitle = "Net revenue, EMEA (see https://example.test)"\n'
           'where = { region = "EMEA" }\n'
           '[[tile]]\nmetric = "completed_orders"\ntitle = "Orders, quarter to date"\nperiod = "quarter_to_date"\n'
@@ -91,8 +94,18 @@ def as_shown(params: list) -> list:
     return [value.isoformat() if isinstance(value, date) else value for value in params]
 
 
+def shown(value) -> str:
+    """A row value as the pop-up words it (BA-10): a decimal value rounded to at most 2 places, anything else as it is."""
+    if type(value) is float:
+        # Adding zero turns a rounded "-0.0" into "0.0".
+        return str(round(value, 2) + 0.0)
+    if type(value) is Decimal:
+        return str(value if value.as_tuple().exponent >= -2 else value.quantize(Decimal("0.01")))
+    return str(value)
+
+
 def cells(row) -> list:
-    return [str(value) for value in row]
+    return [shown(value) for value in row]
 
 
 # TC-060
@@ -132,7 +145,8 @@ def test_each_tiles_dialog_shows_the_query_that_ran(curated, as_of):
         assert dialog["source"] == [f"as_of={as_of.isoformat()}.duckdb"]
         (table,) = dialog["tables"]
         assert table["columns"] == expected.columns and table["rows"] == [cells(row) for row in expected.rows]
-        assert str(result.value) in table["rows"][0]
+        assert shown(result.value) in table["rows"][0]
+        assert ROUNDED in dialog["text"]
         (request,) = [json.loads(text) for text in dialog["request"]]
         assert (request["metric"], request["from"], request["to"]) == (result.tile.metric, "2026-04-01", "2026-04-30")
         assert dialog["copy"] == [{"class": "copy", "type": "button"}] and not dialog["none"]
@@ -207,6 +221,30 @@ def test_the_dialog_shows_the_first_20_rows_and_how_many_more(count, more):
     assert table["columns"] == ["name", "value"]
     assert table["rows"] == [cells(row) for row in rows[:20]]
     assert dialog["more"] == more
+
+
+# TC-064, BA-10
+def test_the_dialogs_rows_show_decimal_values_rounded_to_two_places():
+    row = (1091527.329999999, 33.747231951924554, 12.5, 3.0, 501, date(2026, 4, 1), "33.747231951924554 as text",
+           None, Decimal("2269.207065"), Decimal("7.5"), -0.004, True)
+    query = QueryResult("the query", [f"c{number}" for number in range(len(row))], [row], False, 0.0,
+                        params=[33.747231951924554])
+    html = rendered(Dashboard(as_of=MAY_14, last_arrival=APRIL_30, curated_name="as_of=2026-05-14.duckdb",
+                              results=(made(value=1091527.329999999, queries=(query,)),)))
+    (dialog,) = read_dialogs(html).values()
+    (table,) = dialog["tables"]
+    assert table["rows"] == [["1091527.33", "33.75", "12.5", "3.0", "501", "2026-04-01", "33.747231951924554 as text",
+                              "None", "2269.21", "7.5", "0.0", "True"]]
+    assert dialog["text"].count(ROUNDED) == 1
+    # What Copy query copies, and the tile's own number, are as before.
+    assert dialog["params"] == ["Parameters: [33.747231951924554]"]
+    (tile,) = read_page(html).tiles
+    assert tile["value"].strip() == "1,091,527.33"
+
+
+# BA-10: with no rows there is nothing rounded to explain
+def test_a_dialog_without_a_query_does_not_mention_rounding():
+    assert ROUNDED not in dialog_of(made("refused", message="No orders have arrived"))["text"]
 
 
 # TC-065

@@ -329,3 +329,17 @@ For T-005: the script renumbers the visible ranks when a switch is flipped, and 
 | BA-10 | D-12, the pop-up's rows | Decimal values in the rows are shown rounded to at most 2 places, with a line saying values are rounded for display. The tile's number and Copy query are unaffected. Done in T-005. | "Rounded for reading (Recommended)" |
 
 Ruled inside by the arbiter: parameters shown as "Parameters: " plus a JSON list; a to-date tile's two queries shown in one block; the request shown as JSON with `metric`, `where`, `period`, `from`, `to`; Escape left to the dialog's own behaviour, with focus returned by a `close` listener; T-001's TC-012 now expects exactly one script. Checked by the orchestrator in a real browser on the real page: Query opens the pop-up, Copy query shows "Copied", Escape closes it and focus returns to the tile's button, and the console is clean under the policy.
+
+### T-005 (2026-12-18)
+
+No verdict outside the contract; nothing needed the user's decision. Recorded for the checkpoint:
+
+| # | Changes | After |
+|---|---|---|
+| BA-11 | The ranking rule | `dashboard.is_ranked` is public and `dashboard_page.py` uses it, so "would this tile be ranked" has one copy. The builder had repeated the rule in the page module; the arbiter ruled the duplicate edge and the fix inside. Done by the orchestrator; suite green. |
+| BA-12 | SA-1's wording, I-11 | The script also places the tooltip with `style.setProperty` for `left` and `top` only (a test pins those two names) and sets `aria-expanded` on the Configure button. Neither builds markup. The content security policy does not govern such calls; seen working in a real browser with a clean console. |
+| BA-13 | Architecture map | Six dashboard module rows, following BA-9. |
+
+Ruled inside by the arbiter: the one escape function lives in `dashboard_dialogs.py` and the other page modules import it; paste lines are prepared at build as TOML text in `data-` attributes and joined with `textContent`; the Configure button has no `aria-controls` (its name and `aria-expanded` carry it); switches carry `autocomplete="off"` so a reload restores nothing; the panel lists tiles in configured order; the security test's allow-lists gained 7 tags and 18 attributes for the new markup, none of which can carry script or load anything.
+
+Checked by the orchestrator in a real browser on a page built with a `dashboard.toml`: the info icon's tooltip shows the one-line definition above the card; switching a hidden tile on shows it with its rank; switching a tile off hides it and renumbers the rest; the paste lines follow; the panel's three notes are present; the console is clean.

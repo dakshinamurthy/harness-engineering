@@ -83,3 +83,31 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin:
   dialog { padding: 0.75rem; }
   dialog h2 { margin: -0.75rem -0.75rem 0.75rem; }
 }
+dialog .rounded { color: var(--ui-muted); }
+/* T-005: the Configure panel, the info icon and the one-line definition above a card (R-007, A-3). */
+.sub { margin-bottom: 0.75rem; }
+.tools { margin: 0 0 1.5rem; }
+.panel { margin: 0 0 1.5rem; background: var(--ui-surface); border: 1px solid var(--ui-card-border);
+  border-radius: var(--ui-card-radius); box-shadow: var(--ui-card-shadow); overflow: hidden; }
+.panel h2 { margin: 0; padding: 0.75rem 1rem; font-size: 1rem; background: var(--ui-card-header); }
+.panel h3 { margin: 1rem 1rem 0; font-size: 0.875rem; }
+.switches { list-style: none; margin: 0; padding: 0; display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.switches li { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 1rem;
+  border-bottom: 1px solid var(--ui-card-border); }
+.switches input { width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--ui-green); }
+.switches .source { margin-left: auto; color: var(--ui-muted); font-size: 0.875rem; white-space: nowrap; }
+.keep { margin: 0.75rem 1rem 0; color: var(--ui-muted); font-size: 0.875rem; }
+.panel pre { margin: 0.75rem 1rem 1rem; padding: 0.75rem; font: 0.8125rem/1.45 var(--ui-mono);
+  white-space: pre-wrap; overflow-wrap: anywhere; background: var(--ui-canvas);
+  border: 1px solid var(--ui-card-border); border-radius: var(--ui-radius); }
+.card .band { justify-content: flex-start; align-items: center; gap: 0.25rem; }
+.card .band .rank { margin-left: auto; padding-left: 0.5rem; }
+button.info { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px;
+  height: 28px; padding: 0; color: #000; background: none; border: 0; border-radius: 999px; }
+button.info:hover { background: rgb(255 255 255 / 70%); }
+button.info svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
+  stroke-linejoin: round; pointer-events: none; }
+.definition { position: fixed; z-index: 5; max-width: calc(100vw - 16px); padding: 2px 8px; overflow: hidden;
+  white-space: nowrap; text-overflow: ellipsis; color: var(--ui-surface); background: var(--ui-text);
+  border-radius: 6px; font-size: 0.8125rem; line-height: 1.4; pointer-events: none; }

@@ -108,12 +108,12 @@ def build_dashboard(con, tiles: list[Tile], metrics: dict[str, Metric], context:
 def rank_results(results: list[TileResult]) -> tuple[TileResult, ...]:
     """Display order (R-006, D-6): ranked tiles by size of percent change, then the rest as configured."""
     # sorted() keeps the configured order of equal sizes.
-    ranked = sorted((result for result in results if _is_ranked(result)),
+    ranked = sorted((result for result in results if is_ranked(result)),
                     key=lambda result: -abs(result.percent_change))
     # Plan decision P-4: a switched-off tile keeps its place in the order, and the numbers count shown tiles only.
     numbers = count(1)
     numbered = [replace(result, rank=next(numbers)) if result.tile.enabled else result for result in ranked]
-    return (*numbered, *(result for result in results if not _is_ranked(result)))
+    return (*numbered, *(result for result in results if not is_ranked(result)))
 
 
 def problem_count(results) -> int:
@@ -143,7 +143,7 @@ def no_comparison_reason(result: TileResult) -> str:
     return f"{period.previous_label} was zero"
 
 
-def _is_ranked(result: TileResult) -> bool:
+def is_ranked(result: TileResult) -> bool:
     # R-006: only a complete period with a percent change has a size to be ordered by.
     return result.status == OK and result.percent_change is not None
 
