@@ -31,6 +31,8 @@ STYLES_FILE = REPO / "harness" / "dashboard_page.css"
 SCRIPT_FILE = REPO / "harness" / "dashboard_page.js"
 # chart-output E-1 (D-11, SA-1): the second script file, joined after the first in the page's one script block.
 CHART_SCRIPT_FILE = REPO / "harness" / "dashboard_charts.js"
+# monitor E-1 (D-21, SA-2): the third script file, joined after the chart script in the same block.
+MOVED_SCRIPT_FILE = REPO / "harness" / "dashboard_moved.js"
 APRIL = Period(date(2026, 4, 1), date(2026, 4, 30), "last complete month", "April 2026", "month",
                date(2026, 3, 1), date(2026, 3, 31), "March 2026")
 # Everything the page's template writes (TC-SEC-02a): a tag or attribute outside these came from a value.
@@ -55,7 +57,8 @@ ALLOWED_ATTRIBUTES |= {"data-label", "tabindex"}
 # Review CR-6: the line a point is read on is a polite live region, so a screen reader says the new reading.
 ALLOWED_ATTRIBUTES |= {"aria-live"}
 # The ids of the page contract that do not come from a tile's position (test-plan.md).
-FIXED_IDS = {"built", "ignored", "configure", "config", "paste", "definition"}
+# monitor E-2: the What moved card has the fixed id "moved" on every page.
+FIXED_IDS = {"built", "ignored", "configure", "config", "paste", "definition", "moved"}
 POLICY = "default-src 'none'; script-src '{script}'; style-src '{style}'; base-uri 'none'; form-action 'none'"
 
 
@@ -101,7 +104,7 @@ def assert_only_the_templates_markup(html: str) -> None:
     assert page.tags.count("script") == 1 and page.tags.count("style") == 1
     (script,), (style,) = page.scripts, page.styles
     assert policy_of(page) == POLICY.format(script=sha256_name(script), style=sha256_name(style))
-    joined = SCRIPT_FILE.read_text(encoding="utf-8") + "\n" + CHART_SCRIPT_FILE.read_text(encoding="utf-8")
+    joined = "\n".join(path.read_text(encoding="utf-8") for path in (SCRIPT_FILE, CHART_SCRIPT_FILE, MOVED_SCRIPT_FILE))
     assert script == joined and style == STYLES_FILE.read_text(encoding="utf-8")
 
 

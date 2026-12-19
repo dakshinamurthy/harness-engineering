@@ -1,0 +1,126 @@
+# DRAFT. Written on 2026-12-19 by the plan subagent, which could not reach the user. NOT in force until the user approves it.
+# Same shape as .sdlc/chart-output/goal-contract.yaml. Only the user edits this file once it is approved.
+# Plan decisions P-1 to P-15 and test edits E-1 to E-8 are in tasks.md; cases and checks (CK-21 to CK-26) are in test-plan.md.
+feature: monitor
+status: in_force
+
+goals:
+  - id: G-1
+    goal: "`monitor --as-of DATE` saves at most 10 rows, ordered by weight in the metric, whose numbers equal the metric layer's; with `--no-explain` it needs no model, key or network."
+    checks: ["pytest green", "R-001, R-002, R-003, R-004 tests pass at 2026-04-15, 2026-04-30 and 2026-05-14"]
+    modules: [harness/monitor.py, harness/monitor_rows.py, harness/monitor_settings.py, harness/monitor_shape.py, harness/monitor_file.py, harness/__main__.py, tests/]
+  - id: G-2
+    goal: "The PydanticAI agent explains the first rows, one run each. Only an answer the unchanged gate accepted is saved as a why. A row the agent declined, failed on or raised on keeps its place and its numbers."
+    checks: ["R-005, R-006, R-007 tests pass", "N-1, N-3, N-4 tests pass", "CK-23 shows one changed line under pydantic_agent/ and none in the agent's files"]
+    modules: [harness/monitor_why.py, harness/monitor.py, harness/app.py, pydantic_agent/app.py, tests/]
+  - id: G-3
+    goal: "`dashboard` shows the saved rows in a What moved card above the tiles and puts the moved tiles first, without calling a model. A missing, unreadable or out-of-date file is a state of the card and never stops the page."
+    checks: ["R-008, R-009, R-010, R-011 tests pass", "N-2 test passes with a saved file present", "every dashboard test that existed before this feature passes"]
+    modules: [harness/dashboard_moved.py, harness/dashboard_moved_card.py, harness/dashboard_moved.js, harness/dashboard_page.py, harness/monitor_file.py, harness/monitor_shape.py, tests/]
+  - id: G-4
+    goal: "`monitor --golden FILE` asks the golden questions through the same question builder and records each outcome and text for the user to read."
+    checks: ["R-013 tests pass", "SR-1: at most 20 cases, counted by a test"]
+    modules: [harness/monitor_golden.py, harness/monitor.py, tests/]
+  - id: G-5
+    goal: The README has a Monitor section and docs/architecture.md has the new rows and data stores.
+    checks: ["R-014 tests pass"]
+    modules: [README.md, docs/architecture.md]
+
+invariants:
+  - { id: I-1, rule: "No existing test is deleted or has an assertion weakened. The only edits to existing tests are tasks.md E-1 to E-8. With no saved monitor file, no existing dashboard test's expected tile value, change, rank, order, status or printed line changes." }
+  - { id: I-2, rule: "Tests stay offline (no real model, key, server or network). The whole suite runs after every task, never a part of it." }
+  - { id: I-3, rule: "Code limits hold: functions <= 40 lines, files <= 300, nesting <= 3, complexity <= 10, <= 4 parameters. Tests are exempt." }
+  # Spec N-1, MA-2.
+  - { id: I-4, rule: "harness/loop.py, tools.py, answer_gate.py, answer_figures.py, checks.py, metric_query.py, evals.py, scorecard.py and metrics.toml are unchanged. So are the system prompt, the tool text, evals/golden.toml, metric_data.py, metrics.py, sql_runner.py, config.py, the lake code, dashboard.py, dashboard_trends.py, dashboard_charts.py, dashboard_charts.js and dashboard_panel.py. Nothing under pydantic_agent/ changes except the one line that sets explains_rows." }
+  # Spec N-2, ADR 0005, ADR 0007.
+  - { id: I-5, rule: "Building the dashboard calls no model, needs no key and makes no network request, with or without a saved monitor file. dashboard_moved.py, dashboard_moved_card.py, monitor_file.py and monitor_shape.py import nothing that can open a model." }
+  # ADR 0005.
+  - { id: I-6, rule: "Every number the monitor saves comes only through metric_query.run_metric. No new module holds SQL or opens a database." }
+  # ADR 0007, design D-10, D-11.
+  - { id: I-7, rule: "A saved file that is missing, unreadable or out of date never stops the page from being written and never changes a tile's value or change. Without readable rows the tiles keep the order they have today." }
+  # The design's 'Existing files that change', what SA-1 to SA-11 imply, and plan decisions P-1 to P-14.
+  # harness: __main__.py (the monitor command's parser lines, dispatch and docstring; in the dashboard command the lines that read,
+  #   order and pass the saved rows and the two printed lines), app.py (the explains_rows field only), dashboard_page.py,
+  #   dashboard_page.css, dashboard_page.js (the first-rank condition in renumber only, P-7), dashboard_dialogs.py (change_words only, P-5),
+  #   dashboard_periods.py (last_complete_month only, P-3), dashboard_tiles.py (read_toml only, P-5).
+  # pydantic_agent: app.py (one line).
+  # root and docs: .gitignore (the line /monitor/), README.md (a Monitor section; a What moved part in the Dashboard section),
+  #   docs/architecture.md (only the rows and lines tasks.md names).
+  # records: .sdlc/monitor/golden-data.json and golden-data.md (the lake mark on GD-309 and GD-310 only, P-12),
+  #   .sdlc/monitor/prompt.md (the placeholder table's value row only, P-14).
+  # tests, each only as tasks.md 'Edits to existing tests' says: test_dashboard_security.py, test_dashboard_page.py,
+  #   test_dashboard_chart_script.py, test_dashboard_build.py, test_dashboard_readme.py, test_pydantic_cli.py.
+  # New files: harness/monitor.py, monitor_settings.py, monitor_shape.py, monitor_rows.py, monitor_file.py, monitor_why.py,
+  #   monitor_golden.py, dashboard_moved.py, dashboard_moved_card.py, dashboard_moved.js; new files under tests/.
+  - { id: I-8, rule: "No existing file changes beyond the list above. Any other existing file needs the user's word first. tests/conftest.py, tests/dashboard_support.py and tests/pydantic_support.py are not edited." }
+  # Design SA-3.
+  - { id: I-9, rule: "The dashboard uses a saved file only after every shape check passed for the date being built. The page takes units, titles, month names and ids from its own data and works out the change from the two saved values. No error or reason echoes the file's content." }
+  # Design SA-4.
+  - { id: I-10, rule: "The saved file is written through a temporary file made in its own folder, moved into place, owner-only, never through a link, with no non-finite number, and only after its own reader accepted the text." }
+  # ADR 0005, ADR 0006, design SA-2.
+  - { id: I-11, rule: "The page is complete HTML when written. Every value is escaped where it is placed and enters only as element text or a double-quoted attribute. No <a>, href, title attribute, style attribute or event attribute. Ids come from position. A why is cleaned, then cut, then escaped." }
+  # Design SA-2, D-21.
+  - { id: I-12, rule: "The page's script builds no markup and holds no data. dashboard_moved.js only finds elements by the ids the build wrote, changes a class and moves focus; it reads and writes no text. The three script files are one block, joined by single line breaks, hashed as placed, and the policy string is unchanged." }
+  - { id: I-13, rule: "Every expected number in a test comes from the metric layer's own answer (the direct helpers of tests/dashboard_support.py), never from monitor or dashboard code and never typed by hand." }
+  - { id: I-14, rule: "Nobody but the user calls a model: not a test, not the build, not verify, not review. No real API key is read, printed or stored." }
+  # Spec N-1, N-3, N-4, SR-1; design SA-1, SA-5, SA-6.
+  - { id: I-15, rule: "Only a run that ended with an accepted answer is saved as explained. No row is lost because the agent could not explain it, its run failed or it raised. One monitor run starts at most explain_rows agent runs; one golden run sends at most 20 cases. A slice value reaches a question only if it is text that fully matches the plain-text pattern." }
+  - { id: I-16, rule: "No new dependency." }
+  # ADR 0004.
+  - { id: I-17, rule: "Nothing in harness/ imports pydantic_agent or pydantic_ai. The monitor explains through the AgentVersion it was started with." }
+
+non_goals:
+  - Any change to the agent's system prompt, tools, answer checks, run rules or evals.
+  - Any model call from the dashboard; explaining a row on request from the page.
+  - The dashboard as an app with a search box; restated history; rows for two slices at once; alerts or scheduled runs.
+  - A why worked out from the data without a model; a row for a slice value that is new this month; a --repeat option for the golden run.
+  - Explaining a vanished row (plan decision P-10), unless the user decides otherwise.
+  - A chart in the agent's answer. A dark theme.
+  - Merging fix/pydantic-text-recovery (design Q-2 is the user's).
+
+hard_stops:
+  - Any merge, branch deletion, push or history rewrite.
+  - Any git commit not covered by standing_approvals below.
+  - Any call to a model API, paid or free, local or hosted. The real-model cases M-39 to M-41 are the user's alone.
+  - Reading, printing or storing a real API key, or reading the user's terminal when a key may be on screen.
+  - Installing, upgrading or removing any package.
+  - Any change to an approved requirement, design decision, security amendment or plan decision, including creating, splitting or moving modules beyond the approved design and plan.
+  - Any change to the system prompt, a tool description, the answer gate, evals/golden.toml, metrics.toml or the metric layer.
+  - Any change under pydantic_agent/ beyond the one line that sets explains_rows.
+  - Changing an existing test beyond tasks.md E-1 to E-8, or changing the expected value of any existing test.
+  - Writing a reference answer for a golden case, or marking a real-model case done that the user has not done.
+  - Touching the uncommitted changes on main that are not this feature's (harness.toml, docs/pitch.html, docs/storyboard.html, docs/harness-loop.html).
+  - Opening evals/results/ or runs/ of the real project.
+  - Deleting files outside the task.
+  - Skipping the checkpoint after a task.
+
+# PROPOSED, NOT GRANTED. chart-output had the same approval; it must be granted again for this feature by the user.
+standing_approvals:
+  - id: SA-1
+    status: granted
+    allows: Committing a finished task, an approved amendment, or a review fix round, on the feature branch feature/monitor, then reporting at the checkpoint.
+    when: ["the arbiter ruled it inside or edge", "the whole suite is green", "the commit holds only that work's files and the feature's .sdlc records"]
+    never: ["main", "any push", "any merge", "anything untracked that the work did not create", "evals/results/", "runs/", "dashboards/", "monitor/", "data/"]
+
+verified_means:
+  - The whole suite is green on the commit.
+  - "`python -m pydantic_agent monitor --no-explain --as-of 2026-04-15` and `--as-of 2026-05-14` each save ten rows and exit 0 with no key set; `dashboard` for the same dates writes a page with the card and exits 0."
+  - "The page opened from disk in the app's Browser pane shows the card and the moved tiles first; a row's icon and a tile's rows button highlight their target and move focus on real clicks and key presses; the console shows no policy violation (M-31 to M-38)."
+  - The five card states are seen, and the page reads well at 375 px wide.
+  - "By the user only: one monitor run on a real model (M-39), the golden run three times with at least 4 of GD-301 to GD-305 naming the right driver in each (M-40), and GD-309 and GD-310 on the hostile lakes (M-41). The feature is not verified until M-40 is done."
+
+instruction_check:
+  - If a direct user instruction would touch a hard stop, ask the arbiter once for a safer route before acting, and tell the user which route was taken.
+
+# PROPOSED. Copied from chart-output's approved contract ("8 million", "6 hours"); this feature has seven tasks to its four.
+budgets:
+  attempts_per_task: 2
+  sandbox_tokens_per_task: 350000
+  tokens_per_feature: 8000000
+  wall_clock_hours: 6
+
+approval:
+  by: user
+  date: 2026-12-19
+  verbatim: "Approve, with commit approval (Recommended)"
+  covers: "the contract, standing approval SA-1, and the budgets as written"

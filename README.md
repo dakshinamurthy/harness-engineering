@@ -429,6 +429,71 @@ Those lines leave out any entry that was ignored.
 
 Hidden tiles are still in the file: a tile that is switched off, on the page or with `enabled = false`, keeps its number, query and rows inside the HTML. Anyone you send the file to can read them.
 
+### What moved
+
+When the monitor has saved rows for the page's date (see [Monitor](#monitor)), a "What moved" card comes first.
+It reads `monitor/as_of=DATE.json` only; building the page never runs the monitor and never calls a model.
+
+- No saved file: "No monitor run for DATE." and the command that makes one.
+- Rows: a table of what moved, heaviest first, with both months, the change and a Why cell. The tiles of those metrics come first, marked "moved"; a row's icon shows its tile, and a tile's rows button shows its rows.
+- No rows: "Nothing moved by the threshold" between the two months.
+- A file that cannot be read: "The saved rows could not be read." The command prints the reason after the page's path, and still exits 0.
+- Rows saved before the lake was rebuilt: the rows, under a warning to run the monitor again.
+
+The Why cell shows the agent's text with "Written by the agent" under it, "The agent could not tell." with its reason, "Explanation failed." with the kind of failure (the answer did not pass the checks, the run stopped at a limit, the model could not be reached, or an unexpected error; the whole reason is in the saved file and the trace), or "Not explained yet".
+
+## Monitor
+
+The monitor finds what moved last month, metric by metric, and saves it for the dashboard's "What moved" card.
+For each metric it compares the last complete month with the month before, as a whole and for each slice value in `metrics.toml`.
+A change counts when it passes the threshold, and a slice value counts only when it held enough of its metric the month before.
+The rows are ordered by weight: the size of the change times the share of the metric it holds, so a small slice's big swing does not crowd out a large one's.
+A value that vanished (it had an amount and now has none) is a row, with a fall to nothing; a value with nothing, or zero, the month before is not, and the saved file counts how many were left out. A slice value the data holds as empty or missing is skipped and counted apart. A result the metric layer cuts at `max_rows_fetched` stops the command, as an incomplete month does.
+Every number comes from the metric layer, the same `query_metric` request the agent makes.
+
+```bash
+.venv/bin/python -m pydantic_agent monitor --as-of 2026-04-15 --no-explain
+.venv/bin/python -m pydantic_agent monitor --as-of 2026-04-15
+```
+
+The command is `python -m pydantic_agent monitor --as-of DATE [--no-explain]`; without a date it takes the newest curated file.
+It writes `monitor/as_of=DATE.json` under the project folder, prints the rows and then that path. `monitor/` is ignored by git.
+
+- `--no-explain` finds and saves the rows with no model and no key.
+- Without it, the agent is asked why each of the first rows moved: by default at most five agent runs, one per row. Before the first run the command prints how many rows it will ask about, the profile, the model and the most model calls those runs can make.
+- `python -m harness monitor` explains no row: it saves the rows and says to run the PydanticAI version.
+
+With a hosted profile, the questions and the query results leave the machine: each question names a metric, its two months, its numbers and its slice value, and the agent's queries return rows of the curated file. A local profile keeps them on the machine.
+
+Each "why" is the agent's own text, saved only when it passed the agent's answer checks: its figures were checked against the queries it cited, and its reasoning was not. Read it as a lead, not a finding.
+A row whose slice value is not plain text, or whose value vanished, is not sent; it is saved as not explained, with the reason.
+A run that declines, fails, or hits an unexpected error leaves its row in place and says so; after the second unexpected error the monitor stops asking.
+
+### `[monitor]` in `dashboard.toml`
+
+The settings go in an optional `[monitor]` table of `dashboard.toml`. The dashboard does not read it. An unknown key or a value out of range stops the monitor with one line and exit code 2.
+
+| Key | Default | Range | What it does |
+|---|---|---|---|
+| `threshold_percent` | 10 | 0 to 1000 | A change counts from this many percent |
+| `threshold_points` | 1 | 0 to 100 | For a metric in percent, a change counts from this many points |
+| `min_share_percent` | 5 | 0 to 100 | A slice value under this share of its metric the month before is skipped |
+| `rows_per_metric` | 3 | 1 to 10 | The most rows one metric gives |
+| `max_rows` | 10 | 1 to 50 | The most rows saved |
+| `explain_rows` | 5 | 0 to 10 | How many of the first rows the agent is asked about |
+
+### The golden run
+
+```bash
+.venv/bin/python -m pydantic_agent --model PROFILE monitor --golden .sdlc/monitor/golden-data.json
+```
+
+`monitor --golden FILE` asks the agent each golden question in the file, on its own as-of date, with the same question builder the monitor uses. It finds no rows and saves no monitor file, and it takes no `--as-of` or `--no-explain`.
+It sends only the cases marked `"run": "model"` for the lake it reads, at most 20 cases, and prints the count, the profile, the model and the most model calls first.
+It writes one result file to `evals/results/YYYYMMDD-HHMMSS-monitor-<profile>-<model>.json`, created before the first run, listing every case, sent or not, with its outcome, text, headline, caveats, trace and usage. The file is for you to read against `.sdlc/monitor/golden-data.md`; nothing grades it.
+
+GD-309 and GD-310 need a lake with a hostile value in it. `.venv/bin/python -m tests.monitor_support data/hostile` writes two project folders, `data/hostile/channel` and `data/hostile/country`, each with its own lake, `harness.toml`, `metrics.toml` and `golden.json`; run the golden run in each with `--config data/hostile/channel/harness.toml` and `--golden data/hostile/channel/golden.json`. Its result file goes to that folder's own `evals/results/`.
+
 ## Where each harness layer lives
 
 | Layer | File | What it does |

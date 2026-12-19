@@ -39,6 +39,22 @@ def format_value(value, unit: str) -> str:
     return f"{_rounded(value, 0):,.0f}"
 
 
+def change_words(size: float, rose: bool, unit: str, good_when: str) -> tuple[str, str]:
+    """A change badge's words and tone ("good", "bad" or "flat") for a size already rounded to one decimal.
+
+    Shared by a tile's badge and a What moved row's badge, so the two never read differently (monitor P-5).
+    """
+    if size == 0:
+        # PA-5, RA-1: no arrow and no better or worse for a change that would read 0.0.
+        return "no change", "flat"
+    # A-2: a rate's change is the difference in points, not a percent of a percent.
+    words = f"{'▲' if rose else '▼'} {size:.1f}{' points' if unit == 'percent' else '%'}"
+    if not good_when:
+        return words, "flat"
+    better = rose == (good_when == "up")
+    return f"{words} · {'better' if better else 'worse'}", "good" if better else "bad"
+
+
 def _rounded(value, places: int):
     # Review CR-11: a small negative value rounds to "-0.00"; adding zero drops that sign, as the pop-up's rows do.
     return round(value, places) + 0

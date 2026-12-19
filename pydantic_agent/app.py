@@ -61,4 +61,4 @@ def _note_ignored_settings(profile: ModelProfile, trace: Trace) -> None:
                     settings=ignored)
 
 
-PYDANTIC_AGENT = AgentVersion("pydantic_agent", ask)
+PYDANTIC_AGENT = AgentVersion("pydantic_agent", ask, explains_rows=True)

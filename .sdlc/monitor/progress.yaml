@@ -13,7 +13,7 @@ stacks:
   backends:
     - { name: backend, language: python, framework: none, test_framework: pytest, source_dirs: [harness], test_dir: tests }
   frontends: []
-source_control: { branch: null, base_branch: main, note: "no branch yet; prototype and spec files are untracked on main" }
+source_control: { branch: feature/monitor, base_branch: main, base_commit: 4c6c5eb, worktree: ../data-agent-harness-monitor, created_at: 2026-12-19 }
 phases:
   prototype:
     status: completed
@@ -59,3 +59,188 @@ phases:
       success: "rows exact offline; why judged on a real model: at least 4 of 5 golden rows name the right driver by the user's reading, none with an unsupported figure"
       direction: "Dashboard eventually becomes the app where the tiles and the search box sit (the user; recorded as deferred)"
     amendment_after_approval: { date: 2026-12-18, by: user, ids: [MA-1, MA-2], verbatim: "PydanticAI version only (Recommended)" }
+  design:
+    status: completed
+    completed_at: 2026-12-19
+    started_at: 2026-12-19
+    drafted_at: 2026-12-19
+    approval: { by: user, decision: approve, verbatim: "Yes", covers: "the design and spec amendments DA-1 to DA-6" }
+    start_approval: { by: user, verbatim: "Yes", to: "Shall I start the monitor design?" }
+    baseline: "main at 4c6c5eb, with dashboard-tile and chart-output merged"
+    artifacts: [technical-design.md, prompt.md, golden-data.md, golden-data.json]
+    decisions: "D-1 to D-24"
+    grill:
+      - { q: "golden cases use March against February; the rule gives April against March on both sample dates", a: "Add a mid-April lake (Recommended)" }
+      - { q: "how a rate's row is ordered against the others", a: "By percent change (Recommended)", superseded_by: "By weight in the metric (Recommended)", why: "a trial on real data showed percent order filled the table with rate and small-count swings" }
+      - { q: "the lake was rebuilt after the rows were saved", a: "Show with a warning (Recommended)" }
+      - { q: "the headline number for a why question", a: "The driver's change (Recommended)" }
+      - { q: "the 5% size rule for rates and averages", a: "Use the amount beneath (Recommended)" }
+      - { q: "where the rows are saved", a: "A monitor folder (Recommended)" }
+      - { q: "how the golden rows are run", a: "A monitor option (Recommended)" }
+      - { q: "vanished and new slice values", a: "Vanished yes, new no (Recommended)" }
+    spec_amendments_applied: [DA-1, DA-2, DA-3, DA-4, DA-5, DA-6]
+    open: ["Q-1 reference answers for GD-301 to GD-304 (the user)", "Q-2 whether fix/pydantic-text-recovery lands before the real-model run (the user)"]
+    adrs_written: ["0007 the monitor saves rows; the dashboard only reads them", "0008 What moved is ordered by weight in the metric"]
+    side_effects: ["built data/lake/curated/as_of=2026-04-15.duckdb in the main checkout (git-ignored) to check the golden facts"]
+  security:
+    status: completed
+    completed_at: 2026-12-19
+    artifact: security-review.md
+    verdict: approve_with_conditions
+    findings: { critical: 0, high: 0, medium: 2, low: 9, info: 4 }
+    amendments: "SA-1 to SA-11, added to technical-design.md"
+    reviewer: "subagent"
+    user_decisions:
+      - { finding: F-1, verbatim: "Accept, add the sentence (Recommended)" }
+      - { finding: F-6, verbatim: "Separate cap of 20 (Recommended)" }
+      - { finding: F-5, verbatim: "Stop after the second (Recommended)" }
+      - { finding: F-11, verbatim: "Show caveats (Recommended)" }
+    not_asked: ["F-9: golden result files stay in evals/results/ as scorecards do; no ignore rule changed"]
+    golden: "schema 2; GD-307 offline, GD-308 skipped, GD-309 to GD-312 added"
+    spec_amendments: [SR-1, SR-2]
+  plan:
+    status: completed
+    completed_at: 2026-12-19
+    artifacts: [user-flows.md, test-plan.md, tasks.md, goal-contract.yaml]
+    counts: { flows: 23, automated_cases: 73, manual_cases: 11, command_checks: 6, tasks: 7, test_edits: 8 }
+    approval:
+      - { verbatim: "Accept all fifteen (Recommended)", covers: "P-1 to P-15, seven tasks" }
+      - { verbatim: "Not sent (Recommended)", covers: "P-10: a vanished row is not sent to the agent" }
+      - { verbatim: "Keep order and five (Recommended)", covers: "the five heaviest rows are explained; the golden run covers the Germany and wholesale stories" }
+      - { verbatim: "Approve, with commit approval (Recommended)", covers: "goal contract in force; standing approval SA-1 granted" }
+  build:
+    status: completed
+    completed_at: 2026-12-19
+    started_at: 2026-12-19
+    tasks:
+      T-001: { status: completed, commit: 76a9181, suite: "1794 passed", arbiter: edge }
+      T-002: { status: completed, commit: 30b6592, suite: "1836 passed", arbiter: edge }
+      T-003: { status: completed, commit: 51291c7, suite: "1932 passed", arbiter: edge }
+      T-004: { status: completed, commit: 36757d0, suite: "1990 passed", arbiter: inside }
+      T-005: { status: completed, commit: 3617092, suite: "2013 passed", arbiter: edge }
+      T-006: { status: completed, commit: 909611d, suite: "2064 passed", arbiter: edge }
+      T-007: { status: completed, suite: "2114 passed", arbiter: edge }
+  verify:
+    status: offline_passed
+    run: verify/run-1/report.md
+    commit: 6f62ac4
+    result: "offline part passed: suite 2114, monitor and dashboard exit 0 with no key for two dates, browser checks; not verified until the user's real-model runs M-39 to M-41"
+    owed_by_user: ["M-39 one monitor run (5 agent runs)", "M-40 golden run three times (6 each)", "M-41 two hostile cases (1 each)", "reference answers GD-301 to GD-304"]
+  review:
+    status: fixed
+    reviewed_at: 2026-12-19
+    artifact: review-code.md
+    commit: 6f62ac4
+    reviewer: "subagent on a different model"
+    verdict: request_changes
+    findings: { critical: 0, major: 1, minor: 9, nit: 3 }
+    mutation_check: "48 of 55 caught"
+    suite: "2114 passed (reviewer's run)"
+    needs_user: [CR-2, CR-3, CR-6, CR-7, CR-9, CR-12, "NULL slice value stop (A-3)"]
+    fix_round:
+      approved: { by: user, verbatim: "continue", to: "Shall I run that fix round? (every finding, each decision point as the reviewer suggested, documents corrected to match the code)", read_as: yes }
+      fixed: [CR-1, CR-2, CR-3, CR-4, CR-5, CR-6, CR-7, CR-8, CR-9, CR-10, CR-11, CR-12, "CR-13 except the NO_FILE rename", "A-3 blank slice values skipped and counted"]
+      suite: "2173 passed (orchestrator's run)"
+      arbiter: inside
+      browser: "scope on header cells; table fits 1024 px; keyboard press of a rows button focuses its first row with the 3 px ring; new left-out wording; console clean"
+      for_the_user:
+        - "a monitor file saved before this round reads as unreadable until the monitor runs again (new blank_values_left_out field, schema version unchanged)"
+        - "a failed row shows one of five fixed phrases; the full reason stays in the saved file and trace"
+        - "CR-13's NO_FILE rename is not done: it needs edits to tests that import the old names"
+      not_done: "no second review pass; no real-model run"
+stacks_in_scope: [backend]
+autonomy_log:
+  - id: A-1
+    task: T-001
+    ruling: edge
+    goal: G-1
+    reasons: "inside T-001 apart from one ticked criterion (exit 2 on a bad config) with no test; unticked and moved to T-002"
+    carried_to_T-002: ["test exit 2 on a bad harness.toml and metrics.toml", "_share in monitor_rows.py divides by a missing or zero previous whole value: stop with exit 1 (P-10 c, d)", "a NaN on save raises ValueError uncaught", "E2E-201's patch of harness.monitor.load_config guards nothing until T-006 imports it; keep it"]
+    suite: "1794 passed (orchestrator's run)"
+  - id: A-2
+    task: T-002
+    ruling: edge
+    goal: G-1
+    reasons: "inside T-002 and the four items carried from A-1; one defect fixed before commit; two rules of the builder's own recorded below"
+    fixed_before_commit: "a 400-digit integer threshold in [monitor] raised OverflowError (math.isfinite); the range is now compared first; two TC-SEC-202 rows added, seen failing first (orchestrator)"
+    builder_rules_recorded:
+      - "P-10 addendum: a slice is skipped, not a stop, when its whole metric had no amount or zero the month before (harness/monitor_rows.py _share); such slices are not counted"
+    carried:
+      - "T-006: the slice value is cleaned and cut to 80 characters when the row is made (monitor_rows _cleaned), but SA-1 and P-10 f decide sending on the raw value; carry the raw value to the question builder without saving it, or gate before cleaning. Two raw values can clean to the same text."
+      - "T-003: owns TC-SEC-205 in full (read-back before replace, no temp file left, earlier file kept)."
+      - "minor: in monitor._find_and_save the curated file is found before [monitor] is read, so a bad table plus no lake gives exit 1, not 2; fix the comment or the order when monitor.py is next touched"
+    suite: "1836 passed (orchestrator's run, after the fix)"
+  - id: A-3
+    task: T-003
+    ruling: edge
+    goal: G-3
+    reasons: "T-003 and the TC-SEC-205 carry met; edge because lake.modified_ns departs from SA-3's 1e15 bound and a non-text slice value now stops the monitor"
+    for_the_user:
+      - "SA-3 says numbers are no larger than 1e15; a real file time in nanoseconds is about 1.7e18, so lake.modified_ns is bounded to a 64-bit count (monitor_shape LARGEST_STAMP, _lake_fits). Amend SA-3's wording?"
+      - "A NULL or empty slice value in the data now makes monitor exit 1 with no file (monitor_rows _cleaned passes it through; monitor_shape _slice_fits refuses it). Skip such values, or keep the stop?"
+    carried:
+      - "T-004/T-005: the dashboard builds Expected from its own periods and metrics.toml; card states come from read()'s no file / unreadable / read"
+      - "T-006 and later: monitor_shape.py is 275 lines; a task that must add to it stops and reports"
+      - "T-007: the architecture row for monitor_file now also reads"
+      - "minor: TRACE pattern accepts a leading dot; the [monitor] read order in _find_and_save (from A-2)"
+    suite: "1932 passed (orchestrator's run)"
+  - id: A-4
+    task: T-004
+    ruling: inside
+    goal: G-3
+    reasons: "inside T-004; the orchestrator's two CSS changes after a browser look (Where no longer breaks words; Why min-width 13rem so the table fits 1024 px) are inside; a dead 480px Why rule was removed"
+    for_the_user:
+      - "the card's header cells carry no scope attribute: the closed attribute list forbids it (dashboard_moved_card.py); an accessibility cost"
+      - "the card's rule note and counts are the builder's wording within P-8"
+    carried:
+      - "T-005: fill td.pick and the last header; tabindex=-1 only where a button points; reuse the tile-title lookup for the show-tile label"
+      - "T-005/T-006: the refused fixture in tests/test_dashboard_moved.py patches harness.app.ask and pydantic_agent.app.ask, which the AgentVersion objects do not call; fix or drop those two patches"
+      - "T-006: confirm a not_explained row carries its reason in why.text, not reason_category"
+      - "T-007: re-check the monitor_file architecture row"
+    suite: "1990 passed (orchestrator's run)"
+  - id: A-5
+    task: T-005
+    ruling: edge
+    goal: G-3
+    reasons: "inside T-005 apart from planned updates to this feature's own T-004 tests, an edit to the dashboard_moved architecture row TC-237 requires, and a rule the plan is silent on (stale rows move tiles first)"
+    fixed_before_commit:
+      - "the card had tabindex=-1 when a row's metric had no tile, so nothing pointed at it (SA-2, P-6); test added and seen failing first (orchestrator)"
+      - "tasks.md criterion now names moved_first(dashboard, moved)"
+      - "the Why column min-width went to 12rem so the table fits 1024 px with the Tile column (browser check)"
+    browser_check: "moved tiles first and marked; show-tile focuses and highlights its tile; a rows button focuses the card and highlights the metric's rows; Tab reaches each new button with a 3 px focus ring; console clean"
+    for_the_user:
+      - "dashboard_moved.js is named nowhere in the architecture map: two existing tests match the dashboard_page.py row exactly. Name it on the dashboard_moved.py row (as the plan's table wrote it) or allow an E-9 edit?"
+      - "stale rows also move their tiles first (plan silent; spec O-4 open)"
+    carried:
+      - "T-007: the architecture map must name dashboard_moved.js; re-check the monitor_file row"
+      - "T-006: the raw slice value (A-2) and the not_explained reason in why.text (A-4) stay open; the refusing fixture needs real ask guarding once ask is imported"
+      - "optional: assert no tabindex in TC-236's no-rows states unconditionally; a switched-off tile's show-tile focus does nothing"
+    suite: "2013 passed (orchestrator's run, after the fix)"
+  - id: A-6
+    task: T-006
+    ruling: edge
+    goal: G-2
+    reasons: "inside T-006 and carried items a to d; pydantic_agent changed by the one explains_rows line only; edge for the failed-row reason quoting the rejected figure and for the builder's own wording"
+    fixed_before_commit: "a profile name or model the saved file cannot hold gave exit 1 with a message that did not name it; now exit 2 naming harness.toml and --model-id, nothing saved; test added and seen failing first (orchestrator)"
+    for_the_user:
+      - "a failed row's reason is the answer checks' own sentence, which can name the rejected figure or quote up to 80 characters of a bad headline; the rejected answer is never saved or shown; a fixed phrase instead would change D-16"
+      - "the vanished row's reason reads: its value fell to nothing this month, so it was not sent"
+      - "a config or lake error on row N stops the command and loses the whys already finished in that run (only the first save stands, UF-207); save them first?"
+    carried:
+      - "T-007: the golden runner uses the same question builder, the cap of 20, the D-18 line and clean on printed text; update the architecture Boundaries sentence"
+      - "review: plan() gives 'its slice value is not plain text' for a non-finite or missing previous value (unreachable); partial save on error; model text in failed reasons; SA-3 wording on lake.modified_ns (A-3) still open"
+    suite: "2064 passed (orchestrator's run, after the fix)"
+  - id: A-7
+    task: T-007
+    ruling: edge
+    goal: G-4
+    reasons: "inside T-007 and the carried items; edge for one correction to a golden input outside the footprint"
+    fixed_before_commit: "a golden file with one case id twice was accepted, so two cases would share a trace label and a result entry; now exit 2 with nothing run; test added and seen failing first (orchestrator)"
+    for_the_user:
+      - "GD-304's value in golden-data.json is now 6.09% (the metric layer gives 6.0859%; the question writes two decimals). The spec's R-011 example still says 6.10%: amend it?"
+      - "a golden file may name its lake at the top level; GD-309 and GD-310 are skipped in the project file and sent only from the hostile folders"
+      - "python -m tests.monitor_support data/hostile copies the whole harness.toml into data/hostile/* (git-ignored)"
+      - "the golden result file's profile is public_profile, which includes base_url with credentials stripped, as a scorecard does"
+      - "a config or lake error mid-golden-run leaves the result file incomplete and the finished answers unrecorded (traces stay under runs/), as in A-6"
+    for_review: ["the repeated stop loop in monitor_golden and monitor_why", "the monitor_file row's wording", "the Boundaries sentence", "A-3 and A-6 open items"]
+    suite: "2114 passed (orchestrator's run, after the fix)"

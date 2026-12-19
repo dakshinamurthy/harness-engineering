@@ -39,7 +39,7 @@ def resolve_period(tile: Tile, as_of: date) -> Period:
     if tile.start or tile.end:
         return _fixed(date.fromisoformat(tile.start), date.fromisoformat(tile.end))
     if tile.period == "last_complete_month":
-        return _whole(last_complete_start(as_of, "month"), "month", LAST_COMPLETE_MONTH)
+        return last_complete_month(as_of)
     if tile.period == "last_complete_quarter":
         return _whole(last_complete_start(as_of, "quarter"), "quarter", LAST_COMPLETE_QUARTER)
     if tile.period == "month_to_date":
@@ -47,6 +47,11 @@ def resolve_period(tile: Tile, as_of: date) -> Period:
     if tile.period == "quarter_to_date":
         return _to_date(as_of, "quarter")
     raise ValueError(f"unknown period {tile.period!r} on tile {tile.key!r}")
+
+
+def last_complete_month(as_of: date) -> Period:
+    """The last complete month and the month before it: the tiles' rule, public for the monitor (monitor P-3)."""
+    return _whole(last_complete_start(as_of, "month"), "month", LAST_COMPLETE_MONTH)
 
 
 def last_complete_start(as_of: date, every: str) -> date:

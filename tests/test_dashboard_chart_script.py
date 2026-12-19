@@ -18,7 +18,9 @@ from tests.dashboard_trend_support import read_markers, read_trend_dialogs, read
 PAGE_SCRIPT = REPO / "harness" / "dashboard_page.js"
 CHART_SCRIPT = REPO / "harness" / "dashboard_charts.js"
 STYLES_FILE = REPO / "harness" / "dashboard_page.css"
-SCRIPT_FILES = {"dashboard_page.js": PAGE_SCRIPT, "dashboard_charts.js": CHART_SCRIPT}
+# monitor E-4 (D-21, SA-2): the third script file of the one block.
+MOVED_SCRIPT = REPO / "harness" / "dashboard_moved.js"
+SCRIPT_FILES = {"dashboard_page.js": PAGE_SCRIPT, "dashboard_charts.js": CHART_SCRIPT, "dashboard_moved.js": MOVED_SCRIPT}
 # The list of tests/test_dashboard_security.py's TC-SEC-01, written out again so it holds for every script (SA-1).
 BANNED = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "Function(",
           'setAttribute("on', 'setAttribute("style', "setAttribute('on", "setAttribute('style",
@@ -95,10 +97,14 @@ def test_the_chart_script_sets_classes_and_text_only():
 
 # TC-SEC-17
 def test_no_top_level_name_is_declared_in_both_script_files():
-    page_names, chart_names = (TOP_LEVEL.findall(lf(path)) for path in (PAGE_SCRIPT, CHART_SCRIPT))
+    page_names, chart_names, moved_names = (TOP_LEVEL.findall(lf(path)) for path in (PAGE_SCRIPT, CHART_SCRIPT,
+                                                                                   MOVED_SCRIPT))
     assert len(page_names) > 15 and len(chart_names) > 3
-    assert len(set(page_names)) == len(page_names) and len(set(chart_names)) == len(chart_names)
-    assert not set(page_names) & set(chart_names), set(page_names) & set(chart_names)
+    # monitor E-4: each file's names are unique, and no name is declared in any two of the three files.
+    for names in (page_names, chart_names, moved_names):
+        assert len(set(names)) == len(names), names
+    for first, second in ((page_names, chart_names), (page_names, moved_names), (chart_names, moved_names)):
+        assert not set(first) & set(second), set(first) & set(second)
 
 
 # TC-142
@@ -106,8 +112,10 @@ def test_the_one_script_block_is_the_two_files_joined_by_one_line_break(page_htm
     page = read_page(page_html)
     assert page.tags.count("script") == 1 and page.tags.count("style") == 1
     (block,), (style,) = page.scripts, page.styles
-    assert block == lf(PAGE_SCRIPT) + "\n" + lf(CHART_SCRIPT)
+    assert block == lf(PAGE_SCRIPT) + "\n" + lf(CHART_SCRIPT) + "\n" + lf(MOVED_SCRIPT)
     assert lf(PAGE_SCRIPT).endswith(";\n") and not lf(CHART_SCRIPT).startswith("\n")
+    # monitor E-4: the chart script ends with a line break too, before the moved script's first line.
+    assert lf(CHART_SCRIPT).endswith("\n") and not lf(MOVED_SCRIPT).startswith("\n")
     (policy,) = [attributes["content"] for tag, attributes in page.head
                  if tag == "meta" and attributes.get("http-equiv") == "Content-Security-Policy"]
     assert policy == POLICY.format(script=sha256_name(block), style=sha256_name(style))
@@ -257,7 +265,8 @@ def test_the_finished_page_is_built_with_no_config_model_or_socket(monkeypatch, 
     (policy,) = [attributes["content"] for tag, attributes in page.head
                  if tag == "meta" and attributes.get("http-equiv") == "Content-Security-Policy"]
     assert policy == POLICY.format(script=sha256_name(block), style=sha256_name(style))
-    assert block.endswith(lf(CHART_SCRIPT)) and block.startswith(lf(PAGE_SCRIPT))
+    # monitor E-4: the block starts with the page script, holds the chart script and ends with the moved script.
+    assert block.startswith(lf(PAGE_SCRIPT)) and lf(CHART_SCRIPT) in block and block.endswith(lf(MOVED_SCRIPT))
 
 
 @pytest.fixture(scope="module")
@@ -310,5 +319,6 @@ def test_the_architecture_map_lists_what_the_tiles_the_dashboard_and_the_page_no
     assert depends[tiles] == ["config", "metrics", "metric_data", "sql_runner"]
     assert depends[dashboard] == ["config", "lake", "metrics", "metric_query", "metric_data", "sql_runner",
                                   "dashboard_tiles", "dashboard_periods", "dashboard_trends"]
+    # monitor E-5: the page also imports the two modules of the What moved card.
     assert depends[page] == ["metrics", "dashboard", "dashboard_dialogs", "dashboard_panel", "dashboard_trends",
-                             "dashboard_charts"]
+                             "dashboard_charts", "dashboard_moved", "dashboard_moved_card"]

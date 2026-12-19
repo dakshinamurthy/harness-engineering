@@ -53,6 +53,8 @@ class AgentVersion:
     """
     name: str
     ask: Callable[..., tuple]
+    # monitor D-12: whether `monitor` may ask this version to explain rows; only the PydanticAI version does (MA-1).
+    explains_rows: bool = False
 
 
 HARNESS = AgentVersion("harness", ask)

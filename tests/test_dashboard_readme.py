@@ -12,9 +12,10 @@ from harness.dashboard_tiles import KEYS, PERIOD_NAMES
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADING = "## Dashboard"
-# chart-output E-5: the two modules the charts add.
+# chart-output E-5: the two modules the charts add. monitor E-7: the two modules of the What moved card.
 DASHBOARD_MODULES = ("dashboard_tiles", "dashboard_periods", "dashboard", "dashboard_page", "dashboard_dialogs",
-                     "dashboard_panel", "dashboard_trends", "dashboard_charts")
+                     "dashboard_panel", "dashboard_trends", "dashboard_charts", "dashboard_moved",
+                     "dashboard_moved_card")
 
 
 @pytest.fixture(scope="module")

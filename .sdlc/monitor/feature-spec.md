@@ -91,7 +91,7 @@ Claims challenged in the interview:
 | R-008 | **"What moved" on the dashboard** (prototype v9, top card). `harness dashboard` reads the saved rows for its as-of date into a table above the tiles: metric, where, both months, change, why, and a control to show the tile. A note under it gives the rule, the monitor command and the model. No saved file: the card says to run `harness monitor --as-of DATE`. Zero rows: it says nothing moved by the threshold. | **Given** a saved file with 10 rows, **then** the table has 10 rows in the saved order. **Given** no saved file for the date, **then** the card shows the command and the tiles keep their own order. |
 | R-009 | **Moved tiles first.** Tiles whose metric has at least one row come first, ordered by their largest row, marked "moved" with a link "N rows in What moved" that highlights them. The rest follow in the order dashboard-tile R-006 gives. | **Given** net revenue changed 0.7% but has a row at -41.2%, and units sold changed -5.1% with no row, **then** net revenue comes before units sold. |
 | R-010 | **Show-tile icon.** Each row ends with an icon button named "Show tile: <metric>"; pressing it highlights that tile and moves to it. | **Given** a screen reader on the button, **then** it hears "Show tile: Net revenue". |
-| R-011 | **Rates change in points.** For a metric measured in percent, the change is shown in points ("▲ 0.8 points · worse") in the table and on the tile's own badge. | **Given** refund rate 3.66% then 6.10%, **then** the change reads "▲ 2.4 points · worse". |
+| R-011 | **Rates change in points.** For a metric measured in percent, the change is shown in points ("▲ 0.8 points · worse") in the table and on the tile's own badge. | **Given** refund rate 3.66% then 6.09% (the metric layer's figure; 2026-12-19: corrected in the review fix round, CR-12 d), **then** the change reads "▲ 2.4 points · worse". |
 | R-012 | **Definition on the info icon** (prototype v9, beside each tile's title). Pointing at the icon, focusing it or tapping it shows the metric's description from `metrics.toml` as one line just above the tile's card; moving away or Escape hides it. Nothing opens inside the tile. | **Given** the pointer on net revenue's icon, **then** "Gross revenue of completed orders minus their refunds, by order date." shows above the card and covers no tile. |
 | R-013 | **Evals for "why".** The golden rows in `golden-data.md` run through the monitor's question; each run records whether an answer was accepted, declined or failed. | **Given** the golden rows and a model, **then** a result file lists each row's outcome and text for reading. |
 | R-014 | **Proof and README.** Offline tests cover R-001 to R-012 with a scripted model or `--no-explain`, with no key or network. The README gains a "Monitor" section. | `pytest` is green with no key set. |
@@ -292,6 +292,30 @@ The user: "Make sure this is being built against pydanticAI and not the local ha
 Risk this adds (to §9): on the local model the PydanticAI version answered 2 of 8 golden questions against 5 of 8 for the first version, and its fix (`fix/pydantic-text-recovery`) is not merged; no hosted run of it exists. The success bar in §6 is unchanged and now applies to the PydanticAI version.
 
 Design must keep ADR 0004: nothing in `harness/` imports `pydantic_agent`, so the monitor receives the agent version it was started with.
+
+## Amendment (2026-12-19, with the design)
+
+Approved by the user with the technical design ("Yes"). Details and evidence: `technical-design.md`, "Spec amendments".
+
+| # | Changes | Before | After |
+|---|---|---|---|
+| DA-1 | R-003, R-009 | Rows and moved tiles are ordered "largest first". | Largest by weight in the metric: the size of the change multiplied by the row's share of its metric (design D-4, ADR 0008). Rows still display in percent or points. |
+| DA-2 | R-003, R-004, R-011, §1 | The March against February examples are given "as of 2026-05-14". | They hold as of 2026-04-15, where March is the last complete month. On that lake net revenue is 1,061,370.74 then 816,268.48, Germany 345,398.92 then 76,369.29, refund rate +2.4 points. As of 2026-05-14 the comparison is April against March, as R-002 says. |
+| DA-3 | R-002 | Each value of each slice is checked. | Each value with a number in the month before. A value that fell to nothing is a row at -100%; a value new this month is counted and not shown (design D-6). |
+| DA-4 | §2 | The 10% threshold gives 33 rows. | About 131 rows pass the threshold and the size rule on the sample data. |
+| DA-5 | R-011 (the tile's badge), R-012, O-7 | To be built. | Already built with dashboard-tile; nothing to build. |
+| DA-6 | R-005 | Each of the five largest rows is explained. | A row whose slice value is not plain text is not sent to the agent and is saved as not explained (design D-15). |
+
+O-1 to O-7 are settled in the design's decision log.
+
+## Amendment (2026-12-19, with the security review)
+
+The user, on the review's findings: "Separate cap of 20 (Recommended)", "Show caveats (Recommended)".
+
+| # | Changes | Before | After |
+|---|---|---|---|
+| SR-1 | N-4 | One monitor run never starts more agent runs than the set limit. | Unchanged for a normal run. A golden run (`monitor --golden`) is its own kind of run: at most 20 cases, with the count and the model printed first. |
+| SR-2 | R-008 | The card's Why cell shows the agent's text. | It also shows the answer's caveats and a label that the text is the agent's; the note says figures were checked and reasoning was not. |
 
 ## Definition of done (feature lines, approved with the spec on 2026-12-18)
 
