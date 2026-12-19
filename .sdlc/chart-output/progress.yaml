@@ -81,7 +81,7 @@ phases:
     decisions: [P-1, P-2, P-3, P-4, P-5, P-6, P-7, P-8, P-9]
     approval: { by: user, decision: approve, verbatim: "Accept all nine (Recommended)", covers: "plan decisions P-1 to P-9" }
     goal_contract: { status: in_force, approval: { by: user, verbatim: "Approve, with SA-1" }, budgets: { tokens_per_feature: "8 million", wall_clock_hours: "6 hours" } }
-    not_asked: ["a live-region role on the reading line: not added"]
+    not_asked: ["a live-region role on the reading line: not added in the build; added later as aria-live=polite in fix round 2 on the user's word"]
   eval-plan:
     status: skipped
     reason: "the spec says ai_driven: false"
@@ -128,7 +128,7 @@ phases:
     verdict: request_changes
     findings: { critical: 0, major: 1, minor: 6, nit: 3 }
     mutation_check: "18 of 20 caught; the 2 that survived are in dashboard_charts.js, which has no automated behaviour test"
-    open: ["CR-5 (minor): pop-up axis text is small at 375 px; the user's decision", "CR-6 (minor): reading line is not announced to screen readers; the user's decision", "CR-7 (minor): no automated test of the chart script's pointer and key logic; the user's decision", "CR-8 to CR-10 (nit): not fixed"]
+    open: ["CR-7 (minor): no automated test of the chart script's pointer and key logic; needs a JavaScript test runner, the user's decision", "CR-8 to CR-10 (nit): not fixed"]
     fix_round:
       approved: { by: user, verbatim: "Yes", to: "Fix the architecture rows, the extreme-value check, the recorded request and the repeated axis label, and commit the records with it" }
       fixed: [CR-1, CR-2, CR-3, CR-4]
@@ -138,6 +138,14 @@ phases:
         - "A trend value of 1e15 or more is now a failed trend (TOO_LARGE in dashboard_trends.py)."
         - "A hand-built Trend with no request shows an empty Request block; built trends always carry one."
       not_done: "no second review pass on the fixes; no browser re-check"
+    fix_round_2:
+      approved: { by: user, verbatim: "Merge and then fix", read_as: "fix CR-5 (phone-width axis text) and CR-6 (screen-reader announcement), the two named in the question" }
+      fixed: [CR-5, CR-6]
+      suite: "1763 passed (2 new tests), orchestrator's own full run"
+      browser: "375 px: axis text about 11 px, no label outside the chart in 11 pop-ups, no sideways scroll; desktop unchanged at 12 px; console clean"
+      arbiter: "edge: only CR-5 and CR-6; the security allow-list gains aria-live; script unchanged; no hard stop hit"
+      amendment: "aria-live joins the closed attribute set of security-review F-2(c), tasks.md E-1 and test-plan TC-141; those files still show the earlier set"
+      not_done: "no screen reader tried; no second review pass"
     reviewer: "subagent on a different model (opus)"
     definition_of_done:
       source: ".sdlc/definition-of-done.yaml phases.review, chosen by the user on 2026-12-19"

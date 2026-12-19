@@ -158,13 +158,31 @@ def test_every_chart_has_a_marker_per_month_with_a_value_a_tab_stop_and_an_empty
         (small,), (full,) = read_markers(card["inside"]), read_markers(popup["elements"])
         for chart, height in ((small, 56.0), (full, 260.0)):
             assert chart["tabindex"] == "0" and chart["role"] == "img"
-            assert chart["after"] == ("p", {"class": "reading"}), "the reading line is right after its chart"
+            assert chart["after"] == ("p", {"class": "reading", "aria-live": "polite"}), \
+                "the reading line is right after its chart"
             assert [marker["data-label"] for marker in chart["markers"]] == labels
             assert_markers_stand_on_their_months(chart["markers"], height)
         assert popup["reading"] == [""]
     # Each of the 22 reading lines is empty, has no role and sits right after its chart (SA-6: it is not `status`).
-    assert html.count('</svg>\n<p class="reading"></p>') == html.count('class="reading"') == 22
+    # Review CR-6: each is a polite live region, and nothing else on the page is one by this attribute.
+    assert html.count('</svg>\n<p class="reading" aria-live="polite"></p>') == html.count('class="reading"') == 22
+    assert html.count("aria-live") == 22
     assert html.count("<svg class=\"chart") == html.count('tabindex="0"') == html.count("tabindex") == 22
+
+
+# Review CR-6: a screen reader is told the reading the script writes, and the script still writes only text
+def test_the_reading_line_is_a_polite_live_region_the_script_only_writes_text_to():
+    from tests.test_dashboard_charts import drawn, hand_built, only_card, only_popup
+
+    html = hand_built(drawn([1.0, 2.0, 3.0, 4.5]))
+    for part in (only_card(html)["inside"], only_popup(html)["elements"]):
+        (reading,) = [attributes for _, attributes in part if attributes.get("class") == "reading"]
+        # Polite, never assertive: a reading must not cut off what is being said. No role: SA-6 keeps the one
+        # `status` line for the copy code.
+        assert reading == {"class": "reading", "aria-live": "polite"}
+    script = lf(CHART_SCRIPT)
+    assert "aria-live" not in script and "setAttribute" not in script
+    assert script.count("reading.textContent = ") == 2
 
 
 def assert_markers_stand_on_their_months(markers: list, height: float) -> None:
