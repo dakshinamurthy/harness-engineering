@@ -36,8 +36,9 @@ TEXT_DROP = 4
 # How far a marker's vertical line reaches past the top and the foot of the line's own room, as in the prototype.
 CROSS_REACH = 4
 # D-10, SA-6: the line a point is read on, empty until the script copies a marker's label into it. It has its
-# own class, never `status`, which the copy code writes to, and no live-region role (not approved).
-READING_LINE = '<p class="reading"></p>'
+# own class, never `status`, which the copy code writes to. Review CR-6: it is a polite live region, so a
+# screen reader says the reading when the script changes it; it has no role, so `status` stays the copy line's.
+READING_LINE = '<p class="reading" aria-live="polite"></p>'
 
 
 @dataclass(frozen=True)

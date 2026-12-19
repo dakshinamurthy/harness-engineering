@@ -52,6 +52,8 @@ ALLOWED_ATTRIBUTES |= {"x", "y", "x1", "x2", "y1", "y2"}
 # T-004: each month's marker with its label, and a chart that the Tab key reaches.
 ALLOWED_TAGS |= {"g"}
 ALLOWED_ATTRIBUTES |= {"data-label", "tabindex"}
+# Review CR-6: the line a point is read on is a polite live region, so a screen reader says the new reading.
+ALLOWED_ATTRIBUTES |= {"aria-live"}
 # The ids of the page contract that do not come from a tile's position (test-plan.md).
 FIXED_IDS = {"built", "ignored", "configure", "config", "paste", "definition"}
 POLICY = "default-src 'none'; script-src '{script}'; style-src '{style}'; base-uri 'none'; form-action 'none'"

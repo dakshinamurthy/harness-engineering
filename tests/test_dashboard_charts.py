@@ -40,7 +40,8 @@ WARNING = "No orders have arrived after 2026-04-30; the period to 2026-05-31 is 
 # The allow-list as it stood before this feature (tests/test_dashboard_security.py), written out by hand, and
 # the closed set each task of this feature adds to it (SA-2, E-1). T-002 writes one new attribute and no new tag;
 # T-003 writes the full chart's grid lines and its printed values and months; T-004 writes each month's marker
-# with its label, and makes a chart reachable with the Tab key.
+# with its label, and makes a chart reachable with the Tab key. Review CR-6 makes the line a point is read on
+# a polite live region.
 TAGS_BEFORE = {"html", "head", "meta", "title", "style", "script", "body", "main", "h1", "h2", "h3", "p", "strong",
                "code", "div", "section", "span", "button", "dialog", "pre", "table", "thead", "tbody", "tr", "th",
                "td", "ul", "li", "input", "label", "svg", "circle", "path"}
@@ -50,7 +51,7 @@ ATTRIBUTES_BEFORE = {"lang", "charset", "http-equiv", "content", "name", "class"
                      "for", "data-definition", "data-lines-on", "data-lines-off", "data-empty", "viewbox", "width",
                      "height", "cx", "cy", "r", "d"}
 ADDED_TAGS = {"line", "text", "g"}
-ADDED_ATTRIBUTES = {"data-trend", "x", "y", "x1", "x2", "y1", "y2", "data-label", "tabindex"}
+ADDED_ATTRIBUTES = {"data-trend", "x", "y", "x1", "x2", "y1", "y2", "data-label", "tabindex", "aria-live"}
 REFUSED_TAGS = {"foreignobject", "a", "use", "image", "animate", "set"}
 REFUSED_ATTRIBUTES = {"href", "xlink:href", "style", "xmlns"}
 NUMBER = r"\d+(?:\.\d+)?"
@@ -404,7 +405,7 @@ def test_the_charts_hold_numbers_and_fixed_words_only(monkeypatch, project):
         for tag, attributes in card["inside"]:
             assert tag in ("svg", "path", "circle", "p", "strong", "g", "line"), tag
             assert set(attributes) <= {"class", "role", "aria-label", "viewbox", "d", "cx", "cy", "r", "tabindex",
-                                       "data-label", "x1", "x2", "y1", "y2"}, attributes
+                                       "data-label", "x1", "x2", "y1", "y2", "aria-live"}, attributes
             assert set((attributes.get("class") or "").split()) <= {
                 "chart", "small", "line", "dot", "latest", "caption", "trend-warning", "trend-note", "marker",
                 "cross", "point", "reading"}, attributes
@@ -490,7 +491,7 @@ SAMPLE_LABELS = ["Jan 2026", "Feb 2026", "Mar 2026", "Apr 2026"]
 POPUP_TAGS = {"h2", "h3", "svg", "line", "text", "path", "circle", "p", "table", "thead", "tbody", "tr", "th", "td",
               "div", "pre", "span", "button", "g"}
 POPUP_ATTRIBUTES = {"class", "id", "role", "aria-label", "viewbox", "d", "cx", "cy", "r", "x", "y", "x1", "x2", "y1",
-                    "y2", "type", "tabindex", "data-label"}
+                    "y2", "type", "tabindex", "data-label", "aria-live"}
 POPUP_CLASSES = {"chart", "full", "grid", "tick", "month", "line", "dot", "latest", "scale", "trend-warning",
                  "points", "queries", "sql", "params", "source", "request", "status", "actions", "copy", "close",
                  "marker", "cross", "point", "reading"}
@@ -852,3 +853,36 @@ def test_only_a_repeated_level_is_dropped(values, unit_metric, ticks):
     popup = only_popup(render_page(dashboard, METRICS, "pydantic_agent"))
     assert popup["tick"] == ticks and len(ticks) == len(set(ticks))
     assert len(full_chart(popup)["grid"]) == 3
+
+
+# Review CR-5: at phone width the full chart's printed values and months are large enough to read
+def test_at_phone_width_the_full_charts_words_are_readable_and_stay_inside_it():
+    from harness.dashboard_charts import FULL, TICK_GAP
+
+    # Desktop is as it was: one rule outside any narrow-screen block sets the 12-unit size.
+    assert STYLES.count(".chart .tick, .chart .month { fill: var(--ui-muted); font-size: 12px; }") == 1
+    (narrow,) = re.findall(r"@media \(max-width: 480px\) \{\n((?:  \.chart\.full [^\n]*\n)+)\}", STYLES)
+    rules = dict(re.findall(r"  ([^{\n]+) \{ ([^}]*) \}\n", narrow))
+    assert all(selector.startswith(".chart.full ") for selector in rules), "the card's small chart is not touched"
+    (size,) = re.findall(r"font-size: (\d+)px;", rules[".chart.full .tick, .chart.full .month"])
+    # A 375 px screen: the pop-up is the screen less 2rem, less its 0.75rem padding and 1 px border on each side,
+    # and the chart's 680 units are drawn across what is left.
+    drawn_width = 375 - 32 - 24 - 2
+    assert int(size) * drawn_width / FULL.width >= 10
+    # A value at that size is longer than the room left of the line, so it starts at the chart's left edge
+    # instead of ending at the line; the shift must not carry it out of the chart.
+    tick = rules[".chart.full .tick"]
+    (across, up) = re.findall(r"transform: translate\(-(\d+)px, -(\d+)px\);", tick)[0]
+    assert "text-anchor: start;" in tick
+    assert 0 <= FULL.side + FULL.left - TICK_GAP - int(across) <= 8
+    # It sits above its level line, and the highest one's capitals stay under the chart's top edge.
+    assert int(up) >= 8 and FULL.edge + 0.12 / 1.24 * (FULL.height - 2 * FULL.edge - FULL.foot) - int(up) >= int(size)
+    # The months between the first and the last would run into each other, so only those two are shown; the
+    # last ends at its month, because centred it would pass the chart's right edge.
+    assert "display: none;" in rules[".chart.full .month + .month:not(:last-of-type)"]
+    assert "text-anchor: end;" in rules[".chart.full .month:last-of-type"]
+    assert no_colour_is_new(narrow)
+
+
+def no_colour_is_new(styles: str) -> bool:
+    return not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(", styles)
