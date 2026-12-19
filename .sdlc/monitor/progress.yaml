@@ -13,7 +13,7 @@ stacks:
   backends:
     - { name: backend, language: python, framework: none, test_framework: pytest, source_dirs: [harness], test_dir: tests }
   frontends: []
-source_control: { branch: null, base_branch: main, note: "no branch yet; prototype and spec files are untracked on main" }
+source_control: { branch: feature/monitor, base_branch: main, base_commit: 4c6c5eb, worktree: ../data-agent-harness-monitor, created_at: 2026-12-19 }
 phases:
   prototype:
     status: completed
@@ -59,3 +59,66 @@ phases:
       success: "rows exact offline; why judged on a real model: at least 4 of 5 golden rows name the right driver by the user's reading, none with an unsupported figure"
       direction: "Dashboard eventually becomes the app where the tiles and the search box sit (the user; recorded as deferred)"
     amendment_after_approval: { date: 2026-12-18, by: user, ids: [MA-1, MA-2], verbatim: "PydanticAI version only (Recommended)" }
+  design:
+    status: completed
+    completed_at: 2026-12-19
+    started_at: 2026-12-19
+    drafted_at: 2026-12-19
+    approval: { by: user, decision: approve, verbatim: "Yes", covers: "the design and spec amendments DA-1 to DA-6" }
+    start_approval: { by: user, verbatim: "Yes", to: "Shall I start the monitor design?" }
+    baseline: "main at 4c6c5eb, with dashboard-tile and chart-output merged"
+    artifacts: [technical-design.md, prompt.md, golden-data.md, golden-data.json]
+    decisions: "D-1 to D-24"
+    grill:
+      - { q: "golden cases use March against February; the rule gives April against March on both sample dates", a: "Add a mid-April lake (Recommended)" }
+      - { q: "how a rate's row is ordered against the others", a: "By percent change (Recommended)", superseded_by: "By weight in the metric (Recommended)", why: "a trial on real data showed percent order filled the table with rate and small-count swings" }
+      - { q: "the lake was rebuilt after the rows were saved", a: "Show with a warning (Recommended)" }
+      - { q: "the headline number for a why question", a: "The driver's change (Recommended)" }
+      - { q: "the 5% size rule for rates and averages", a: "Use the amount beneath (Recommended)" }
+      - { q: "where the rows are saved", a: "A monitor folder (Recommended)" }
+      - { q: "how the golden rows are run", a: "A monitor option (Recommended)" }
+      - { q: "vanished and new slice values", a: "Vanished yes, new no (Recommended)" }
+    spec_amendments_applied: [DA-1, DA-2, DA-3, DA-4, DA-5, DA-6]
+    open: ["Q-1 reference answers for GD-301 to GD-304 (the user)", "Q-2 whether fix/pydantic-text-recovery lands before the real-model run (the user)"]
+    adrs_written: ["0007 the monitor saves rows; the dashboard only reads them", "0008 What moved is ordered by weight in the metric"]
+    side_effects: ["built data/lake/curated/as_of=2026-04-15.duckdb in the main checkout (git-ignored) to check the golden facts"]
+  security:
+    status: completed
+    completed_at: 2026-12-19
+    artifact: security-review.md
+    verdict: approve_with_conditions
+    findings: { critical: 0, high: 0, medium: 2, low: 9, info: 4 }
+    amendments: "SA-1 to SA-11, added to technical-design.md"
+    reviewer: "subagent"
+    user_decisions:
+      - { finding: F-1, verbatim: "Accept, add the sentence (Recommended)" }
+      - { finding: F-6, verbatim: "Separate cap of 20 (Recommended)" }
+      - { finding: F-5, verbatim: "Stop after the second (Recommended)" }
+      - { finding: F-11, verbatim: "Show caveats (Recommended)" }
+    not_asked: ["F-9: golden result files stay in evals/results/ as scorecards do; no ignore rule changed"]
+    golden: "schema 2; GD-307 offline, GD-308 skipped, GD-309 to GD-312 added"
+    spec_amendments: [SR-1, SR-2]
+  plan:
+    status: completed
+    completed_at: 2026-12-19
+    artifacts: [user-flows.md, test-plan.md, tasks.md, goal-contract.yaml]
+    counts: { flows: 23, automated_cases: 73, manual_cases: 11, command_checks: 6, tasks: 7, test_edits: 8 }
+    approval:
+      - { verbatim: "Accept all fifteen (Recommended)", covers: "P-1 to P-15, seven tasks" }
+      - { verbatim: "Not sent (Recommended)", covers: "P-10: a vanished row is not sent to the agent" }
+      - { verbatim: "Keep order and five (Recommended)", covers: "the five heaviest rows are explained; the golden run covers the Germany and wholesale stories" }
+      - { verbatim: "Approve, with commit approval (Recommended)", covers: "goal contract in force; standing approval SA-1 granted" }
+  build:
+    status: in_progress
+    started_at: 2026-12-19
+    tasks:
+      T-001: { status: completed, suite: "1794 passed", arbiter: edge }
+stacks_in_scope: [backend]
+autonomy_log:
+  - id: A-1
+    task: T-001
+    ruling: edge
+    goal: G-1
+    reasons: "inside T-001 apart from one ticked criterion (exit 2 on a bad config) with no test; unticked and moved to T-002"
+    carried_to_T-002: ["test exit 2 on a bad harness.toml and metrics.toml", "_share in monitor_rows.py divides by a missing or zero previous whole value: stop with exit 1 (P-10 c, d)", "a NaN on save raises ValueError uncaught", "E2E-201's patch of harness.monitor.load_config guards nothing until T-006 imports it; keep it"]
+    suite: "1794 passed (orchestrator's run)"

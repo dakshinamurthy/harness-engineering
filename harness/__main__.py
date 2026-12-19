@@ -1,4 +1,4 @@
-"""Command line: python -m harness init-data | init-lake [--as-of DATE] | ask "question" [--as-of DATE] | eval [--repeat N] [--as-of DATE] | compare <old> <new> | dashboard [--as-of DATE]"""
+"""Command line: python -m harness init-data | init-lake [--as-of DATE] | ask "question" [--as-of DATE] | eval [--repeat N] [--as-of DATE] | compare <old> <new> | dashboard [--as-of DATE] | monitor [--as-of DATE] [--no-explain]"""
 
 import argparse
 import sys
@@ -17,6 +17,7 @@ from harness.dashboard_tiles import load_tiles
 from harness.evals import EvalSetupError, run_evals
 from harness.lake import LakeError, build_lake, curated_file, parse_as_of
 from harness.metrics import load_metrics
+from harness.monitor import run_monitor
 from harness.tools import CANNOT_ANSWER
 from harness.warehouse import build_warehouse
 
@@ -53,6 +54,10 @@ def _parser(name: str) -> argparse.ArgumentParser:
     dashboard_parser = commands.add_parser("dashboard", help="Write the dashboard page: a tile for every metric.")
     dashboard_parser.add_argument("--as-of", default="", metavar="DATE",
                                   help="Build from the curated file of this day (YYYY-MM-DD). Default: the newest.")
+    monitor_parser = commands.add_parser("monitor", help="Find and save what moved last month, metric by metric.")
+    monitor_parser.add_argument("--as-of", default="", metavar="DATE",
+                                help="Compare from the curated file of this day (YYYY-MM-DD). Default: the newest.")
+    monitor_parser.add_argument("--no-explain", action="store_true", help="Save the rows without asking the agent.")
     return parser
 
 
@@ -205,6 +210,10 @@ def main(version: AgentVersion = HARNESS) -> int:
         # Before load_config: the dashboard calls no model, and load_config stops on a profile
         # whose key variable is unset (dashboard-tile D-2, spec N-1).
         return _dashboard(name, args)
+    if args.command == "monitor":
+        # Before load_config, as dashboard: rows are found with settings only, and a profile is loaded
+        # only to explain them (monitor D-13, P-1).
+        return run_monitor(version, args)
     try:
         config = load_config(args.config, args.model, args.model_id)
     except ConfigError as error:

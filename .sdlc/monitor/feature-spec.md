@@ -293,6 +293,30 @@ Risk this adds (to §9): on the local model the PydanticAI version answered 2 of
 
 Design must keep ADR 0004: nothing in `harness/` imports `pydantic_agent`, so the monitor receives the agent version it was started with.
 
+## Amendment (2026-12-19, with the design)
+
+Approved by the user with the technical design ("Yes"). Details and evidence: `technical-design.md`, "Spec amendments".
+
+| # | Changes | Before | After |
+|---|---|---|---|
+| DA-1 | R-003, R-009 | Rows and moved tiles are ordered "largest first". | Largest by weight in the metric: the size of the change multiplied by the row's share of its metric (design D-4, ADR 0008). Rows still display in percent or points. |
+| DA-2 | R-003, R-004, R-011, §1 | The March against February examples are given "as of 2026-05-14". | They hold as of 2026-04-15, where March is the last complete month. On that lake net revenue is 1,061,370.74 then 816,268.48, Germany 345,398.92 then 76,369.29, refund rate +2.4 points. As of 2026-05-14 the comparison is April against March, as R-002 says. |
+| DA-3 | R-002 | Each value of each slice is checked. | Each value with a number in the month before. A value that fell to nothing is a row at -100%; a value new this month is counted and not shown (design D-6). |
+| DA-4 | §2 | The 10% threshold gives 33 rows. | About 131 rows pass the threshold and the size rule on the sample data. |
+| DA-5 | R-011 (the tile's badge), R-012, O-7 | To be built. | Already built with dashboard-tile; nothing to build. |
+| DA-6 | R-005 | Each of the five largest rows is explained. | A row whose slice value is not plain text is not sent to the agent and is saved as not explained (design D-15). |
+
+O-1 to O-7 are settled in the design's decision log.
+
+## Amendment (2026-12-19, with the security review)
+
+The user, on the review's findings: "Separate cap of 20 (Recommended)", "Show caveats (Recommended)".
+
+| # | Changes | Before | After |
+|---|---|---|---|
+| SR-1 | N-4 | One monitor run never starts more agent runs than the set limit. | Unchanged for a normal run. A golden run (`monitor --golden`) is its own kind of run: at most 20 cases, with the count and the model printed first. |
+| SR-2 | R-008 | The card's Why cell shows the agent's text. | It also shows the answer's caveats and a label that the text is the agent's; the note says figures were checked and reasoning was not. |
+
 ## Definition of done (feature lines, approved with the spec on 2026-12-18)
 
 The phase lines of `.sdlc/definition-of-done.yaml` apply as they are, including a real-model run at verify, because this feature changes what the model is asked. Proposed feature lines:
