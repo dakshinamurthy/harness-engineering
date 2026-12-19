@@ -55,7 +55,7 @@ graph LR
 |----|-------|-----------|------|------|-------|--------|
 | T-001 | `monitor --no-explain` finds the ten rows that weigh most and saves them, with no model or key | None | 1 | M | backend | done |
 | T-002 | The `[monitor]` settings are read and checked; vanished, new and too-small values and an incomplete month are handled | T-001 | 2 | S | backend | done |
-| T-003 | The saved file is read only through shape checks, and is never written in a form its reader refuses | T-002 | 3 | S | backend | pending |
+| T-003 | The saved file is read only through shape checks, and is never written in a form its reader refuses | T-002 | 3 | S | backend | done |
 | T-004 | The dashboard shows the "What moved" card in its five states, without a model | T-003 | 4 | M | backend | pending |
 | T-005 | Moved tiles come first with their mark; a row shows its tile and a tile shows its rows | T-004 | 5 | M | backend | pending |
 | T-006 | The PydanticAI agent explains the first five rows; a row with no answer keeps its place | T-005 | 6 | M | backend | pending |
@@ -247,7 +247,7 @@ Each new row's "may depend on" lists the `harness` modules the file really impor
 | Field | Value |
 |:------|:------|
 | **Blocked by** | T-002 |
-| **Status** | pending |
+| **Status** | done |
 | **Size** | S |
 | **Stack** | backend |
 | **Test cases (written first)** | TC-221, TC-222, TC-SEC-203, TC-SEC-204, TC-SEC-205 |
@@ -262,13 +262,17 @@ Each new row's "may depend on" lists the `harness` modules the file really impor
 **What it delivers:** one function reads a saved file for a date and answers "no file", "unreadable" with a fixed reason, or the rows. The monitor passes its own text through that reader before moving the file into place.
 
 **Acceptance criteria:**
-- [ ] The file is read only if it is a regular file, not a link, in a real folder, through a read of at most 256 KB plus one byte. A pipe at the path returns at once (SA-3).
-- [ ] It is unreadable unless every rule of SA-3 holds: the schema version; the as-of date equal to the date asked for; both periods equal to the ones given by the caller; every metric in `metrics.toml` and every slice one of its metric's; numbers finite, not `bool`, at most 1e15; known states and categories; a trace that is empty or `runs/` and a plain file name; every text printable and within its cap; at most 50 rows; the closed forms of P-14.
-- [ ] Reasons are a closed list of fixed words. No reason and no error holds any text of the file. Reading never raises.
-- [ ] The checks are new code in `monitor_shape.py`. Nothing private of `compare_read` is imported (P-4).
-- [ ] Before the move, the text to be saved is read by the same checks; a refusal is exit 1, the earlier file untouched, no temporary file left (SA-4).
-- [ ] `monitor_shape.py` and `monitor_file.py` import nothing of `harness.app`, `loop`, `tools` or `models`.
-- [ ] No edit to an existing test. The whole suite is green; CK-23 and CK-25 hold.
+- [x] The file is read only if it is a regular file, not a link, in a real folder, through a read of at most 256 KB plus one byte. A pipe at the path returns at once (SA-3).
+- [x] It is unreadable unless every rule of SA-3 holds: the schema version; the as-of date equal to the date asked for; both periods equal to the ones given by the caller; every metric in `metrics.toml` and every slice one of its metric's; numbers finite, not `bool`, at most 1e15; known states and categories; a trace that is empty or `runs/` and a plain file name; every text printable and within its cap; at most 50 rows; the closed forms of P-14.
+- [x] Reasons are a closed list of fixed words. No reason and no error holds any text of the file. Reading never raises.
+- [x] The checks are new code in `monitor_shape.py`. Nothing private of `compare_read` is imported (P-4).
+- [x] Before the move, the text to be saved is read by the same checks; a refusal is exit 1, the earlier file untouched, no temporary file left (SA-4).
+- [x] `monitor_shape.py` and `monitor_file.py` import nothing of `harness.app`, `loop`, `tools` or `models`.
+- [x] No edit to an existing test. The whole suite is green; CK-23 and CK-25 hold.
+
+**Files changed:** `harness/monitor_shape.py` (the checks, `Expected`, `from_record`), `harness/monitor_file.py` (`read`, `Reading`, the bounded read, the read-back in `save`), `harness/monitor.py` (builds `Expected`, passes it to `save`); `tests/test_monitor_file.py` (new).
+
+**Build notes:** `save` is now `save(root, saved, expected)`; the date comes from `expected.as_of`, and the written temporary file itself (not the text in memory) is read back through the reader's `_load` before `os.replace`; a refusal raises `MonitorFileError` (exit 1), the `finally` removes the temporary file, the earlier file is untouched (TC-SEC-205, carried in A-2). `read(root, expected)` returns `Reading(state, reason, saved)`: `no file`, `unreadable` with one of `monitor_shape.REASONS`, or `read` with the `Saved`. The reader opens with `O_NOFOLLOW | O_NONBLOCK`, refuses anything `fstat` says is not a regular file, and reads at most 256 KB plus one byte; JSON is parsed refusing NaN/Infinity, duplicate keys, over-long integers and deep nesting. Builder's choices: (1) `monitor_shape` keeps its own copies of the `[monitor]` ranges and the agent's reason categories, because its row in the plan's table allows no import of `monitor_settings` or `tools`; a test checks each copy equals its source. (2) `lake.modified_ns` is nanoseconds since 1970 (above 1e15 today), so the lake stamp is held to a non-negative 64-bit count, not to 1e15. (3) A row's `unit` must equal its metric's unit in `metrics.toml`; `value_of_slice` must be non-empty text of at most 80 printable characters when there is a slice and empty when there is none. (4) A missing `value` is accepted when `percent_change` is within 1e-9 of -100. (5) Every field set is closed: a missing or an extra field is unreadable. Not changed (A-2 minor): the order of the curated-file lookup and the `[monitor]` read in `monitor._find_and_save`.
 
 **Must not touch:** `harness/compare_read.py`; the page modules.
 

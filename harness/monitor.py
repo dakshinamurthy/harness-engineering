@@ -20,7 +20,7 @@ from harness.metrics import load_metrics
 from harness.monitor_file import MonitorFileError, save
 from harness.monitor_rows import Found, find_rows
 from harness.monitor_settings import load_monitor_settings
-from harness.monitor_shape import Month, Row, Saved
+from harness.monitor_shape import Expected, Month, Row, Saved
 from harness.sql_runner import QueryRejected
 
 NO_ROWS = "Nothing moved by the threshold"
@@ -64,18 +64,22 @@ def _find_and_save(version: AgentVersion, args) -> tuple[Path, Found, Period]:
                           metrics, period, monitor_settings)
     finally:
         con.close()
+    # The read-back before the move checks the file against these, as the dashboard will (SA-4).
+    expected = Expected(as_of=as_of, metrics=metrics,
+                        period=Month(period.start.isoformat(), period.end.isoformat(), period.label),
+                        previous=Month(period.previous_start.isoformat(), period.previous_end.isoformat(),
+                                       period.previous_label))
     saved = Saved(
         as_of=as_of.isoformat(), ran_at=datetime.now().isoformat(timespec="seconds"),
-        period=Month(period.start.isoformat(), period.end.isoformat(), period.label),
-        previous=Month(period.previous_start.isoformat(), period.previous_end.isoformat(), period.previous_label),
-        lake=_lake_stamp(curated), settings=monitor_settings.as_record(), agent=version.name,
+        period=expected.period, previous=expected.previous, lake=_lake_stamp(curated),
+        settings=monitor_settings.as_record(), agent=version.name,
         candidates=found.candidates, new_values_left_out=found.new_values_left_out, rows=tuple(found.rows))
-    return _save(settings.root, as_of, saved), found, period
+    return _save(settings.root, saved, expected), found, period
 
 
-def _save(root: Path, as_of, saved: Saved) -> Path:
+def _save(root: Path, saved: Saved, expected: Expected) -> Path:
     try:
-        return save(root, as_of, saved)
+        return save(root, saved, expected)
     except ValueError as error:
         # SA-4: json refuses a number that is not finite (allow_nan=False); the earlier file stays as it was.
         raise MonitorFileError(f"the rows hold a number the saved file cannot hold ({error}); "

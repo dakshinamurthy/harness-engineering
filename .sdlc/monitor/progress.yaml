@@ -113,7 +113,8 @@ phases:
     started_at: 2026-12-19
     tasks:
       T-001: { status: completed, commit: 76a9181, suite: "1794 passed", arbiter: edge }
-      T-002: { status: completed, suite: "1836 passed", arbiter: edge }
+      T-002: { status: completed, commit: 30b6592, suite: "1836 passed", arbiter: edge }
+      T-003: { status: completed, suite: "1932 passed", arbiter: edge }
 stacks_in_scope: [backend]
 autonomy_log:
   - id: A-1
@@ -136,3 +137,17 @@ autonomy_log:
       - "T-003: owns TC-SEC-205 in full (read-back before replace, no temp file left, earlier file kept)."
       - "minor: in monitor._find_and_save the curated file is found before [monitor] is read, so a bad table plus no lake gives exit 1, not 2; fix the comment or the order when monitor.py is next touched"
     suite: "1836 passed (orchestrator's run, after the fix)"
+  - id: A-3
+    task: T-003
+    ruling: edge
+    goal: G-3
+    reasons: "T-003 and the TC-SEC-205 carry met; edge because lake.modified_ns departs from SA-3's 1e15 bound and a non-text slice value now stops the monitor"
+    for_the_user:
+      - "SA-3 says numbers are no larger than 1e15; a real file time in nanoseconds is about 1.7e18, so lake.modified_ns is bounded to a 64-bit count (monitor_shape LARGEST_STAMP, _lake_fits). Amend SA-3's wording?"
+      - "A NULL or empty slice value in the data now makes monitor exit 1 with no file (monitor_rows _cleaned passes it through; monitor_shape _slice_fits refuses it). Skip such values, or keep the stop?"
+    carried:
+      - "T-004/T-005: the dashboard builds Expected from its own periods and metrics.toml; card states come from read()'s no file / unreadable / read"
+      - "T-006 and later: monitor_shape.py is 275 lines; a task that must add to it stops and reports"
+      - "T-007: the architecture row for monitor_file now also reads"
+      - "minor: TRACE pattern accepts a leading dot; the [monitor] read order in _find_and_save (from A-2)"
+    suite: "1932 passed (orchestrator's run)"
