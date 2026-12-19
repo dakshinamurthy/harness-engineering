@@ -369,6 +369,26 @@ Each tile shows its value, its change against the period before, and its as-of d
 The Query button shows the SQL that ran, its parameters and its rows. The info icon beside a title shows the metric's definition.
 A tile that cannot be built says why on its own card; the others are still built, and the command prints how many tiles have a problem.
 
+### Trends
+
+Each tile with a number also shows that metric as a line, one point per complete month, up to the last 12.
+The caption under the line names the months it covers. A month that has not ended is left out, and the caption says so: "May 2026 is still open and is not drawn".
+A month with no value is a gap in the line, not a zero. If a month's data has not fully arrived, the metric layer's warning is shown under the line.
+
+The Trend button opens a pop-up with the full chart, a table of every month and its value ("No rows" for a gap), and the trend's own query with Copy query.
+The chart's scale fits the data and does not start at zero; the pop-up says so.
+
+To read one point, point at a line: the nearest month is marked and its value is shown under the chart, as "Feb 2026: 1,061,370.74".
+With the keyboard, Tab to a chart to see its latest month, then use the left and right arrow keys to move month by month. This works on the small line and in the pop-up.
+
+Some tiles have no line, and say why where it would be:
+
+- "Not enough complete months for a trend": fewer than two complete months have a value.
+- "Trend could not be drawn", with the reason: the trend's query was refused or failed. The tile's number, change and rank are not affected.
+- A tile with no number has no trend at all.
+
+When a shown tile's trend could not be drawn, the command prints "1 trend could not be drawn" or "N trends could not be drawn" after the page's path, and still exits 0.
+
 ### `dashboard.toml`
 
 With no file, every metric in `metrics.toml` gets a tile for the last complete month.

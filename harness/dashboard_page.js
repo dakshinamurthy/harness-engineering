@@ -171,6 +171,12 @@ document.addEventListener("click", (event) => {
     openDialog(query);
     return;
   }
+  // A Trend button opens its own pop-up the same way (chart-output R-003).
+  const trend = pressed(event, "trend");
+  if (trend) {
+    openDialog(trend);
+    return;
+  }
   const configure = pressed(event, "configure");
   if (configure) {
     toggleConfigure(configure);

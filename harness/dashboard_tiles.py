@@ -7,6 +7,7 @@ the build, and an entry that is not well formed is kept only as its position and
 build can report it and leave it off the page (PA-1).
 """
 
+import sys
 import tomllib
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -14,6 +15,7 @@ from pathlib import Path
 from harness.config import ConfigError
 from harness.metric_data import show
 from harness.metrics import Metric
+from harness.sql_runner import QueryRejected
 
 AUTOMATIC = "automatic"
 FROM_FILE = "dashboard.toml"
@@ -28,6 +30,8 @@ MAX_FILE_BYTES = 256 * 1024
 # D-12: counting the automatic tiles and the switched-off ones.
 MAX_TILES = 50
 MAX_TITLE_CHARACTERS = 80
+# The longest refusal a tile or its trend shows; the metric layer's sentences are far shorter.
+MESSAGE_LIMIT = 300
 
 
 @dataclass(frozen=True)
@@ -82,6 +86,21 @@ def load_tiles(path: Path, metrics: dict[str, Metric]) -> list[Tile]:
 def automatic_tile(metric_name: str) -> Tile:
     """The tile a metric gets with no entry anywhere."""
     return Tile(key=metric_name, title=_automatic_title(metric_name), metric=metric_name)
+
+
+def report_failure(subject: str, tile: Tile, error: Exception) -> str:
+    """Print one line about a failed tile or trend on the error stream; return the kind of error for the page.
+
+    chart-output SA-5, plan decision P-4: the one copy, here because dashboard.py and dashboard_trends.py
+    both call it and the second may not import the first (D-14). `subject` is "tile" or "trend of tile".
+    """
+    # A failure reported by sql_runner.run_query carries the database's own error as its cause.
+    cause = error.__cause__ if isinstance(error, QueryRejected) else error
+    line = f"dashboard: {subject} {show(tile.title)} failed: {type(error).__name__}: {error}"
+    # The detail can name a path, so the page gets the kind only (security review F-6). One printable
+    # line, so it cannot redraw the terminal.
+    print("".join(character if character.isprintable() else " " for character in line), file=sys.stderr)
+    return type(cause).__name__
 
 
 def stands_in_for_automatic_tile(tile: Tile) -> bool:

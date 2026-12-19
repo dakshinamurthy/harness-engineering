@@ -5,7 +5,9 @@ SA-6, SA-7, PA-5, PA-8, BA-9, RA-1, RA-3; spec A-3; ADR 0005.
 Every value that enters the page passes through `text`, into element text or a double-quoted attribute
 and nowhere else. The page loads nothing from outside itself: its styles and its one script are copied in
 from the files beside this module, and the script holds no data (D-17). The Query pop-ups are written by
-dashboard_dialogs and the Configure panel by dashboard_panel (BA-9).
+dashboard_dialogs and the Configure panel by dashboard_panel (BA-9). A card's line area is written by
+dashboard_charts (chart-output P-3), which also hands over each Trend pop-up's chart and table (P-2); no
+chart markup is written here.
 """
 
 import base64
@@ -17,12 +19,18 @@ from pathlib import Path
 
 from harness.dashboard import (FAILED, INCOMPLETE, NO_ROWS, NOT_YET, REFUSED, Dashboard, TileResult, change_size,
                                is_ranked, no_comparison_reason)
-from harness.dashboard_dialogs import dialog, text
+from harness.dashboard_charts import small_line, trend_body
+# chart-output P-2: `format_value` lives in dashboard_dialogs, below the chart module that also needs it;
+# it is still offered here by this name.
+from harness.dashboard_dialogs import dialog, format_value, text, trend_dialog
 from harness.dashboard_panel import panel_lines
+from harness.dashboard_trends import DRAWN
 from harness.metrics import Metric
 
 STYLES_FILE = Path(__file__).with_name("dashboard_page.css")
 SCRIPT_FILE = Path(__file__).with_name("dashboard_page.js")
+# chart-output D-11: reading a point is a second file, because the first is near the 300-line limit.
+CHART_SCRIPT_FILE = Path(__file__).with_name("dashboard_charts.js")
 FOLDER_NAME = "dashboards"
 # A state's note: its heading and its tone (R-008, PA-8). A `not_yet` tile's message is the whole note (PA-2).
 NOTES = {INCOMPLETE: ("Incomplete period", "warn"), REFUSED: ("No data for this period", "error"),
@@ -44,6 +52,9 @@ def render_page(dashboard: Dashboard, metrics: dict[str, Metric], version: str) 
              for number, result in enumerate(dashboard.results, start=1)]
     dialogs = [dialog(number, result, dashboard, NOTES.get(result.status, ("", ""))[0])
                for number, result in enumerate(dashboard.results, start=1)]
+    # chart-output R-003: one Trend pop-up per drawn trend, after the Query pop-ups; a switched-off tile's too (D-13).
+    dialogs += [trend_dialog(number, result, dashboard, _trend_body(result, metrics))
+                for number, result in enumerate(dashboard.results, start=1) if _has_line(result)]
     return "\n".join([
         "<!DOCTYPE html>",
         '<html lang="en">',
@@ -89,20 +100,6 @@ def write_page(root: Path, as_of: date, page: str) -> Path:
     return target
 
 
-def format_value(value, unit: str) -> str:
-    """A metric's value by its unit (R-005): currency with two decimals and no symbol, percent with one, count whole."""
-    if unit == "currency":
-        return f"{_rounded(value, 2):,.2f}"
-    if unit == "percent":
-        return f"{_rounded(value, 1):.1f}%"
-    return f"{_rounded(value, 0):,.0f}"
-
-
-def _rounded(value, places: int):
-    # Review CR-11: a small negative value rounds to "-0.00"; adding zero drops that sign, as the pop-up's rows do.
-    return round(value, places) + 0
-
-
 def _safe_folder(folder: Path) -> Path:
     # SA-6: writing through a link would put the page somewhere else, as harness/lake.py refuses for its folders.
     if folder.is_symlink():
@@ -125,7 +122,9 @@ def _hash(block: str) -> str:
 
 
 def _head(as_of: date) -> str:
-    styles, script = _block(STYLES_FILE), _block(SCRIPT_FILE)
+    # chart-output D-11, SA-1: the two script files are one block, joined by exactly one line break, and the
+    # hash below is taken over the joined text as it is placed.
+    styles, script = _block(STYLES_FILE), _block(SCRIPT_FILE) + "\n" + _block(CHART_SCRIPT_FILE)
     # SA-3: only these two blocks may run or style the page; nothing may be loaded from anywhere.
     policy = (f"default-src 'none'; script-src '{_hash(script)}'; style-src '{_hash(styles)}'; "
               "base-uri 'none'; form-action 'none'")
@@ -175,12 +174,34 @@ def _card(number: int, result: TileResult, metrics: dict[str, Metric], as_of: da
     lines += [
         f'<p class="period">{text(_period_words(result))}</p>',
         *_note_lines(result),
+        *_trend_lines(result, metrics),
         f'<p class="asof">As of {text(as_of.isoformat())}</p>',
         f'<button class="query" type="button" aria-haspopup="dialog" aria-controls="{card_id}-query">Query</button>',
+    ]
+    if _has_line(result):
+        lines.append(f'<button class="trend" type="button" aria-haspopup="dialog" '
+                     f'aria-controls="{card_id}-trend">Trend</button>')
+    lines += [
         "</div>",
         "</section>",
     ]
     return "\n".join(lines)
+
+
+def _trend_lines(result: TileResult, metrics: dict[str, Metric]) -> list[str]:
+    # chart-output D-8, R-007: a tile has a trend exactly when it has a number, so its metric is known here.
+    if result.trend is None:
+        return []
+    return small_line(result.trend, result.tile.title, metrics[result.tile.metric].unit)
+
+
+def _has_line(result: TileResult) -> bool:
+    # chart-output R-005 to R-007: only a drawn trend has a Trend button and a pop-up.
+    return result.trend is not None and result.trend.status == DRAWN
+
+
+def _trend_body(result: TileResult, metrics: dict[str, Metric]) -> list[str]:
+    return trend_body(result.trend, result.tile.title, metrics[result.tile.metric].unit)
 
 
 def _info_button(result: TileResult, metrics: dict[str, Metric]) -> str:

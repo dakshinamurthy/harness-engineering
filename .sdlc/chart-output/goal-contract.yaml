@@ -1,0 +1,96 @@
+# Drafted on 2026-12-19 by the plan subagent. APPROVED by the user on 2026-12-19 ("Approve, with SA-1"); in force.
+# During the unattended run the checkpoint after each task is a written report, read by the user afterwards.
+# Same shape as .sdlc/dashboard-tile/goal-contract.yaml. Only the user edits this file once it is approved.
+feature: chart-output
+
+goals:
+  - id: G-1
+    goal: Every dashboard tile with a number shows its metric by complete month (up to the last 12), and a Trend pop-up lists every point.
+    checks: ["pytest green", "R-001, R-002, R-003, R-004, R-005, R-007 tests pass"]
+    modules: [harness/dashboard_trends.py, harness/dashboard_charts.py, harness/dashboard_charts.js, harness/dashboard_dialogs.py, harness/dashboard_page.py, tests/]
+  - id: G-2
+    goal: Every point equals the metric layer's value for its metric, filter, month and as-of date.
+    checks: ["R-009 tests pass at 2026-04-30 and 2026-05-14"]
+    modules: [harness/dashboard_trends.py, harness/dashboard.py, tests/]
+  - id: G-3
+    goal: "A trend that fails leaves its tile's number, change, rank and place as they were; the page is written, the command exits 0 and prints how many trends could not be drawn."
+    checks: ["R-006, R-008 tests pass", "every dashboard test that existed before this feature passes"]
+    modules: [harness/dashboard_trends.py, harness/dashboard.py, harness/__main__.py, tests/]
+  - id: G-4
+    goal: The README's Dashboard section and docs/architecture.md describe the line, the Trend pop-up and the two new modules.
+    checks: ["R-010 tests pass"]
+    modules: [README.md, docs/architecture.md]
+
+invariants:
+  - { id: I-1, rule: "No existing test is deleted or has an assertion weakened. No existing dashboard test's expected tile value, change, rank, order, status or printed line changes (spec R-008). The only edits to existing tests are the ones listed under I-8." }
+  - { id: I-2, rule: "Tests stay offline (no model, key, server or network). The whole suite runs after every task, never a part of it." }
+  - { id: I-3, rule: "Code limits hold: functions <= 40 lines, files <= 300, nesting <= 3, complexity <= 10, <= 4 parameters." }
+  # Spec N-4.
+  - { id: I-4, rule: "The agent, the system prompt, the tool text, the answer checks, the evals, the golden questions, both agent versions, metrics.toml, dashboard.toml's keys, the metric layer (metric_query.py, metric_data.py, metrics.py, sql_runner.py) and the lake code are unchanged; the lake is only read." }
+  # Spec N-2.
+  - { id: I-5, rule: "Building the dashboard calls no model, needs no key and makes no network request; the page loads nothing from outside itself." }
+  # Spec N-3, ADR 0005, design SA-3.
+  - { id: I-6, rule: "Every point comes only through metric_query.run_metric. The dashboard modules hold no SQL; dashboard_trends.py imports no build_sql, run_query or duckdb." }
+  # Spec N-1, R-006, R-008, design SA-4.
+  - { id: I-7, rule: "A trend never changes a tile's value, change, rank or order, never hides a tile and never stops the page from being written. Any error while building a trend is caught and shown on that tile's line area." }
+  # Approved with the contract: the design's 'Existing files that change', what SA-1 to SA-5 imply, and plan decisions P-4 and P-5.
+  # harness: dashboard.py, dashboard_periods.py, dashboard_page.py, dashboard_dialogs.py, dashboard_page.css, dashboard_page.js,
+  #   __main__.py (the one printed line in _dashboard only), and dashboard_tiles.py (only the shared failure line, P-4).
+  # docs: README.md (the Dashboard section only), docs/architecture.md (two rows and the dashboard_dialogs row).
+  # tests, each only as tasks.md 'Edits to existing tests' (E-1 to E-6) says: test_dashboard_security.py, test_dashboard_page.py,
+  #   test_dashboard_configure.py, test_dashboard_readme.py, test_dashboard_build.py, dashboard_support.py.
+  # New files: harness/dashboard_trends.py, harness/dashboard_charts.py, harness/dashboard_charts.js, new files under tests/.
+  - { id: I-8, rule: "No existing file changes beyond the list above. Any other existing file needs the user's word first." }
+  - { id: I-9, rule: "No new dependency; no chart library (design D-1, ADR 0006)." }
+  # ADR 0005, design SA-2.
+  - { id: I-10, rule: "Every value written into the page is escaped where it is placed. Words go only into element text, aria-label and one data- attribute per marker; geometry, class and id hold only numbers the build formats and fixed words." }
+  # Design SA-1, D-10.
+  - { id: I-11, rule: "The page's script builds no markup and holds no data: it sets classes, text and visibility only. dashboard_charts.js uses no setAttribute, style or querySelector." }
+  # Design SA-4.
+  - { id: I-12, rule: "The chart module only ever receives checked points: each value is None or a finite number, each month is a month of the range." }
+
+non_goals:
+  - A chart in the agent's answer; any change to the agent, its prompt, tools, checks or evals.
+  - Lines by week or day, a per-tile grain, bars by slice, share of total, a comparison line.
+  - Drawing the open month; a scale that starts at zero; rounded axis ticks; a build-time progress line.
+  - The monitor (its own feature). Saving a chart as an image; a dark theme.
+  - Any real-model run; this feature changes nothing the model sees.
+
+hard_stops:
+  - Any merge, branch deletion, push or history rewrite.
+  - Any git commit not covered by standing_approvals below.
+  - Any call to a model API, paid or free.
+  - Reading, printing or storing a real API key, or reading the user's terminal when a key may be on screen.
+  - Installing, upgrading or removing any package.
+  - Any change to an approved requirement, design decision, security amendment or plan decision, including creating, splitting or moving modules beyond the approved design and plan.
+  - Any change to the system prompt, a tool description, evals/golden.toml, metrics.toml or the metric layer.
+  - Changing the expected value of an existing test beyond tasks.md E-1 to E-6.
+  - Touching the uncommitted changes on main that are not this feature's (harness.toml, docs/pitch.html, docs/storyboard.html, docs/harness-loop.html).
+  - Opening evals/results/ or runs/ from a sandboxed session.
+  - Deleting files outside the task.
+  - Skipping the checkpoint after a task.
+
+# Granted by the user on 2026-12-19 for this feature.
+standing_approvals:
+  - id: SA-1
+    status: "granted by the user, 2026-12-19"
+    allows: Committing a finished task, an approved amendment, or a review fix round, on the feature branch feature/chart-output, then reporting at the checkpoint.
+    when: ["the arbiter ruled it inside or edge", "the whole suite is green", "the commit holds only that work's files and the feature's .sdlc records"]
+    never: ["main", "any push", "any merge", "anything untracked that the work did not create", "evals/results/", "runs/", "dashboards/"]
+
+verified_means:
+  - The whole suite is green on the commit.
+  - "`python -m pydantic_agent dashboard --as-of 2026-05-14` and `--as-of 2026-04-30` each write a page and exit 0, with no key set, and print no trend line."
+  - "The page opened from disk in the app's Browser pane shows a line on every tile with a number; pointing at a line and the left and right arrow keys read a month and its value on real pointer moves and key presses (spec O-5, design OQ-1)."
+  - "The Trend pop-up opens, closes three ways with focus back on its button, lists every point and copies the trend's query; the console shows no policy violation."
+  - The page reads well at 375 px wide.
+
+instruction_check:
+  - If a direct user instruction would touch a hard stop, ask the arbiter once for a safer route before acting, and tell the user which route was taken.
+
+# Per-task numbers as for dashboard-tile; the two run caps are the user's choices of 2026-12-19 ("8 million", "6 hours").
+budgets:
+  attempts_per_task: 2
+  sandbox_tokens_per_task: 350000
+  tokens_per_feature: 8000000
+  wall_clock_hours: 6

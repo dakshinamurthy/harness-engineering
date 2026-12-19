@@ -12,7 +12,7 @@ from harness.compare import CompareError, check_comparable, compare, read_scorec
 from harness.compare_read import clean
 from harness.compare_text import render
 from harness.config import ConfigError, load_config, load_settings
-from harness.dashboard import BuildContext, Dashboard, build_dashboard, problem_count
+from harness.dashboard import BuildContext, Dashboard, build_dashboard, problem_count, trend_failure_count
 from harness.dashboard_tiles import load_tiles
 from harness.evals import EvalSetupError, run_evals
 from harness.lake import LakeError, build_lake, curated_file, parse_as_of
@@ -148,6 +148,10 @@ def _dashboard(name: str, args) -> int:
     if problems:
         # PA-4: after the path, so the first line of output stays the page's path (R-001); still exit 0 (R-008).
         print("1 tile has a problem" if problems == 1 else f"{problems} tiles have a problem")
+    failed_trends = trend_failure_count(dashboard.results)
+    if failed_trends:
+        # chart-output D-12: after the tile-problem line; a trend that fails never changes the exit code (N-1).
+        print("1 trend could not be drawn" if failed_trends == 1 else f"{failed_trends} trends could not be drawn")
     return 0
 
 

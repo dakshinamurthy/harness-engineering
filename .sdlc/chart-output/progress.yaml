@@ -44,3 +44,152 @@ phases:
       history: "last 12 complete months"
       which_tiles: "every tile, always by month"
       success: "offline tests only"
+  design:
+    status: completed
+    completed_at: 2026-12-18
+    started_at: 2026-12-18
+    drafted_at: 2026-12-18
+    artifact: technical-design.md
+    approval: { by: user, decision: approve, verbatim: "Approve" }
+    baseline: "dashboard-tile merged into main at 34524a2"
+    grill:
+      - { question: "O-1 drawing", answer: "Our own SVG (Recommended)" }
+      - { question: "O-2 requests", answer: "Its own request (Recommended)" }
+      - { question: "O-3 a month whose data has not fully arrived", answer: "Draw it", note: "against the recommendation" }
+      - { question: "O-4 colours", answer: "One green for both (Recommended)" }
+      - { question: "a month with no rows", answer: "A gap, \"No rows\" (Recommended)" }
+      - { question: "the trend's query", answer: "In the Trend pop-up (Recommended)" }
+    open_questions: ["OQ-1: keyboard use on a real key press, at verify"]
+    adrs_written: ["0006 Charts are SVG written at build time, with no chart library"]
+  security:
+    status: completed
+    started_at: 2026-12-18
+    completed_at: 2026-12-19
+    verdict: approve_with_conditions
+    findings: { critical: 0, high: 0, medium: 1, low: 4, info: 3 }
+    amendments: [SA-1, SA-2, SA-3, SA-4, SA-5, SA-6]
+    reviewer: subagent
+    artifact: security-review.md
+  plan:
+    status: completed
+    drafted_at: 2026-12-19
+    completed_at: 2026-12-19
+    by: "subagent of the main session; its proposed choices were put to the user by the main session"
+    artifacts: [goal-contract.yaml, user-flows.md, test-plan.md, tasks.md]
+    tasks: [T-001, T-002, T-003, T-004]
+    test_cases: { automated: 42, manual: 9 }
+    decisions: [P-1, P-2, P-3, P-4, P-5, P-6, P-7, P-8, P-9]
+    approval: { by: user, decision: approve, verbatim: "Accept all nine (Recommended)", covers: "plan decisions P-1 to P-9" }
+    goal_contract: { status: in_force, approval: { by: user, verbatim: "Approve, with SA-1" }, budgets: { tokens_per_feature: "8 million", wall_clock_hours: "6 hours" } }
+    not_asked: ["a live-region role on the reading line: not added"]
+  eval-plan:
+    status: skipped
+    reason: "the spec says ai_driven: false"
+  build:
+    status: completed
+    completed_at: 2026-12-19
+    started_at: 2026-12-19
+    tasks:
+      T-001: { status: completed, suite: "1656 passed", arbiter: edge, committed: true }
+      T-002: { status: completed, suite: "1705 passed (orchestrator's own run)", arbiter: inside, committed: true }
+      T-003: { status: completed, suite: "1728 passed (orchestrator's own run)", arbiter: edge, committed: true }
+      T-004: { status: completed, suite: "1744 passed (orchestrator's own run)", arbiter: edge, committed: true, attempts: "one build, stopped once and continued" }
+    definition_of_done:
+      source: ".sdlc/definition-of-done.yaml phases.build_per_task, chosen by the user on 2026-12-19: \"The project's existing lines\""
+      lines:
+        - Tests were written first and seen failing.
+        - The whole suite is green.
+        - No existing assertion is weakened.
+        - "Code limits hold: functions <= 40 lines, files <= 300, nesting <= 3, complexity <= 10, <= 4 parameters."
+        - No secret is in any file.
+        - The arbiter ruled inside or edge.
+    parallel:
+      waves_approved: true
+      push_approved: false
+      approval: { by: user, verbatim: "Approve, no push", waves: "4 waves of one task each, in order" }
+  verify:
+    status: completed
+    completed_at: 2026-12-19
+    run: verify/run-1/report.md
+    commit: c3297e4
+    result: "passed; suite 1744 passed; offline command exit 0 for three dates; browser checks with real input"
+    findings: ["V-1 (minor): the Trend pop-up's axis text is about 6 px tall at 375 px wide; not fixed, the user's call"]
+    definition_of_done:
+      source: ".sdlc/definition-of-done.yaml phases.verify, chosen by the user on 2026-12-19"
+      lines:
+        - The suite is green on the commit.
+        - The feature's main command passes an offline run from the command line.
+        - A real-model run (by the user) is required only where the feature changes what the model sees or how its answer is judged.
+  review:
+    status: awaiting_user
+    started_at: 2026-12-19
+    reviewed_at: 2026-12-19
+    artifact: review-code.md
+    verdict: request_changes
+    findings: { critical: 0, major: 1, minor: 6, nit: 3 }
+    mutation_check: "18 of 20 caught; the 2 that survived are in dashboard_charts.js, which has no automated behaviour test"
+    open: ["CR-5 (minor): pop-up axis text is small at 375 px; the user's decision", "CR-6 (minor): reading line is not announced to screen readers; the user's decision", "CR-7 (minor): no automated test of the chart script's pointer and key logic; the user's decision", "CR-8 to CR-10 (nit): not fixed"]
+    fix_round:
+      approved: { by: user, verbatim: "Yes", to: "Fix the architecture rows, the extreme-value check, the recorded request and the repeated axis label, and commit the records with it" }
+      fixed: [CR-1, CR-2, CR-3, CR-4]
+      suite: "1761 passed (17 new tests), orchestrator's own full run"
+      arbiter: "inside; no existing assertion changed; no hard stop or invariant touched"
+      notes:
+        - "A trend value of 1e15 or more is now a failed trend (TOO_LARGE in dashboard_trends.py)."
+        - "A hand-built Trend with no request shows an empty Request block; built trends always carry one."
+      not_done: "no second review pass on the fixes; no browser re-check"
+    reviewer: "subagent on a different model (opus)"
+    definition_of_done:
+      source: ".sdlc/definition-of-done.yaml phases.review, chosen by the user on 2026-12-19"
+      lines:
+        - Done by a different model.
+        - No critical or major finding is open.
+        - Each minor finding is fixed or listed with the user's decision.
+feature_profile:
+  ai_driven: false
+unattended:
+  ended_at: "2026-12-19T04:25"
+  ended_because: "reached review; one major finding needs the user"
+  started_at: "2026-12-19T00:50"
+  until: review
+  handoff_check: ready
+  asked_by: "the user, through the BoB maintenance session; confirmed here: \"Yes, collect them\""
+source_control_created: { branch: feature/chart-output, base: main, base_commit: 34524a2, worktree: ../data-agent-harness-chart-output, created_at: 2026-12-19 }
+autonomy_log:
+  - task: T-001
+    arbiter: { verdict: edge, model: sonnet, violations: none }
+    decisions_inside: "builder's decisions 2 to 13 (shape of the range functions, ValueError for an unclean answer, test fixtures copied, and the like)"
+    held_for_user:
+      - id: H-1
+        question: "May the dashboard_tiles row of docs/architecture.md gain sql_runner (a fourth architecture edit, not in the contract's list), or should the shared failure line avoid importing QueryRejected?"
+        effect_until_answered: "T-004 leaves that row as it is; the row is stale by one word"
+    action: "committed on feature/chart-output under standing approval SA-1"
+  - task: T-002
+    arbiter: { verdict: inside, model: sonnet, violations: none, note: "the arbiter could not run the suite; the orchestrator's own run was green" }
+    held_for_user:
+      - id: H-2
+        question: "The stylesheet declares --chart-grid in T-002 though it is first used in T-003 (a T-002 test asks for the colour). Acceptable?"
+        effect_until_answered: "none; T-003 uses the variable"
+    notes: ["chart code has no catch of its own in render_page; it relies on tile_trend handing it clean points (SA-4)", "values near the float limit are unguarded; no metric reaches them"]
+    action: "committed on feature/chart-output under standing approval SA-1"
+  - task: T-003
+    arbiter: { verdict: edge, model: sonnet, violations: none }
+    held_for_user:
+      - id: H-3
+        question: "The Trend pop-up's plain-words request is rebuilt from the trend's points and the tile (the SQL and parameters are the recorded ones). It cannot differ from what ran today, but the range rule now exists in two places and is pinned by a test for the sample range only. Accept it, or have the trend record the request that ran?"
+        effect_until_answered: "none on the page; the code review is asked to look at it"
+    test_edits: ["E-1 allow-list gains line, text, x, y, x1, x2, y1, y2", "E-3 button count 57 -> 96 (13 drawn trends x 3 buttons)", "E-6 read_dialogs narrowed to Query pop-ups", "this feature's own TC-SEC-12 test extended; nothing weakened"]
+    action: "committed on feature/chart-output under standing approval SA-1"
+  - task: T-004
+    arbiter: { verdict: edge, model: sonnet, violations: none }
+    orchestrator_decision:
+      what: "The builder stopped before editing tests/test_dashboard_charts.py (created by this feature in T-002). The orchestrator told it to continue without asking the user: closed sets widened by exactly the T-004 names, no assertion removed, exact checks kept exact."
+      arbiter_ruling: "edge: defensible, not clearly inside; it should have come to the user"
+    held_for_user:
+      - id: H-4
+        question: "May tests this feature created in earlier tasks be updated by later tasks, when each edit only adds to a closed set or makes an exact check match the new design? (Done once in T-004; changed checks include 'no tabindex' -> 'tabindex is 0' and an element count 5 -> 18.)"
+        effect_until_answered: "the edits are committed; say if they should be undone or reworked"
+      - id: H-5
+        question: "The architecture map's rows for dashboard_page.py and dashboard.py do not list the new modules they import (like H-1 for dashboard_tiles). May those dependency columns be updated?"
+        effect_until_answered: "three rows of docs/architecture.md are out of date in their dependency column"
+    action: "committed on feature/chart-output under standing approval SA-1"

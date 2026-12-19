@@ -268,7 +268,9 @@ def test_every_tile_has_an_info_button_with_its_metrics_description(monkeypatch,
     assert page.texts.get("definition", "") == ""
     # The button sits in the title band, beside the heading and outside it.
     assert re.search(r'<div class="band"><h2 class="title" id="t1-title">[^<]*</h2><button class="info"', html)
-    icons = [attributes for tag, attributes in page.elements if tag == "svg"]
+    # chart-output E-3: a chart is an SVG too and is not an icon; the count of 14 icons stays.
+    icons = [attributes for tag, attributes in page.elements
+             if tag == "svg" and "chart" not in (attributes.get("class") or "").split()]
     assert len(icons) == 14 and all(icon.get("aria-hidden") == "true" for icon in icons)
 
 
@@ -321,7 +323,10 @@ def test_every_control_has_a_name_and_better_and_worse_are_words(monkeypatch, ca
     page, controls = read_page(html), read_controls(html)
     assert ("html", {"lang": "en"}) in page.elements
     assert ("meta", {"name": "viewport", "content": "width=device-width, initial-scale=1"}) in page.elements
-    assert len(controls.buttons) == 1 + 14 * 4, "Configure, then Query, the info icon, Copy query and Close per tile"
+    # chart-output E-3: each drawn trend adds Trend, Copy query and Close. 13 of the 14 tiles have a line: the
+    # month-to-date tile is refused as of 2026-05-14 (nothing arrived after 2026-04-30), so it has no number.
+    assert len(controls.buttons) == 1 + 14 * 4 + 13 * 3, (
+        "Configure, then Query, the info icon, Copy query and Close per tile, and three more per drawn trend")
     for button in controls.buttons:
         assert button["text"].strip() or button.get("aria-label", "").strip(), button
     for box in controls.inputs:

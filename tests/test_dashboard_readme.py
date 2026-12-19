@@ -12,8 +12,9 @@ from harness.dashboard_tiles import KEYS, PERIOD_NAMES
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADING = "## Dashboard"
+# chart-output E-5: the two modules the charts add.
 DASHBOARD_MODULES = ("dashboard_tiles", "dashboard_periods", "dashboard", "dashboard_page", "dashboard_dialogs",
-                     "dashboard_panel")
+                     "dashboard_panel", "dashboard_trends", "dashboard_charts")
 
 
 @pytest.fixture(scope="module")

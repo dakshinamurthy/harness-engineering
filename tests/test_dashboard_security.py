@@ -29,6 +29,8 @@ from tests.pydantic_support import tool_calls
 
 STYLES_FILE = REPO / "harness" / "dashboard_page.css"
 SCRIPT_FILE = REPO / "harness" / "dashboard_page.js"
+# chart-output E-1 (D-11, SA-1): the second script file, joined after the first in the page's one script block.
+CHART_SCRIPT_FILE = REPO / "harness" / "dashboard_charts.js"
 APRIL = Period(date(2026, 4, 1), date(2026, 4, 30), "last complete month", "April 2026", "month",
                date(2026, 3, 1), date(2026, 3, 31), "March 2026")
 # Everything the page's template writes (TC-SEC-02a): a tag or attribute outside these came from a value.
@@ -42,6 +44,14 @@ ALLOWED_TAGS |= {"ul", "li", "input", "label", "svg", "circle", "path"}
 ALLOWED_ATTRIBUTES |= {"aria-expanded", "aria-label", "aria-describedby", "aria-hidden", "autocomplete", "checked",
                        "for", "data-definition", "data-lines-on", "data-lines-off", "data-empty", "viewbox", "width",
                        "height", "cx", "cy", "r", "d"}
+# chart-output E-1: the closed set the charts add, each task adding only what it writes. T-002: the line area's state.
+ALLOWED_ATTRIBUTES |= {"data-trend"}
+# T-003: the full chart's level lines and its printed values and months.
+ALLOWED_TAGS |= {"line", "text"}
+ALLOWED_ATTRIBUTES |= {"x", "y", "x1", "x2", "y1", "y2"}
+# T-004: each month's marker with its label, and a chart that the Tab key reaches.
+ALLOWED_TAGS |= {"g"}
+ALLOWED_ATTRIBUTES |= {"data-label", "tabindex"}
 # The ids of the page contract that do not come from a tile's position (test-plan.md).
 FIXED_IDS = {"built", "ignored", "configure", "config", "paste", "definition"}
 POLICY = "default-src 'none'; script-src '{script}'; style-src '{style}'; base-uri 'none'; form-action 'none'"
@@ -89,7 +99,8 @@ def assert_only_the_templates_markup(html: str) -> None:
     assert page.tags.count("script") == 1 and page.tags.count("style") == 1
     (script,), (style,) = page.scripts, page.styles
     assert policy_of(page) == POLICY.format(script=sha256_name(script), style=sha256_name(style))
-    assert script == SCRIPT_FILE.read_text(encoding="utf-8") and style == STYLES_FILE.read_text(encoding="utf-8")
+    joined = SCRIPT_FILE.read_text(encoding="utf-8") + "\n" + CHART_SCRIPT_FILE.read_text(encoding="utf-8")
+    assert script == joined and style == STYLES_FILE.read_text(encoding="utf-8")
 
 
 # TC-SEC-01

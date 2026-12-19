@@ -6,15 +6,17 @@ hands it a read-only connection. It returns plain data, so tests assert on numbe
 formats them.
 """
 
-import sys
 from dataclasses import dataclass, replace
 from datetime import date
 from itertools import count
 
-from harness import metric_data
+from harness import metric_data, metric_query
 from harness.config import Limits
 from harness.dashboard_periods import Period, resolve_period
-from harness.dashboard_tiles import LAST_COMPLETE_PERIODS, Tile, automatic_tile, changes_automatic_tile
+from harness.dashboard_tiles import (LAST_COMPLETE_PERIODS, MESSAGE_LIMIT, Tile, automatic_tile,
+                                     changes_automatic_tile, report_failure)
+from harness.dashboard_trends import FAILED as TREND_FAILED
+from harness.dashboard_trends import Trend, tile_trend
 from harness.lake import START
 from harness.metric_query import check_request, run_metric
 from harness.metrics import Metric
@@ -33,8 +35,6 @@ FAILED = "failed"
 NOT_YET = "not_yet"
 # PA-4: the states the command counts as problems.
 PROBLEMS = (REFUSED, NO_ROWS, FAILED)
-# The longest refusal a tile shows; the metric layer's sentences are far shorter.
-MESSAGE_LIMIT = 300
 
 
 @dataclass(frozen=True)
@@ -52,6 +52,8 @@ class TileResult:
     # The results of the queries that ran for this tile, in the order they ran.
     queries: tuple[QueryResult, ...] = ()
     rank: int | None = None
+    # chart-output D-8: the tile's metric by complete month; None exactly when the tile has no number.
+    trend: Trend | None = None
 
 
 @dataclass(frozen=True)
@@ -102,7 +104,7 @@ def build_dashboard(con, tiles: list[Tile], metrics: dict[str, Metric], context:
     # D-15: the day is read by the metric layer's module, for a table name that module holds.
     last_arrival = metric_data.last_arrival(con, metric_data.SOURCE_TABLES["fact_orders"])
     return Dashboard(as_of=context.as_of, last_arrival=last_arrival, curated_name=context.curated_name,
-                     results=rank_results(results, metrics),
+                     results=_with_trends(con, rank_results(results, metrics), metrics, context),
                      ignored=tuple(sorted(ignored, key=lambda entry: entry.position)))
 
 
@@ -117,12 +119,32 @@ def rank_results(results: list[TileResult], metrics: dict[str, Metric]) -> tuple
     return (*numbered, *(result for result in results if not is_ranked(result, metrics)))
 
 
+def _with_trends(con, results: tuple[TileResult, ...], metrics: dict[str, Metric],
+                 context: BuildContext) -> tuple[TileResult, ...]:
+    """Each tile that has a number, with its trend. Called on ranked results, so no trend can change a
+    value, change, rank or place (chart-output R-008, N-1); a switched-off tile gets its trend too (D-13)."""
+    def run(request: dict) -> QueryResult:
+        # chart-output plan decision P-1: a trend reaches the metric layer by the module's attribute and a
+        # tile's own requests by the imported name, so the existing tests that replace the imported name
+        # still see the tiles' requests only. SA-3: the build's own connection, metrics, date and limits.
+        return metric_query.run_metric(con, request, metrics, context.as_of, context.limits)
+
+    return tuple(result if result.value is None else replace(result, trend=tile_trend(run, result.tile, context.as_of))
+                 for result in results)
+
+
 def problem_count(results) -> int:
     """How many shown tiles have a problem the command reports (PA-4): not incomplete ones, not `not_yet` ones.
 
     A switched-off tile is not on the page, so its problem is not counted (BA-8).
     """
     return sum(1 for result in results if result.tile.enabled and result.status in PROBLEMS)
+
+
+def trend_failure_count(results) -> int:
+    """How many shown tiles have a trend that could not be drawn (chart-output D-12); as BA-8, shown tiles only."""
+    return sum(1 for result in results
+               if result.tile.enabled and result.trend is not None and result.trend.status == TREND_FAILED)
 
 
 def change_between(value, previous) -> tuple:
@@ -254,10 +276,5 @@ def _first_row(result: QueryResult) -> dict:
 
 def _failed(tile: Tile, period: Period | None, error: Exception) -> TileResult:
     """The tile reads "The query failed" with the kind of error; the detail goes to the error stream (PA-7)."""
-    # A failure reported by sql_runner.run_query carries the database's own error as its cause.
-    cause = error.__cause__ if isinstance(error, QueryRejected) else error
-    line = f"dashboard: tile {metric_data.show(tile.title)} failed: {type(error).__name__}: {error}"
-    # Printed here, where the error is caught, so it is never lost; the detail can name a path, so the
-    # page gets the kind only (security review F-6). One printable line, so it cannot redraw the terminal.
-    print("".join(character if character.isprintable() else " " for character in line), file=sys.stderr)
-    return TileResult(tile, period, FAILED, message=type(cause).__name__)
+    # Printed where the error is caught, so it is never lost; chart-output SA-5 shares the line with the trends.
+    return TileResult(tile, period, FAILED, message=report_failure("tile", tile, error))
