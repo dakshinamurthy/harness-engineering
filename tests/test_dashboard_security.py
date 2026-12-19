@@ -55,7 +55,8 @@ ALLOWED_ATTRIBUTES |= {"data-label", "tabindex"}
 # Review CR-6: the line a point is read on is a polite live region, so a screen reader says the new reading.
 ALLOWED_ATTRIBUTES |= {"aria-live"}
 # The ids of the page contract that do not come from a tile's position (test-plan.md).
-FIXED_IDS = {"built", "ignored", "configure", "config", "paste", "definition"}
+# monitor E-2: the What moved card has the fixed id "moved" on every page.
+FIXED_IDS = {"built", "ignored", "configure", "config", "paste", "definition", "moved"}
 POLICY = "default-src 'none'; script-src '{script}'; style-src '{style}'; base-uri 'none'; form-action 'none'"
 
 

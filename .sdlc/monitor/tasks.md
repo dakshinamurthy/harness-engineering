@@ -56,7 +56,7 @@ graph LR
 | T-001 | `monitor --no-explain` finds the ten rows that weigh most and saves them, with no model or key | None | 1 | M | backend | done |
 | T-002 | The `[monitor]` settings are read and checked; vanished, new and too-small values and an incomplete month are handled | T-001 | 2 | S | backend | done |
 | T-003 | The saved file is read only through shape checks, and is never written in a form its reader refuses | T-002 | 3 | S | backend | done |
-| T-004 | The dashboard shows the "What moved" card in its five states, without a model | T-003 | 4 | M | backend | pending |
+| T-004 | The dashboard shows the "What moved" card in its five states, without a model | T-003 | 4 | M | backend | done |
 | T-005 | Moved tiles come first with their mark; a row shows its tile and a tile shows its rows | T-004 | 5 | M | backend | pending |
 | T-006 | The PydanticAI agent explains the first five rows; a row with no answer keeps its place | T-005 | 6 | M | backend | pending |
 | T-007 | `monitor --golden FILE` records each golden answer; the README and the architecture map describe the feature | T-006 | 7 | M | backend | pending |
@@ -285,7 +285,7 @@ Each new row's "may depend on" lists the `harness` modules the file really impor
 | Field | Value |
 |:------|:------|
 | **Blocked by** | T-003 |
-| **Status** | pending |
+| **Status** | done |
 | **Size** | M |
 | **Stack** | backend |
 | **Test cases (written first)** | E2E-205, E2E-206, TC-231 to TC-237, TC-SEC-206, TC-SEC-207 |
@@ -300,17 +300,21 @@ Each new row's "may depend on" lists the `harness` modules the file really impor
 **What it delivers:** `dashboard` reads the saved file for its date and writes a "What moved" card above the tiles: the rows with both months, the change, the "why" in one of its four states, and the notes. With no file, an unreadable file, zero rows or an older lake the card says so. The tiles are as they were.
 
 **Acceptance criteria:**
-- [ ] `harness/dashboard.py` is not changed. `__main__._build_dashboard_page` calls `dashboard_moved.read_moved(root, curated, as_of, metrics)` and passes the result as `render_page`'s fourth parameter, which defaults to "no file" (P-2).
-- [ ] The card follows the page contract of `test-plan.md`: it is a `section.moved`, never a `section.card`; its id is `moved`; it has `aria-label`, no `aria-labelledby`; it sits between the Configure panel and the grid (P-6).
-- [ ] Titles, units, month names and the change come from the page's own data and the two saved values, never from the file's labels, `unit`, `change` or `percent_change` (SA-3).
-- [ ] `change_words` lives in `dashboard_dialogs.py`; the tile's badge and the row's badge both call it; the existing badge tests pass unedited (P-5).
-- [ ] The Why cell shows the four states, the caveats, the fixed label "Written by the agent", and "…" on a text cut at 600 characters. A text is cut, then escaped (SA-2, SA-11).
-- [ ] The three notes read as P-8 says, from the saved settings and counts.
-- [ ] The card names `python -m pydantic_agent monitor --as-of DATE` whichever command line built the page; the existing E2E-005 passes unedited (P-6).
-- [ ] An unreadable or out-of-date file prints one line after the page's path and the build exits 0; with no file nothing more is printed, so the existing output tests pass unedited (P-8).
-- [ ] Hostile text in every text field of a saved file is shown as text; the tag and attribute lists hold (TC-SEC-206). The build runs with `ask`, `load_config`, the model and sockets refusing (TC-SEC-207).
-- [ ] No element has `tabindex="-1"` yet. The last column of the table is empty until T-005.
-- [ ] E-2, E-5, E-6 and E-7 are the only edits to existing tests. The whole suite is green; CK-23 and CK-25 hold.
+- [x] `harness/dashboard.py` is not changed. `__main__._build_dashboard_page` calls `dashboard_moved.read_moved(root, curated, as_of, metrics)` and passes the result as `render_page`'s fourth parameter, which defaults to "no file" (P-2).
+- [x] The card follows the page contract of `test-plan.md`: it is a `section.moved`, never a `section.card`; its id is `moved`; it has `aria-label`, no `aria-labelledby`; it sits between the Configure panel and the grid (P-6).
+- [x] Titles, units, month names and the change come from the page's own data and the two saved values, never from the file's labels, `unit`, `change` or `percent_change` (SA-3).
+- [x] `change_words` lives in `dashboard_dialogs.py`; the tile's badge and the row's badge both call it; the existing badge tests pass unedited (P-5).
+- [x] The Why cell shows the four states, the caveats, the fixed label "Written by the agent", and "…" on a text cut at 600 characters. A text is cut, then escaped (SA-2, SA-11).
+- [x] The three notes read as P-8 says, from the saved settings and counts.
+- [x] The card names `python -m pydantic_agent monitor --as-of DATE` whichever command line built the page; the existing E2E-005 passes unedited (P-6).
+- [x] An unreadable or out-of-date file prints one line after the page's path and the build exits 0; with no file nothing more is printed, so the existing output tests pass unedited (P-8).
+- [x] Hostile text in every text field of a saved file is shown as text; the tag and attribute lists hold (TC-SEC-206). The build runs with `ask`, `load_config`, the model and sockets refusing (TC-SEC-207).
+- [x] No element has `tabindex="-1"` yet. The last column of the table is empty until T-005.
+- [x] E-2, E-5, E-6 and E-7 are the only edits to existing tests. The whole suite is green; CK-23 and CK-25 hold.
+
+**Files changed:** `harness/dashboard_moved.py` (new, 68 lines: `Moved`, `NO_FILE`, `read_moved`, `printed_line`), `harness/dashboard_moved_card.py` (new, 177 lines: `card_lines` and the table, Why cell and notes), `harness/dashboard_dialogs.py` (`change_words`), `harness/dashboard_page.py` (`render_page`'s fourth parameter, the card's place, `_change_lines` calls `change_words`), `harness/dashboard_page.css` (additions only), `harness/__main__.py` (`_build_dashboard_page` reads and passes the rows; `_dashboard` prints the one line), `docs/architecture.md` (the two new rows; the page row's "may depend on"); `tests/test_dashboard_moved.py` (new); `tests/test_dashboard_security.py` (E-2), `tests/test_dashboard_chart_script.py` (E-5), `tests/test_dashboard_build.py` (E-6), `tests/test_dashboard_readme.py` (E-7).
+
+**Build notes:** `read_moved(root, curated, as_of, metrics)` builds `Expected` from `dashboard_periods.last_complete_month(as_of)` and `metrics.toml` (A-3 carry), reads through `monitor_file.read`, and maps `no file` / `unreadable` / `read` to `none` / `unreadable` / `rows`, `empty` or `stale`. Stale compares the saved `lake` name, size and `st_mtime_ns` with the curated file the page was built from; if that file cannot be looked at, the rows count as stale. A zero-row file whose lake changed is `stale` with the "Nothing moved" words. `monitor_shape.py` is unchanged (275 lines). Builder's choices: (1) a row's change is worked out from the two saved amounts, a vanished value counting as zero, so a vanished currency or count row reads "▼ 100.0%"; a previous amount of zero on a non-rate reads "no comparison" (the reader allows it, the monitor never saves it). (2) The row's title is the title of the tile whose key is the metric (its automatic place), else the metric's name. (3) "Cleaned" for the page is runs of white space made one; the reader has already refused unprintable text, and `compare_read.clean` is outside what the page modules may import. (4) The unreadable card names no reason; the reason is printed by the command (P-8). (5) No `scope` on header cells: the attribute allow-list of TC-SEC-02a is closed. (6) TC-234's "size changed" case changes the saved size rather than the curated file, since appending bytes to a DuckDB file would break the tiles; the time case moves the real file's time on a lake of the test's own. (7) The test's `ask` refusal patches `harness.app.ask` and `pydantic_agent.app.ask`; the `AgentVersion` objects hold the original functions, so the refusals that bite are `open_session`, `open_model`, `load_config` and sockets.
 
 **Must not touch:** `harness/dashboard.py`, `dashboard_trends.py`, `dashboard_charts.py`, `dashboard_panel.py`; both existing script files.
 

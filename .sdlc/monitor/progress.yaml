@@ -114,7 +114,8 @@ phases:
     tasks:
       T-001: { status: completed, commit: 76a9181, suite: "1794 passed", arbiter: edge }
       T-002: { status: completed, commit: 30b6592, suite: "1836 passed", arbiter: edge }
-      T-003: { status: completed, suite: "1932 passed", arbiter: edge }
+      T-003: { status: completed, commit: 51291c7, suite: "1932 passed", arbiter: edge }
+      T-004: { status: completed, suite: "1990 passed", arbiter: inside }
 stacks_in_scope: [backend]
 autonomy_log:
   - id: A-1
@@ -151,3 +152,17 @@ autonomy_log:
       - "T-007: the architecture row for monitor_file now also reads"
       - "minor: TRACE pattern accepts a leading dot; the [monitor] read order in _find_and_save (from A-2)"
     suite: "1932 passed (orchestrator's run)"
+  - id: A-4
+    task: T-004
+    ruling: inside
+    goal: G-3
+    reasons: "inside T-004; the orchestrator's two CSS changes after a browser look (Where no longer breaks words; Why min-width 13rem so the table fits 1024 px) are inside; a dead 480px Why rule was removed"
+    for_the_user:
+      - "the card's header cells carry no scope attribute: the closed attribute list forbids it (dashboard_moved_card.py); an accessibility cost"
+      - "the card's rule note and counts are the builder's wording within P-8"
+    carried:
+      - "T-005: fill td.pick and the last header; tabindex=-1 only where a button points; reuse the tile-title lookup for the show-tile label"
+      - "T-005/T-006: the refused fixture in tests/test_dashboard_moved.py patches harness.app.ask and pydantic_agent.app.ask, which the AgentVersion objects do not call; fix or drop those two patches"
+      - "T-006: confirm a not_explained row carries its reason in why.text, not reason_category"
+      - "T-007: re-check the monitor_file architecture row"
+    suite: "1990 passed (orchestrator's run)"

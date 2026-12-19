@@ -22,9 +22,11 @@ from harness.dashboard import (FAILED, INCOMPLETE, NO_ROWS, NOT_YET, REFUSED, Da
 from harness.dashboard_charts import small_line, trend_body
 # chart-output P-2: `format_value` lives in dashboard_dialogs, below the chart module that also needs it;
 # it is still offered here by this name.
-from harness.dashboard_dialogs import dialog, format_value, text, trend_dialog
+from harness.dashboard_dialogs import change_words, dialog, format_value, text, trend_dialog
 from harness.dashboard_panel import panel_lines
 from harness.dashboard_trends import DRAWN
+from harness.dashboard_moved import NO_FILE, Moved
+from harness.dashboard_moved_card import card_lines
 from harness.metrics import Metric
 
 STYLES_FILE = Path(__file__).with_name("dashboard_page.css")
@@ -46,8 +48,12 @@ class PageError(Exception):
     """A page that was refused before anything was written; the message is one line for the command to print."""
 
 
-def render_page(dashboard: Dashboard, metrics: dict[str, Metric], version: str) -> str:
-    """The whole page as one string. `version` is the agent version whose command line built it (DA-1)."""
+def render_page(dashboard: Dashboard, metrics: dict[str, Metric], version: str, moved: Moved = NO_FILE) -> str:
+    """The whole page as one string. `version` is the agent version whose command line built it (DA-1).
+
+    `moved` is the monitor's saved rows as the page sees them; with none given the card says no monitor ran
+    (monitor P-2).
+    """
     cards = [_card(number, result, metrics, dashboard.as_of)
              for number, result in enumerate(dashboard.results, start=1)]
     dialogs = [dialog(number, result, dashboard, NOTES.get(result.status, ("", ""))[0])
@@ -64,6 +70,8 @@ def render_page(dashboard: Dashboard, metrics: dict[str, Metric], version: str) 
         "<h1>Business dashboard</h1>",
         _header(dashboard, version),
         *panel_lines(dashboard, metrics),
+        # monitor P-6: the What moved card sits between the Configure panel and the grid; it is no tile.
+        *card_lines(moved, dashboard, metrics),
         '<div class="grid">',
         *cards,
         "</div>",
@@ -231,16 +239,8 @@ def _change_lines(result: TileResult, metric: Metric) -> list[str]:
     if size is None:
         return [f'<p class="change flat">no comparison · {text(no_comparison_reason(result))}</p>']
     versus = f'<p class="versus">vs {text(result.period.previous_label)}</p>'
-    if size == 0:
-        # PA-5, RA-1: no arrow and no better or worse for a change that would read 0.0.
-        return ['<p class="change flat">no change</p>', versus]
-    rose = result.change > 0
-    # A-2: a rate's change is the difference in points, not a percent of a percent.
-    unit = " points" if metric.unit == "percent" else "%"
-    words, tone = f"{'▲' if rose else '▼'} {size:.1f}{unit}", "flat"
-    if metric.good_when:
-        better = rose == (metric.good_when == "up")
-        words, tone = f"{words} · {'better' if better else 'worse'}", "good" if better else "bad"
+    # monitor P-5: the words are shared with a What moved row's badge.
+    words, tone = change_words(size, result.change > 0, metric.unit, metric.good_when)
     return [f'<p class="change {text(tone)}">{text(words)}</p>', versus]
 
 

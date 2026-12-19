@@ -13,6 +13,7 @@ from harness.compare_read import clean
 from harness.compare_text import render
 from harness.config import ConfigError, load_config, load_settings
 from harness.dashboard import BuildContext, Dashboard, build_dashboard, problem_count, trend_failure_count
+from harness.dashboard_moved import Moved, printed_line, read_moved
 from harness.dashboard_tiles import load_tiles
 from harness.evals import EvalSetupError, run_evals
 from harness.lake import LakeError, build_lake, curated_file, parse_as_of
@@ -130,7 +131,7 @@ def _init_lake(name: str, lake_root: Path, as_of_text: str) -> int:
 def _dashboard(name: str, args) -> int:
     """Write the dashboard page and print its path (dashboard-tile command contract)."""
     try:
-        page_file, dashboard = _build_dashboard_page(name, args)
+        page_file, dashboard, moved = _build_dashboard_page(name, args)
     except ConfigError as error:
         print(f"{name}: error: {error}", file=sys.stderr)
         return 2
@@ -149,6 +150,9 @@ def _dashboard(name: str, args) -> int:
         line = f"{name}: dashboard.toml entry {entry.position} ignored: {entry.reason}"
         print(clean(line, limit=IGNORED_ENTRY_WIDTH), file=sys.stderr)
     print(page_file)
+    if printed_line(moved):
+        # monitor P-8: an unreadable or out-of-date saved file is one line after the path; still exit 0 (I-7).
+        print(printed_line(moved))
     problems = problem_count(dashboard.results)
     if problems:
         # PA-4: after the path, so the first line of output stays the page's path (R-001); still exit 0 (R-008).
@@ -160,8 +164,8 @@ def _dashboard(name: str, args) -> int:
     return 0
 
 
-def _build_dashboard_page(name: str, args) -> tuple[Path, Dashboard]:
-    """Build and write the page; returns its path and what was built."""
+def _build_dashboard_page(name: str, args) -> tuple[Path, Dashboard, Moved]:
+    """Build and write the page; returns its path, what was built and the monitor's saved rows as read."""
     # Settings only (D-2): no model profile is resolved and no key is read; --model is ignored.
     settings = load_settings(args.config)
     # Parsed before any path is built, so only a date object reaches the file name (SA-6).
@@ -175,8 +179,10 @@ def _build_dashboard_page(name: str, args) -> tuple[Path, Dashboard]:
         dashboard = build_dashboard(con, tiles, metrics, BuildContext(as_of, settings.limits, curated.name))
     finally:
         con.close()
-    page_file = dashboard_page.write_page(settings.root, as_of, dashboard_page.render_page(dashboard, metrics, name))
-    return page_file, dashboard
+    # monitor P-2: dashboard.py is not changed; the saved rows are read here and handed to the page.
+    moved = read_moved(settings.root, curated, as_of, metrics)
+    page = dashboard_page.render_page(dashboard, metrics, name, moved)
+    return dashboard_page.write_page(settings.root, as_of, page), dashboard, moved
 
 
 def _ask(version: AgentVersion, config, question: str, as_of_text: str) -> int:

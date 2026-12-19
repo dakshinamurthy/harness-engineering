@@ -25,8 +25,10 @@ from tests.dashboard_support import (APRIL_30, MAY_14, METRICS, PROJECT_METRICS,
 
 APRIL = {"from": "2026-04-01", "to": "2026-04-30"}
 MODULES = ("dashboard_tiles", "dashboard_periods", "dashboard", "dashboard_page", "dashboard_dialogs",
-           "dashboard_panel", "dashboard_trends", "dashboard_charts")
-ALLOWED_HARNESS = {"config", "lake", "metrics", "metric_query", "metric_data", "sql_runner", *MODULES}
+           "dashboard_panel", "dashboard_trends", "dashboard_charts", "dashboard_moved", "dashboard_moved_card")
+# monitor E-6: the two card modules, and the two monitor modules they read the saved file through.
+ALLOWED_HARNESS = {"config", "lake", "metrics", "metric_query", "metric_data", "sql_runner", "monitor_file",
+                   "monitor_shape", *MODULES}
 TWELFTH_METRIC = ('\n[gross_per_customer]\ndescription = "Gross revenue per active customer"\n'
                   'numerator = "gross_revenue"\ndenominator = "active_customers"\nunit = "currency"\n')
 

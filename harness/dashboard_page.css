@@ -161,3 +161,28 @@ dialog table.points td + td, dialog table.points th + th { text-align: right; }
 .chart .point { fill: var(--chart-line); stroke: var(--ui-surface); stroke-width: 2; }
 /* The line a point is read on keeps its height when empty, so the card does not jump as a point is read. */
 .reading { min-height: 1.25rem; margin: 0.25rem 0 0; font-size: 0.8125rem; font-weight: 600; }
+/* monitor T-004: the What moved card, above the tiles and styled as the Configure panel (P-6, P-8). It is no
+   `.card`, so the tile rules above never reach it. Only the kit's colours already named above are used. */
+.moved { margin: 0 0 1.5rem; background: var(--ui-surface); border: 1px solid var(--ui-card-border);
+  border-radius: var(--ui-card-radius); box-shadow: var(--ui-card-shadow); overflow: hidden; }
+.moved .moved-title { margin: 0; padding: 0.75rem 1rem; font-size: 1rem; background: var(--ui-card-header); }
+.moved-empty, .moved-warning, .moved-note { margin: 0.75rem 1rem; font-size: 0.875rem; overflow-wrap: anywhere; }
+.moved-empty { margin: 1rem; font-size: 1rem; }
+.moved-warning { padding: 0.5rem 0.75rem; border-radius: var(--ui-radius); background: var(--ui-warn-tint); }
+.moved-note { color: var(--ui-muted); }
+.moved-note + .moved-note { margin-top: 0.25rem; }
+.moved-table { overflow-x: auto; border-bottom: 1px solid var(--ui-card-border); }
+.moved table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.moved th, .moved td { padding: 0.5rem 0.75rem; text-align: left; vertical-align: top;
+  border-top: 1px solid var(--ui-card-border); }
+.moved thead th { border-top: 0; color: var(--ui-muted); font-weight: 600; white-space: nowrap; }
+.moved th.metric { font-size: 1rem; white-space: nowrap; }
+.moved td.where { min-width: 9rem; overflow-wrap: break-word; }
+.moved td.amount { text-align: right; white-space: nowrap; }
+.moved td.moved-change { white-space: nowrap; }
+.moved td.why { min-width: 13rem; overflow-wrap: anywhere; }
+.why-text, .why-status { margin: 0; }
+.why-status { color: var(--ui-muted); }
+.why-status strong { color: var(--ui-text); }
+.caveats { margin: 0.25rem 0 0; padding-left: 1.125rem; color: var(--ui-muted); }
+.moved .by { margin: 0.25rem 0 0; color: var(--ui-muted); font-size: 0.8125rem; }

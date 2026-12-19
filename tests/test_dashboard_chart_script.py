@@ -310,5 +310,6 @@ def test_the_architecture_map_lists_what_the_tiles_the_dashboard_and_the_page_no
     assert depends[tiles] == ["config", "metrics", "metric_data", "sql_runner"]
     assert depends[dashboard] == ["config", "lake", "metrics", "metric_query", "metric_data", "sql_runner",
                                   "dashboard_tiles", "dashboard_periods", "dashboard_trends"]
+    # monitor E-5: the page also imports the two modules of the What moved card.
     assert depends[page] == ["metrics", "dashboard", "dashboard_dialogs", "dashboard_panel", "dashboard_trends",
-                             "dashboard_charts"]
+                             "dashboard_charts", "dashboard_moved", "dashboard_moved_card"]
