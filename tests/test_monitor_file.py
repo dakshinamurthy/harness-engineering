@@ -14,9 +14,9 @@ from datetime import date
 
 import pytest
 
-from harness import monitor_file, monitor_settings, tools
+from harness import monitor_file, tools
 from harness.monitor_file import NO_FILE, READ, UNREADABLE, read, save, saved_path
-from harness.monitor_shape import REASON_CATEGORIES, REASONS, SETTING_RANGES, Expected, Month, Row, Saved, Why, \
+from harness.monitor_shape import REASON_CATEGORIES, REASONS, Expected, Month, Row, Saved, Why, \
     as_record
 from tests.dashboard_support import METRICS, run_command
 from tests.monitor_support import APRIL_15, DEFAULTS, april_15_lake, monitor_project  # noqa: F401
@@ -100,8 +100,6 @@ def test_tc222_no_file_is_not_unreadable(tmp_path):
 def test_tc222_reasons_are_fixed_words_and_categories_match_the_agent():
     assert all(isinstance(reason, str) and reason.isascii() for reason in REASONS)
     assert REASON_CATEGORIES == tools.REASON_CATEGORIES
-    # The reader keeps its own copy of the ranges (its module may not import monitor_settings); they must agree.
-    assert SETTING_RANGES == monitor_settings.RANGES
 
 
 def _set(path, value):

@@ -149,7 +149,7 @@ def refused(monkeypatch):
     for target in ("harness.__main__.load_config", "harness.config.load_config", "harness.app.open_session",
                    "pydantic_agent.app.open_model"):
         monkeypatch.setattr(target, refusing(called, target))
-    monkeypatch.setattr("harness.monitor.load_config", refusing(called, "monitor load_config"))
+    monkeypatch.setattr("harness.monitor_why.load_config", refusing(called, "monitor load_config"))
     monkeypatch.setattr(socket, "socket", refusing(called, "socket.socket"))
     return called
 
@@ -260,10 +260,8 @@ def test_tc231_each_state_has_its_words_and_leaves_every_tile_as_it_was(status):
     moved, words = FIVE_STATES[status]
     html = page(moved)
     card = card_of(html)
-    # T-005 (P-6): with rows, a tile's rows button points at the card, so focus can be moved to it.
-    focus = {"tabindex": "-1"} if status in ("rows", "stale") else {}
-    assert card.attributes == {"class": "moved", "id": "moved", "data-status": status, "aria-label": "What moved",
-                               **focus}
+    # Review CR-7: a rows button moves focus to its first row, not to the card, so the card has no tabindex.
+    assert card.attributes == {"class": "moved", "id": "moved", "data-status": status, "aria-label": "What moved"}
     assert card.parts["moved-title"] == ["What moved"]
     whole = " ".join(text_of(html).split())
     for word in words:
@@ -294,7 +292,8 @@ def test_tc232_a_declined_row_says_the_agent_could_not_tell_with_the_label():
 
 def test_tc232_a_failed_row_says_so_without_the_label():
     cell = why_cell(Why(state="failed", text="TimeoutError"))
-    assert cell["why-status"] == ["Explanation failed. TimeoutError"] and "by" not in cell
+    # Review CR-3: a fixed phrase by kind of failure; a reason the harness did not word is an unexpected error.
+    assert cell["why-status"] == ["Explanation failed. Unexpected error."] and "by" not in cell
 
 
 @pytest.mark.parametrize("reason, words", [("", "Not explained yet"),
@@ -415,7 +414,9 @@ def test_tc235_the_rule_note_uses_the_saved_settings_and_counts():
     assert "new value" not in rule
 
 
-@pytest.mark.parametrize("count, words", [(1, "1 new value was left out"), (2, "2 new values were left out")])
+# Review CR-9: the words say what the count holds.
+@pytest.mark.parametrize("count, words", [(1, "1 value with nothing, or zero, the month before was left out"),
+                                          (2, "2 values with nothing, or zero, the month before were left out")])
 def test_tc235_new_values_left_out_are_counted_in_the_singular_and_plural(count, words):
     rule = notes(with_rows(row(), new_values_left_out=count))[0]
     assert words in rule
@@ -492,8 +493,9 @@ def test_tc_sec206_hostile_text_in_a_saved_file_is_shown_as_text(tmp_path, text,
     moved = read_moved(tmp_path, tmp_path / "missing.duckdb", APRIL_15, METRICS)
     html = page(moved)
     assert moved.state in (dashboard_moved.ROWS, dashboard_moved.STALE)
-    # test-plan TC-SEC-206: the allow-list plus the two pointers of T-005, named here.
-    monkeypatch.setattr(security, "ALLOWED_ATTRIBUTES", security.ALLOWED_ATTRIBUTES | {"data-tile", "data-rows"})
+    # test-plan TC-SEC-206: the allow-list plus the two pointers of T-005 and the headers' scope (review CR-7).
+    monkeypatch.setattr(security, "ALLOWED_ATTRIBUTES",
+                        security.ALLOWED_ATTRIBUTES | {"data-tile", "data-rows", "scope"})
     assert_only_the_templates_markup(html)
     card = card_of(html)
     assert card.rows["m1"]["where"] == [f"country = {text[:80]}"]

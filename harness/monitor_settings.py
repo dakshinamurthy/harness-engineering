@@ -10,12 +10,10 @@ from pathlib import Path
 from harness.config import ConfigError
 from harness.dashboard_tiles import read_toml
 from harness.metric_data import show
+# The design's "Settings" table, kept once in monitor_shape, which the saved file's checks also use (review CR-8).
+from harness.monitor_shape import SETTING_COUNTS as COUNTS, SETTING_RANGES as RANGES
 
 TABLE = "monitor"
-# The design's "Settings" table: each key's lowest and highest value.
-RANGES = {"threshold_percent": (0, 1000), "threshold_points": (0, 100), "min_share_percent": (0, 100),
-          "rows_per_metric": (1, 10), "max_rows": (1, 50), "explain_rows": (0, 10)}
-COUNTS = ("rows_per_metric", "max_rows", "explain_rows")
 
 
 @dataclass(frozen=True)

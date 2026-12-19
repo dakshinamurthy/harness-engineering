@@ -506,3 +506,39 @@ To keep in mind, not choices:
 - **A page with rows has `tabindex="-1"` on the cards a control points at.** SA-2 asks for it; an older test forbids it on the page it builds, which has no rows, and stays green.
 - **No eval plan exists for this feature.** The golden run of T-007 is the eval, and its first baseline is your M-40.
 - **Verify needs the curated file for 2026-04-15**, which is already in `data/lake/curated/`. M-35's last step rebuilds it on purpose.
+
+## Review fix round
+
+2026-12-19, on `feature/monitor` from `6f62ac4`, one round for every finding of `review-code.md` (CR-1 to CR-13) and the arbiter's A-3, each settled as the reviewer suggested (user's approval). Tests first: `tests/test_monitor_fix_round.py` (new) was seen failing for the reason named, then the code was changed. No model was called; `pydantic_agent/` did not change.
+
+| # | What changed | Tests |
+|---|---|---|
+| CR-1 | `monitor_rows._months` raises `QueryRejected` naming `max_rows_fetched` when the metric layer's result is `truncated`, as `dashboard_trends` does: exit 1, nothing saved. | `test_cr1_*` (steady six-country lake: no rows by default; cap 8 refused in the finder and by the command) |
+| CR-2 | `monitor._whys` saves the whys finished so far before a `ConfigError` or `LakeError` goes on; `monitor_golden._run_cases` records the finished cases (status stays `incomplete`). `why_of` and the golden `_entry` run inside the per-run catch (`monitor_why.ask_each`'s `read`). | `test_cr2_*`; existing TC-254 lake-error test updated (E-R2) |
+| CR-3 | `dashboard_moved_card.failure_phrase`: a failed row shows one fixed phrase by how the harness's own reason starts ("The agent's answer did not pass the checks.", "The run stopped at a limit.", "The model could not be reached.", "The model declined the request.", else "Unexpected error."). The saved file and the trace keep the whole reason. | `test_cr3_*` (13 reasons, and a built page); E-R3 to E-R5 |
+| CR-4 | One loop, `monitor_why.ask_each` (the catch, the count, the cleaned line, the stop after the second error), used by `explain` and `monitor_golden._ask_all`; one loader, `monitor_why.load_profile`, used by both (the monitor still adds its model-name check). `report_stop` prints the stop line for both. | `test_cr4_*` |
+| CR-5 | `monitor_rows._row` turns both amounts and the share into `float`. | `test_cr5_*` (a stand-in `Decimal` run; the command with `run_metric` giving `Decimal`) |
+| CR-6 | `dashboard_moved.pointers` prefers the metric's own tile (`stands_in_for_automatic_tile`) when shown, else the first shown tile. | `test_cr6_*` |
+| CR-7 | Column headers `scope="col"`, the row header `scope="row"`. A rows button moves focus to its first row (`dashboard_moved.js`); only that row has `tabindex="-1"` (`dashboard_moved_card._focus_targets`), and the card no longer has one. | `test_cr7_*`; E-R6 to E-R9 |
+| CR-8 | `monitor_settings` imports the ranges from `monitor_shape` (copy and agreement test deleted). One `monitor_shape.where_words` for the printed line and the card (the one-item unpack is gone). One `monitor_why.amount_words` for the printed line and the question; the card keeps `format_value`, which writes a percent with one decimal as the tiles do. Architecture rows match real imports. | `test_cr8_*`; E-R10 |
+| CR-9 | The note reads "N values with nothing, or zero, the month before were left out" (singular "1 value … was left out"). README reworded. | `test_cr9_*`; E-R11 |
+| CR-10 | Tests only: the golden printed line cleaned and capped at 300 (M47), the threshold boundary at exactly 10% (M08), a golden number's `%` against its unit (M54). The script's `focus()` (M45) is accepted: no JS runner. | `test_cr10_*` |
+| CR-11 | `monitor_why.plan` gives `NUMBERS_NOT_WRITTEN` ("its numbers cannot be written in a question") when the amounts fail (`numbers_fit`). | `test_cr11_*` |
+| CR-12 | Document sentences corrected, each marked "2026-12-19: corrected in the review fix round": (a) SA-3's 1e15 bound with the lake stamp's 64-bit exception (in `security-review.md`, where SA-3's numbers are written); (b) SA-2's list adds `addEventListener`, `getAttribute`; (c) the design's `model` sentence matches P-14 c; (d) R-011 reads 6.09%; (e) and (f) the `monitor_shape` and `monitor_file` rows of `docs/architecture.md`. | TC-266 reads the rows against the imports |
+| CR-13 | "1 row" and "1 golden question"; an unchanged value is never a row (threshold 0); the printed percent takes the change's sign from a negative amount; the one-item unpack removed (CR-8). Not done: `NO_FILE` naming two things, because existing tests import both names. | `test_cr13_*` |
+| A-3 | A NULL or empty slice value is skipped and counted (`monitor_rows._months`), saved as `blank_values_left_out` (new field of the saved file, checked as a count), and named in the card's note: "N values with an empty or missing slice value were left out". | `test_a3_*` |
+
+**Edits to existing tests** (each replaces an exact value with the new exact value, or retargets a guard; nothing loosened beyond the approved `scope` widening and the deleted agreement test):
+
+- E-R1 `tests/test_monitor_cli.py`, `tests/test_dashboard_moved.py` (`refused`), `tests/test_monitor_explain.py` (TC-253): the "no `load_config`" guard patches `harness.monitor_why.load_config`, where the one loader now calls it (CR-4).
+- E-R2 `tests/test_monitor_explain.py` TC-254 lake error: the first row is now `explained`, the rest `not_explained` (CR-2).
+- E-R3 `tests/test_monitor_explain.py` E2E-209: the failed row reads "Explanation failed. The agent's answer did not pass the checks."; added that its saved text starts "Answer rejected" (CR-3).
+- E-R4 `tests/test_monitor_explain.py` TC-SEC-209: "Explanation failed. Unexpected error." (CR-3).
+- E-R5 `tests/test_dashboard_moved.py` TC-232: "Explanation failed. Unexpected error." (CR-3).
+- E-R6 `tests/test_dashboard_moved.py` TC-231: the card's attributes are exact with no `tabindex` in any state (CR-7).
+- E-R7 `tests/test_dashboard_moved.py` TC-SEC-206: the allow-list widened by exactly `scope` (CR-7, approved).
+- E-R8, E-R9 `tests/test_dashboard_moved_order.py` TC-244 (hand-built and built page): the focusable ids are the tiles as before and each rows button's first row in place of `moved` (CR-7).
+- E-R10 `tests/test_monitor_file.py` TC-222: the ranges agreement assert deleted with its two imports (CR-8, approved).
+- E-R11 `tests/test_dashboard_moved.py` TC-235: the new words for the left-out count (CR-9).
+
+**Files changed:** `harness/monitor.py`, `harness/monitor_rows.py`, `harness/monitor_why.py`, `harness/monitor_golden.py`, `harness/monitor_shape.py`, `harness/monitor_settings.py`, `harness/dashboard_moved.py`, `harness/dashboard_moved_card.py`, `harness/dashboard_moved.js`, `docs/architecture.md`, `README.md`, `.sdlc/monitor/technical-design.md`, `.sdlc/monitor/feature-spec.md`, `.sdlc/monitor/security-review.md`, `.sdlc/monitor/tasks.md`, `tests/test_monitor_fix_round.py` (new), `tests/test_monitor_explain.py`, `tests/test_monitor_cli.py`, `tests/test_monitor_file.py`, `tests/test_dashboard_moved.py`, `tests/test_dashboard_moved_order.py`.

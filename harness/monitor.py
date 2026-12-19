@@ -15,7 +15,7 @@ import duckdb
 
 from harness import metric_query, sql_runner
 from harness.app import AgentVersion
-from harness.config import Config, ConfigError, load_config, load_settings
+from harness.config import Config, ConfigError, load_settings
 from harness.dashboard_periods import last_complete_month
 from harness.lake import LakeError, curated_file, parse_as_of
 from harness.metrics import load_metrics
@@ -23,8 +23,8 @@ from harness.monitor_file import MonitorFileError, save
 from harness.monitor_golden import run_golden
 from harness.monitor_rows import find_rows
 from harness.monitor_settings import load_monitor_settings
-from harness.monitor_shape import MODEL_TEXT, Expected, Month, Row, Saved
-from harness.monitor_why import explain, most_model_calls, plan
+from harness.monitor_shape import MODEL_TEXT, Expected, Month, Row, Saved, where_words
+from harness.monitor_why import amount_words, explain, load_profile, most_model_calls, plan
 from harness.sql_runner import QueryRejected
 
 NO_ROWS = "Nothing moved by the threshold"
@@ -83,11 +83,25 @@ def _monitor(version: AgentVersion, args) -> tuple[Path, tuple]:
     config = _profile(args)
     saved = replace(saved, model={"name": config.model.name, "model": config.model.model})
     _save(run.root, saved, run.expected)
-    print(f"Asking the agent about {len(asking.sends)} rows with {config.model.name} ({config.model.model}); "
+    rows = "1 row" if len(asking.sends) == 1 else f"{len(asking.sends)} rows"
+    print(f"Asking the agent about {rows} with {config.model.name} ({config.model.model}); "
           f"at most {most_model_calls(len(asking.sends), config.limits)} model calls.")
-    whys = explain(version, config, asking.sends, date.fromisoformat(saved.as_of))
+    whys = _whys(version, config, asking.sends, replace(run, saved=saved))
     saved = replace(saved, rows=_with_whys(saved.rows, whys))
     return _save(run.root, saved, run.expected), saved.rows
+
+
+def _whys(version: AgentVersion, config: Config, sends: list, run: Run) -> dict:
+    """Each asked row's "why" by row number. A config or lake error still stops the command, but only after the
+    whys finished so far are saved over `run.saved`: those runs were paid for (review CR-2)."""
+    whys = {}
+    try:
+        for number, why in explain(version, config, sends, date.fromisoformat(run.saved.as_of)):
+            whys[number] = why
+    except (ConfigError, LakeError):
+        _save(run.root, replace(run.saved, rows=_with_whys(run.saved.rows, whys)), run.expected)
+        raise
+    return whys
 
 
 def _find(version: AgentVersion, args) -> Run:
@@ -117,18 +131,13 @@ def _find(version: AgentVersion, args) -> Run:
         as_of=as_of.isoformat(), ran_at=datetime.now().isoformat(timespec="seconds"),
         period=expected.period, previous=expected.previous, lake=_lake_stamp(curated),
         settings=monitor_settings.as_record(), agent=version.name,
-        candidates=found.candidates, new_values_left_out=found.new_values_left_out, rows=tuple(found.rows))
+        candidates=found.candidates, new_values_left_out=found.new_values_left_out, rows=tuple(found.rows),
+        blank_values_left_out=found.blank_values_left_out)
     return Run(settings.root, saved, expected, found.raw_values, monitor_settings.explain_rows)
 
 
 def _profile(args) -> Config:
-    try:
-        config = load_config(args.config, args.model, args.model_id)
-    except ConfigError:
-        raise
-    except ValueError as error:
-        # P-1: load_config raises a plain ValueError for an unknown profile; it is one line and exit 2 too.
-        raise ConfigError(str(error)) from None
+    config = load_profile(args)
     # The saved file holds the profile's name and model only in this form (P-14 b); refuse here, before any
     # save, with a reason the user can act on, rather than a read-back failure that does not name it.
     if not (MODEL_TEXT.fullmatch(config.model.name) and MODEL_TEXT.fullmatch(config.model.model)):
@@ -163,26 +172,15 @@ def _print_rows(rows: tuple) -> None:
         print(NO_ROWS)
     for number, row in enumerate(rows, start=1):
         # P-14 f: "N. <metric> · <where> · <month before> → <month> · <change> · <state>".
-        months = f"{_amount(row.previous_value, row.unit)} → {_amount(row.value, row.unit)}"
-        print(f"{number}. {row.metric} · {_where(row)} · {months} · {_change(row)} · "
+        months = f"{amount_words(row.previous_value, row.unit)} → {amount_words(row.value, row.unit)}"
+        print(f"{number}. {row.metric} · {where_words(row)} · {months} · {_change(row)} · "
               f"{row.why.state.replace('_', ' ')}")
-
-
-def _where(row: Row) -> str:
-    return f"{row.slice} = {row.value_of_slice}" if row.slice else "whole metric"
-
-
-def _amount(value, unit: str) -> str:
-    if value is None:
-        return "No rows"
-    if unit == "percent":
-        return f"{value:.2f}%"
-    if unit == "count" and float(value).is_integer():
-        return f"{int(value):,}"
-    return f"{value:,.2f}"
 
 
 def _change(row: Row) -> str:
     if row.unit == "percent":
         return f"{row.change:+.1f} points"
-    return f"{row.percent_change:+.1f}%"
+    # Review CR-13: the saved percent is divided by the month before as it is, so from a negative amount its sign
+    # is not the change's; the printed line takes the change's sign, as the card's badge does.
+    percent = abs(row.percent_change) if row.change >= 0 else -abs(row.percent_change)
+    return f"{percent:+.1f}%"

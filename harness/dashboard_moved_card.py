@@ -10,11 +10,26 @@ No `<a>` and no `href`: the card links nowhere (SA-2).
 from harness.dashboard import Dashboard
 from harness.dashboard_dialogs import change_words, format_value, text
 from harness.dashboard_moved import EMPTY, NONE, STALE, UNREADABLE, Moved, Pointers
+from harness.monitor_shape import where_words
 
 # D-21: a "why" is cut to this many characters on the page; the saved file keeps the whole text.
 WHY_SHOWN = 600
 CUT_MARK = "…"
 BY_THE_AGENT = "Written by the agent"
+# Review CR-3: a failed row shows one fixed phrase by kind of failure; the run's whole reason, which can hold the
+# model's own words, stays in the saved file and the trace. The kind is told by how the reason starts, and every
+# start below is the harness's own fixed words (pydantic_agent/run.py, harness/loop.py, monitor_why), never the
+# model's. The first match wins; anything else is an unexpected error.
+FAILURE_PHRASES = (
+    (("Answer rejected",), "The agent's answer did not pass the checks."),
+    (("Step budget", "The model kept stopping"), "The run stopped at a limit."),
+    (("Can't reach", "Anthropic API error", "Model server error", "No Anthropic credentials",
+      "PydanticAI stopped the run"), "The model could not be reached."),
+    (("The model declined the request",), "The model declined the request."),
+)
+# The tool-error limit's reason starts with its count: "6 failed tool calls; stopping." (pydantic_agent/tools.py).
+TOOL_ERRORS_END = " failed tool calls; stopping."
+UNEXPECTED = "Unexpected error."
 HEADINGS = ("Metric", "Where")
 AFTER_MONTHS = ("Change", "Why", "Tile")
 # The Lucide "eye" icon (https://lucide.dev), ISC licence, Copyright (c) Lucide Contributors. Drawn in the page
@@ -29,11 +44,7 @@ def card_lines(moved: Moved, dashboard: Dashboard, metrics: dict, pointed: Point
     # P-6: the command is always the PydanticAI one, whichever command line built the page (MA-1).
     as_of = dashboard.as_of.isoformat()
     command = f"python -m pydantic_agent monitor --as-of {as_of}"
-    # P-6: tabindex="-1" only when a tile's rows button points at the card, so focus can be moved to it.
-    # A rows button exists only on a tile whose metric has a row, so a row with no tile points at nothing.
-    pointed_at = any(result.tile.metric in pointed.rows for result in dashboard.results)
-    focus = ' tabindex="-1"' if pointed_at else ""
-    lines = [f'<section class="moved" id="moved" data-status="{text(moved.state)}" aria-label="What moved"{focus}>',
+    lines = [f'<section class="moved" id="moved" data-status="{text(moved.state)}" aria-label="What moved">',
              '<h2 class="moved-title">What moved</h2>']
     lines += _state_lines(moved, as_of, command)
     if moved.saved is not None:
@@ -66,13 +77,24 @@ def _state_lines(moved: Moved, as_of: str, command: str) -> list[str]:
 def _table_lines(moved: Moved, dashboard: Dashboard, metrics: dict, pointed: Pointers) -> list[str]:
     heads = (*HEADINGS, moved.period.previous_label, moved.period.label, *AFTER_MONTHS)
     lines = ['<div class="moved-table"><table>', "<thead><tr>"]
-    lines += [f"<th>{text(head)}</th>" for head in heads]
+    lines += [f'<th scope="col">{text(head)}</th>' for head in heads]
     lines += ["</tr></thead>", "<tbody>"]
+    targets = _focus_targets(dashboard, pointed)
     for number, row in enumerate(moved.saved.rows, start=1):
-        lines += _row_lines(number, row, _title(row.metric, dashboard), metrics[row.metric])
+        # SA-2: a row's id comes from its position only.
+        focus = ' tabindex="-1"' if f"m{number}" in targets else ""
+        lines.append(f'<tr id="{text(f"m{number}")}"{focus}>')
+        lines += _cell_lines(row, _title(row.metric, dashboard), metrics[row.metric])
         lines += [f'<td class="pick">{_icon(pointed.tiles.get(row.metric))}</td>', "</tr>"]
     lines += ["</tbody>", "</table></div>"]
     return lines
+
+
+def _focus_targets(dashboard: Dashboard, pointed: Pointers) -> set:
+    """P-6, review CR-7: a tile's rows button moves focus to the first of its rows, so only such a row gets
+    tabindex="-1". A rows button exists only on a tile whose metric has a row; a metric with no tile has none."""
+    on_the_page = {result.tile.metric for result in dashboard.results}
+    return {ids.split()[0] for metric, ids in pointed.rows.items() if metric in on_the_page}
 
 
 def _title(metric_name: str, dashboard: Dashboard) -> str:
@@ -83,10 +105,10 @@ def _title(metric_name: str, dashboard: Dashboard) -> str:
     return metric_name
 
 
-def _row_lines(number: int, row, title: str, metric) -> list[str]:
-    # SA-2: a row's id comes from its position only.
-    return [f'<tr id="{text(f"m{number}")}">', f'<th class="metric">{text(title)}</th>',
-            f'<td class="where">{text(_where(row, metric))}</td>',
+def _cell_lines(row, title: str, metric) -> list[str]:
+    # SA-3: the slice's name in "Where" is the file's, which the reader has checked against the metric's own.
+    return [f'<th class="metric" scope="row">{text(title)}</th>',
+            f'<td class="where">{text(where_words(row))}</td>',
             f'<td class="amount">{text(_amount(row.previous_value, metric.unit))}</td>',
             f'<td class="amount">{text(_amount(row.value, metric.unit))}</td>',
             f'<td class="moved-change">{_badge(row.previous_value, row.value, metric)}</td>',
@@ -101,14 +123,6 @@ def _icon(tile) -> str:
     # SA-2: a button, no link; its name is the tile's own title, as the tile shows it.
     return (f'<button class="show-tile" type="button" aria-label="{text(f"Show tile: {title}")}" '
             f'data-tile="{text(tile_id)}">{EYE_ICON}</button>')
-
-
-def _where(row, metric) -> str:
-    if not row.slice:
-        return "whole metric"
-    # SA-3: the slice's name is the metric's own; the reader has checked the file's against it.
-    (name,) = [name for name in metric.slice_by if name == row.slice]
-    return f"{name} = {row.value_of_slice}"
 
 
 def _amount(value, unit: str) -> str:
@@ -139,9 +153,20 @@ def _why_parts(why) -> list[str]:
         return [f'<p class="why-status"><strong>The agent could not tell.</strong> {text(shown)}</p>',
                 *_caveat_parts(why.caveats), by]
     if why.state == "failed":
-        return [f'<p class="why-status"><strong>Explanation failed.</strong> {text(shown)}</p>']
+        return [f'<p class="why-status"><strong>Explanation failed.</strong> {text(failure_phrase(why.text))}</p>']
     words = f"Not explained yet: {shown}" if shown else "Not explained yet"
     return [f'<p class="why-status">{text(words)}</p>']
+
+
+def failure_phrase(reason: str) -> str:
+    """Review CR-3: the fixed phrase for a failed run's reason, told by how the harness's words start it."""
+    for starts, phrase in FAILURE_PHRASES:
+        if reason.startswith(starts):
+            return phrase
+    count, _, end = reason.partition(" ")
+    if count.isdigit() and f" {end}" == TOOL_ERRORS_END:
+        return "The run stopped at a limit."
+    return UNEXPECTED
 
 
 def _caveat_parts(caveats) -> list[str]:
@@ -177,12 +202,18 @@ def _rule_words(moved: Moved) -> str:
              f"slice. Values under {settings['min_share_percent']:g}% of their metric are skipped, with at most "
              f"{settings['rows_per_metric']} rows per metric. {len(saved.rows)} of {saved.candidates} that passed "
              "are shown.")
-    left_out = saved.new_values_left_out
-    if left_out == 1:
-        words += " 1 new value was left out: it had nothing the month before."
-    elif left_out > 1:
-        words += f" {left_out} new values were left out: they had nothing the month before."
-    return words
+    # Review CR-9: the count holds values with zero the month before too, and whole metrics; arbiter A-3: values
+    # the data holds as NULL or empty are counted apart.
+    words += _left_out(saved.new_values_left_out, "with nothing, or zero, the month before")
+    return words + _left_out(saved.blank_values_left_out, "with an empty or missing slice value")
+
+
+def _left_out(count: int, which: str) -> str:
+    if count == 0:
+        return ""
+    if count == 1:
+        return f" 1 value {which} was left out."
+    return f" {count} values {which} were left out."
 
 
 def _who_words(saved) -> str:

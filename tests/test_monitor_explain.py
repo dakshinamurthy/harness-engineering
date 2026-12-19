@@ -134,11 +134,12 @@ def test_e2e209_a_decline_and_a_failed_run_keep_their_rows_and_say_so(keyed, apr
     assert len(rows) == 10 and all(numbers_match_direct(april_15_lake, row) for row in rows)
     assert (rows[1]["why"]["state"], rows[1]["why"]["reason_category"]) == ("declined", "not_in_data")
     assert rows[1]["why"]["text"].startswith("The data holds no reason for it.")
-    assert rows[2]["why"]["state"] == "failed" and rows[2]["why"]["text"]
+    assert rows[2]["why"]["state"] == "failed" and rows[2]["why"]["text"].startswith("Answer rejected")
     card = card_of(page_of(monkeypatch, keyed, capsys))
     assert card.rows["m2"]["strong"] == ["The agent could not tell."]
     assert card.rows["m3"]["strong"] == ["Explanation failed."]
-    assert card.rows["m3"]["why-status"] == [f"Explanation failed. {rows[2]['why']['text']}"]
+    # Review CR-3: the page shows the fixed phrase for the kind of failure; the saved file keeps the reason.
+    assert card.rows["m3"]["why-status"] == ["Explanation failed. The agent's answer did not pass the checks."]
 
 
 # TC-251 (N-1): the unchanged gate rejects an unsupported figure; it is never saved or shown.
@@ -199,7 +200,7 @@ def test_tc253_from_python_m_harness_no_row_is_explained_and_one_line_says_where
         called.append("load_config")
         raise AssertionError("load_config was called")
 
-    for target in ("harness.__main__.load_config", "harness.config.load_config", "harness.monitor.load_config"):
+    for target in ("harness.__main__.load_config", "harness.config.load_config", "harness.monitor_why.load_config"):
         monkeypatch.setattr(target, refuse)
     monkeypatch.delenv(UNSET_KEY, raising=False)
     assert run_harness(monkeypatch, "--config", config_file, *ARGS) == 0
@@ -263,7 +264,8 @@ def test_tc254_a_lake_error_on_the_second_run_is_exit_1_and_the_first_save_stand
     version, calls = canned_version([answered(), LakeError("the lake went away")])
     assert run_version(monkeypatch, version, "--config", keyed, *ARGS) == 1
     assert len(calls) == 2 and "the lake went away" in capsys.readouterr().err
-    assert {row["why"]["state"] for row in saved_of(keyed)["rows"]} == {"not_explained"}
+    # Review CR-2: the answer finished before the error is saved before the error goes on.
+    assert [row["why"]["state"] for row in saved_of(keyed)["rows"]] == ["explained"] + ["not_explained"] * 9
 
 
 # TC-SEC-209 (F-5, SA-5)
@@ -280,7 +282,7 @@ def test_tc_sec209_an_unexpected_error_is_one_failed_row_and_one_clean_line(keye
     (line,) = printed.err.splitlines()
     assert line.isprintable() and len(line) <= 300 and TEST_KEY not in line and "RuntimeError" in line
     page = page_of(monkeypatch, keyed, capsys)
-    assert card_of(page).rows["m2"]["why-status"] == ["Explanation failed. unexpected error (RuntimeError)"]
+    assert card_of(page).rows["m2"]["why-status"] == ["Explanation failed. Unexpected error."]
     text = (keyed.parent / "monitor" / "as_of=2026-04-15.json").read_text(encoding="utf-8")
     for content in (text, page):
         assert TEST_KEY not in content and "/Users/x" not in content and "\x1b" not in content

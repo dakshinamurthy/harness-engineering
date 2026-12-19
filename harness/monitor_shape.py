@@ -61,8 +61,10 @@ class Saved:
     candidates: int
     new_values_left_out: int
     rows: tuple
-    # Empty until a row is explained by a model (design, "Data model"; P-14 c).
+    # Written at the first save when a row will be sent (P-14 c; design "Data model", corrected in the fix round).
     model: dict = field(default_factory=dict)
+    # Arbiter A-3: slice values the data holds as NULL or empty, skipped and counted rather than stopping the run.
+    blank_values_left_out: int = 0
 
 
 def as_record(saved: Saved) -> dict:
@@ -75,7 +77,12 @@ def as_record(saved: Saved) -> dict:
             "period": record["period"], "previous": record["previous"], "lake": record["lake"],
             "settings": record["settings"], "agent": record["agent"], "model": record["model"],
             "candidates": record["candidates"], "new_values_left_out": record["new_values_left_out"],
-            "rows": rows}
+            "blank_values_left_out": record["blank_values_left_out"], "rows": rows}
+
+
+def where_words(row: Row) -> str:
+    """Where a row is, as the printed line and the card both say it: "whole metric" or "country = DE"."""
+    return f"{row.slice} = {row.value_of_slice}" if row.slice else "whole metric"
 
 
 # --- The checks a saved file's content must pass before it is used (SA-3, D-10, P-14; monitor T-003) ---
@@ -86,7 +93,8 @@ STATES = ("explained", "declined", "failed", NOT_EXPLAINED)
 # the agent's tools (SA-3). tests/test_monitor_file.py checks the two agree.
 REASON_CATEGORIES = ("not_in_data", "outside_dates", "out_of_scope")
 AGENTS = ("harness", "pydantic_agent")
-# The `[monitor]` ranges of harness/monitor_settings.py RANGES, copied for the same reason; a test checks they agree.
+# The design's "Settings" table: each `[monitor]` key's lowest and highest value. The one copy: monitor_settings
+# imports it (review CR-8).
 SETTING_RANGES = {"threshold_percent": (0, 1000), "threshold_points": (0, 100), "min_share_percent": (0, 100),
                   "rows_per_metric": (1, 10), "max_rows": (1, 50), "explain_rows": (0, 10)}
 SETTING_COUNTS = ("rows_per_metric", "max_rows", "explain_rows")
@@ -103,7 +111,7 @@ MODEL_TEXT = re.compile(r"[A-Za-z0-9._:/-]{1,%d}" % NAME_CAP, re.ASCII)
 LAKE_NAME = re.compile(r"[A-Za-z0-9=._-]{1,%d}" % NAME_CAP, re.ASCII)
 
 TOP_FIELDS = {"schema_version", "as_of", "ran_at", "period", "previous", "lake", "settings", "agent", "model",
-              "candidates", "new_values_left_out", "rows"}
+              "candidates", "new_values_left_out", "blank_values_left_out", "rows"}
 ROW_FIELDS = {"metric", "unit", "slice", "value_of_slice", "value", "previous_value", "change", "percent_change",
               "share", "weight", "why"}
 WHY_FIELDS = {"state", "text", "reason_category", "trace", "caveats"}
@@ -149,7 +157,8 @@ def from_record(record: dict) -> Saved:
     return Saved(as_of=record["as_of"], ran_at=record["ran_at"], period=Month(**record["period"]),
                  previous=Month(**record["previous"]), lake=record["lake"], settings=record["settings"],
                  agent=record["agent"], candidates=record["candidates"],
-                 new_values_left_out=record["new_values_left_out"], rows=rows, model=record["model"])
+                 new_values_left_out=record["new_values_left_out"], rows=rows, model=record["model"],
+                 blank_values_left_out=record["blank_values_left_out"])
 
 
 def _has_fields(value, fields: set) -> bool:
@@ -161,7 +170,8 @@ def _run_problem(record: dict) -> str:
     fine = (_is_ran_at(record["ran_at"]) and _lake_fits(record["lake"]) and _settings_fit(record["settings"])
             and record["agent"] in AGENTS and _model_fits(record["model"])
             and _is_count(record["candidates"], LARGEST_NUMBER)
-            and _is_count(record["new_values_left_out"], LARGEST_NUMBER))
+            and _is_count(record["new_values_left_out"], LARGEST_NUMBER)
+            and _is_count(record["blank_values_left_out"], LARGEST_NUMBER))
     return "" if fine else RUN
 
 

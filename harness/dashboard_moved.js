@@ -28,7 +28,9 @@ document.addEventListener("click", (event) => {
     highlightOnly([tile]);
     document.getElementById(tile).focus();
   } else if (button.classList.contains("rows")) {
-    highlightOnly(button.getAttribute("data-rows").split(" "));
-    document.getElementById("moved").focus();
+    // Focus goes to the first highlighted row, the one row the page lets take focus, so a screen reader names it.
+    const rows = button.getAttribute("data-rows").split(" ");
+    highlightOnly(rows);
+    document.getElementById(rows[0]).focus();
   }
 });

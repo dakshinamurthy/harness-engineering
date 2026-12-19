@@ -120,6 +120,34 @@ phases:
       T-005: { status: completed, commit: 3617092, suite: "2013 passed", arbiter: edge }
       T-006: { status: completed, commit: 909611d, suite: "2064 passed", arbiter: edge }
       T-007: { status: completed, suite: "2114 passed", arbiter: edge }
+  verify:
+    status: offline_passed
+    run: verify/run-1/report.md
+    commit: 6f62ac4
+    result: "offline part passed: suite 2114, monitor and dashboard exit 0 with no key for two dates, browser checks; not verified until the user's real-model runs M-39 to M-41"
+    owed_by_user: ["M-39 one monitor run (5 agent runs)", "M-40 golden run three times (6 each)", "M-41 two hostile cases (1 each)", "reference answers GD-301 to GD-304"]
+  review:
+    status: fixed
+    reviewed_at: 2026-12-19
+    artifact: review-code.md
+    commit: 6f62ac4
+    reviewer: "subagent on a different model"
+    verdict: request_changes
+    findings: { critical: 0, major: 1, minor: 9, nit: 3 }
+    mutation_check: "48 of 55 caught"
+    suite: "2114 passed (reviewer's run)"
+    needs_user: [CR-2, CR-3, CR-6, CR-7, CR-9, CR-12, "NULL slice value stop (A-3)"]
+    fix_round:
+      approved: { by: user, verbatim: "continue", to: "Shall I run that fix round? (every finding, each decision point as the reviewer suggested, documents corrected to match the code)", read_as: yes }
+      fixed: [CR-1, CR-2, CR-3, CR-4, CR-5, CR-6, CR-7, CR-8, CR-9, CR-10, CR-11, CR-12, "CR-13 except the NO_FILE rename", "A-3 blank slice values skipped and counted"]
+      suite: "2173 passed (orchestrator's run)"
+      arbiter: inside
+      browser: "scope on header cells; table fits 1024 px; keyboard press of a rows button focuses its first row with the 3 px ring; new left-out wording; console clean"
+      for_the_user:
+        - "a monitor file saved before this round reads as unreadable until the monitor runs again (new blank_values_left_out field, schema version unchanged)"
+        - "a failed row shows one of five fixed phrases; the full reason stays in the saved file and trace"
+        - "CR-13's NO_FILE rename is not done: it needs edits to tests that import the old names"
+      not_done: "no second review pass; no real-model run"
 stacks_in_scope: [backend]
 autonomy_log:
   - id: A-1

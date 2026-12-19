@@ -17,11 +17,11 @@ from pathlib import Path
 
 from harness.app import AgentVersion
 from harness.compare_read import clean
-from harness.config import Config, ConfigError, load_config, load_settings, public_profile
+from harness.config import Config, ConfigError, load_settings, public_profile
 from harness.lake import LakeError, curated_file, parse_as_of
 from harness.metrics import load_metrics
-from harness.models import safe_error_text
-from harness.monitor_why import ERRORS_TO_STOP, Parts, most_model_calls, question, why_of
+from harness.monitor_why import Ask, Parts, Unexpected, ask_each, load_profile, most_model_calls, question, \
+    report_stop, why_of
 from harness.scorecard import scorecard_path
 
 # SA-6: the most cases one golden run sends, and the largest golden file it reads.
@@ -78,18 +78,33 @@ def _golden(version: AgentVersion, args) -> Path:
         raise GoldenError(f"the golden file marks {len(sends)} cases to send; send 1 to {MOST_CASES}")
     for as_of in sorted({case.as_of for case in sends}):
         curated_file(settings.lake_root, as_of)  # LakeError naming init-lake: exit 1, before any profile
-    config = _profile(args)
+    config = load_profile(args)
     # Named as a scorecard is, with "monitor-" before the profile's name: safe parts, the resolved-parent check.
     profile = replace(config.model, name=f"monitor-{config.model.name}")
     path = scorecard_path(config.root / "evals" / "results", profile, _now())
-    record = _record(version, config, cases)
-    _claim(path, record)
-    print(f"Asking the agent {len(sends)} golden questions with {clean(config.model.name, 80)} "
-          f"({clean(config.model.model, 80)}); at most {most_model_calls(len(sends), config.limits)} model calls.")
-    entries = _ask_all(version, config, sends)
-    record["cases"] = [{**case, **entries.get(case["id"], {})} for case in record["cases"]]
-    _finish(path, {**record, "status": "complete"})
+    _run_cases(version, config, cases, path)
     return path
+
+
+def _run_cases(version: AgentVersion, config: Config, cases: list, path: Path) -> None:
+    """Claim the result file, ask the cases to send, and record every case. A config or lake error still stops
+    the run, after the cases finished so far are recorded; the file then stays "incomplete" (review CR-2)."""
+    record, sends = _record(version, config, cases), [case for case in cases if not case.outcome]
+    _claim(path, record)
+    questions = "1 golden question" if len(sends) == 1 else f"{len(sends)} golden questions"
+    print(f"Asking the agent {questions} with {clean(config.model.name, 80)} "
+          f"({clean(config.model.model, 80)}); at most {most_model_calls(len(sends), config.limits)} model calls.")
+    entries = {}
+    try:
+        _ask_all(version, config, sends, entries)
+    except (ConfigError, LakeError):
+        _finish(path, _with_entries(record, entries))
+        raise
+    _finish(path, {**_with_entries(record, entries), "status": "complete"})
+
+
+def _with_entries(record: dict, entries: dict) -> dict:
+    return {**record, "cases": [{**case, **entries.get(case["id"], {})} for case in record["cases"]]}
 
 
 def _now() -> datetime:
@@ -195,16 +210,6 @@ def _month(inputs: dict, key: str, name: str) -> str:
     return text
 
 
-def _profile(args) -> Config:
-    try:
-        return load_config(args.config, args.model, args.model_id)
-    except ConfigError:
-        raise
-    except ValueError as error:
-        # load_config raises a plain ValueError for an unknown profile; it is one line and exit 2 too.
-        raise ConfigError(str(error)) from None
-
-
 def _record(version: AgentVersion, config: Config, cases: list) -> dict:
     """P-14 e: every case, sent or not. The model is described through public_profile only (SA-9)."""
     rows = [{"id": case.id, "as_of": case.as_of.isoformat() if case.as_of else "", "question": case.question,
@@ -215,29 +220,20 @@ def _record(version: AgentVersion, config: Config, cases: list) -> dict:
             "setup": {"profile": public_profile(config.model), "limits": asdict(config.limits)}, "cases": rows}
 
 
-def _ask_all(version: AgentVersion, config: Config, sends: list) -> dict:
-    """Ask each case in turn; each asked case's entry by id. The catch is the monitor's (SA-5)."""
-    entries, errors = {}, 0
-    for position, case in enumerate(sends):
-        try:
-            result, trace = version.ask(config, case.question, echo=False, trace_label=f"monitor-{case.id}",
-                                        as_of=case.as_of)
-        except (ConfigError, LakeError):
-            raise
-        except Exception as error:  # noqa: BLE001 - SA-5: reported on its own line and recorded, never hidden
-            errors += 1
-            entries[case.id] = {"outcome": "failed", "text": f"unexpected error ({type(error).__name__})"}
-            line = f"{version.name}: case {case.id}: unexpected error ({type(error).__name__}): {error}"
-            print(clean(safe_error_text(line, config.model.api_key), PRINTED_CAP), file=sys.stderr)
-            if errors == ERRORS_TO_STOP:
-                print(f"Stopped asking after {errors} unexpected errors; {len(sends) - position - 1} cases left "
-                      "not asked.")
-                return entries
-            continue
-        entries[case.id] = _entry(result, trace)
-        # SA-9: the model's text is cleaned before it reaches the terminal.
-        print(clean(f"{case.id}: {entries[case.id]['outcome']}: {entries[case.id]['text']}", PRINTED_CAP))
-    return entries
+def _ask_all(version: AgentVersion, config: Config, sends: list, entries: dict) -> None:
+    """Ask each case in turn through the monitor's own loop (SA-5, review CR-4), each entry put in `entries` by
+    id as its run finishes, so a caller stopped by a config or lake error still has them."""
+    asks = [Ask(case.id, f"case {case.id}", case.question, f"monitor-{case.id}", case.as_of) for case in sends]
+    failures = 0
+    for case_id, entry in ask_each(version, config, asks, _entry):
+        if isinstance(entry, Unexpected):
+            failures += 1
+            entry = {"outcome": "failed", "text": f"unexpected error ({entry.kind})"}
+        else:
+            # SA-9: the model's text is cleaned before it reaches the terminal.
+            print(clean(f"{case_id}: {entry['outcome']}: {entry['text']}", PRINTED_CAP))
+        entries[case_id] = entry
+    report_stop(failures, f"{len(sends) - len(entries)} cases left not asked")
 
 
 def _entry(result, trace: Path) -> dict:

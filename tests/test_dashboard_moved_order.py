@@ -203,7 +203,8 @@ def test_tc244_hand_built_icons_point_at_the_first_shown_tile_and_none_for_a_swi
     assert pointed == {"m1": ["t1"], "m2": ["t2"], "m3": [], "m4": ["t5"], "m5": ["t2"]}
     labels = [icon["aria-label"] for icon in marks.rows["m2"]["icons"]]
     assert labels == ["Show tile: Tile gross-a"]
-    assert sorted(marks.tabindex) == ["moved", "t1", "t2", "t5"]
+    # Review CR-7: each rows button's first row takes focus, not the card.
+    assert sorted(marks.tabindex) == ["m1", "m2", "m3", "m4", "t1", "t2", "t5"]
 
 
 def test_tc244_a_card_no_rows_button_points_at_has_no_tabindex():
@@ -211,7 +212,7 @@ def test_tc244_a_card_no_rows_button_points_at_has_no_tabindex():
     moved = with_rows([row("cancelled_orders", weight=50.0)])
     marks = marks_of(render_page(moved_first(hand_dashboard(), moved), METRICS, "pydantic_agent", moved))
     assert all(not card["buttons"] for card in marks.cards)
-    assert "moved" not in marks.tabindex
+    assert "moved" not in marks.tabindex and marks.tabindex == []
 
 
 # --- E2E-207, TC-243 to TC-245 on the built page ---
@@ -292,7 +293,11 @@ def test_tc244_each_row_has_an_icon_naming_and_pointing_at_the_first_shown_tile(
         assert icon["data-tile"] == target and icon["type"] == "button"
         assert icon["aria-label"] == f"Show tile: {by_id[target]['title']}" and "title" not in icon
         assert [svg.get("aria-hidden") for svg in marks.rows[f"m{number}"]["svg"]] == ["true"]
-    assert sorted(marks.tabindex) == sorted({"moved", *(first_shown[r["metric"]] for r in record["rows"])})
+    first_rows = {}
+    for number, saved_row in enumerate(record["rows"], start=1):
+        first_rows.setdefault(saved_row["metric"], f"m{number}")
+    # Review CR-7: each rows button's first row takes focus, not the card.
+    assert sorted(marks.tabindex) == sorted({*first_rows.values(), *(first_shown[r["metric"]] for r in record["rows"])})
 
 
 def test_tc244_a_metric_whose_only_tile_is_switched_off_has_no_icon(tmp_path, april_15_lake, refused,  # noqa: F811

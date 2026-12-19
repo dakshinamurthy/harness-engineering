@@ -440,7 +440,7 @@ It reads `monitor/as_of=DATE.json` only; building the page never runs the monito
 - A file that cannot be read: "The saved rows could not be read." The command prints the reason after the page's path, and still exits 0.
 - Rows saved before the lake was rebuilt: the rows, under a warning to run the monitor again.
 
-The Why cell shows the agent's text with "Written by the agent" under it, "The agent could not tell." with its reason, "Explanation failed." with what went wrong, or "Not explained yet".
+The Why cell shows the agent's text with "Written by the agent" under it, "The agent could not tell." with its reason, "Explanation failed." with the kind of failure (the answer did not pass the checks, the run stopped at a limit, the model could not be reached, or an unexpected error; the whole reason is in the saved file and the trace), or "Not explained yet".
 
 ## Monitor
 
@@ -448,7 +448,7 @@ The monitor finds what moved last month, metric by metric, and saves it for the 
 For each metric it compares the last complete month with the month before, as a whole and for each slice value in `metrics.toml`.
 A change counts when it passes the threshold, and a slice value counts only when it held enough of its metric the month before.
 The rows are ordered by weight: the size of the change times the share of the metric it holds, so a small slice's big swing does not crowd out a large one's.
-A value that vanished (it had an amount and now has none) is a row, with a fall to nothing; a value that is new this month is not, and the saved file counts how many were left out.
+A value that vanished (it had an amount and now has none) is a row, with a fall to nothing; a value with nothing, or zero, the month before is not, and the saved file counts how many were left out. A slice value the data holds as empty or missing is skipped and counted apart. A result the metric layer cuts at `max_rows_fetched` stops the command, as an incomplete month does.
 Every number comes from the metric layer, the same `query_metric` request the agent makes.
 
 ```bash

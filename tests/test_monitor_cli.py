@@ -34,8 +34,8 @@ def refused(monkeypatch):
     called = []
     monkeypatch.setattr("harness.__main__.load_config", refusing(called, "load_config"))
     monkeypatch.setattr("harness.config.load_config", refusing(called, "load_config"))
-    # harness.monitor loads a profile only to explain rows (P-1); without raising=False a renamed import fails here.
-    monkeypatch.setattr("harness.monitor.load_config", refusing(called, "load_config"))
+    # harness.monitor_why loads a profile only to explain rows (P-1); without raising=False a renamed import fails here.
+    monkeypatch.setattr("harness.monitor_why.load_config", refusing(called, "load_config"))
     monkeypatch.setattr("harness.app.open_session", refusing(called, "open_session"))
     monkeypatch.setattr("pydantic_agent.app.open_model", refusing(called, "open_model"))
     monkeypatch.setattr(socket, "socket", refusing(called, "socket.socket"))

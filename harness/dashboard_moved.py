@@ -15,6 +15,7 @@ from pathlib import Path
 from harness.dashboard import Dashboard, TileResult
 from harness.dashboard_dialogs import text
 from harness.dashboard_periods import Period, last_complete_month
+from harness.dashboard_tiles import stands_in_for_automatic_tile
 from harness.monitor_file import NO_FILE as FILE_MISSING, UNREADABLE as FILE_UNREADABLE, read
 from harness.monitor_shape import Expected, Month, Saved
 
@@ -75,8 +76,9 @@ def _lake_changed(lake: dict, curated: Path) -> bool:
 class Pointers:
     """What the page's controls point at, every id from a position (D-19, SA-2).
 
-    `rows`: a moved metric -> its row ids, "m1 m4". `tiles`: a moved metric -> (the id, the title) of its first
-    shown tile; a metric with no shown tile is not in it, so its rows get no icon.
+    `rows`: a moved metric -> its row ids, "m1 m4". `tiles`: a moved metric -> (the id, the title) of the metric's
+    own tile when it is shown, else of its first shown tile; a metric with no shown tile is not in it, so its rows
+    get no icon.
     """
     rows: dict = field(default_factory=dict)
     tiles: dict = field(default_factory=dict)
@@ -114,14 +116,24 @@ def moved_first(dashboard: Dashboard, moved: Moved) -> Dashboard:
 
 
 def pointers(dashboard: Dashboard, moved: Moved) -> Pointers:
-    """The row ids of each moved metric and the first shown tile each row's icon points at (D-19)."""
+    """The row ids of each moved metric and the tile each row's icon points at (D-19).
+
+    Review CR-6: the metric's own tile (its automatic place) is preferred when shown, so a row for the whole
+    metric is never pointed at an extra tile of it, such as one held to a region; else the first shown tile.
+    """
     rows = {}
     for number, row in enumerate(_rows(moved), start=1):
         rows.setdefault(row.metric, []).append(f"m{number}")
-    tiles = {}
+    tiles, own = {}, set()
     for number, result in enumerate(dashboard.results, start=1):
-        if result.tile.enabled and result.tile.metric in rows:
-            tiles.setdefault(result.tile.metric, (f"t{number}", result.tile.title))
+        tile = result.tile
+        if not tile.enabled or tile.metric not in rows or tile.metric in own:
+            continue
+        if stands_in_for_automatic_tile(tile):
+            own.add(tile.metric)
+            tiles[tile.metric] = (f"t{number}", tile.title)
+        else:
+            tiles.setdefault(tile.metric, (f"t{number}", tile.title))
     return Pointers({metric: " ".join(ids) for metric, ids in rows.items()}, tiles)
 
 
