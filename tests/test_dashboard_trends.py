@@ -21,7 +21,7 @@ from harness.dashboard import BuildContext, Dashboard, TileResult, build_dashboa
 from harness.dashboard_page import render_page
 from harness.dashboard_periods import Period, last_complete_start, short_month_label
 from harness.dashboard_tiles import Tile, load_tiles
-from harness.dashboard_trends import Trend, TrendPoint, open_month, tile_trend, trend_months
+from harness.dashboard_trends import TOO_LARGE, Trend, TrendPoint, open_month, tile_trend, trend_months
 from harness.sql_runner import QueryRejected, connect
 from tests.dashboard_support import (APRIL_30, JANUARY_20, MAY_14, METRICS, REPO, UNSET_KEY, built_page,
                                      dashboard_project, direct, read_page, run_command)
@@ -463,3 +463,57 @@ def test_the_tile_problem_line_comes_before_the_trend_line(monkeypatch, project,
     assert all("trend of tile" in line for line in err[1:])
     assert tiles == with_tile_problem
     assert [tile["status"] for tile in tiles] == ["ok"] * 10 + ["failed"]
+
+
+# Review CR-2: a finite value too large to draw or to print
+@pytest.mark.parametrize("amounts", [
+    [1e308, -1e308, 1.0, 2.0],
+    [Decimal("1e26"), 1, 2, 3],
+    [1.0, float(TOO_LARGE), 3.0, 4.0],
+    [1.0, -TOO_LARGE, 3.0, 4.0],
+    [1.0, Decimal(-TOO_LARGE), 3.0, 4.0],
+])
+def test_a_value_too_large_to_draw_is_a_failed_trend(amounts, capsys):
+    trend = tile_trend(answering(monthly_result(list(zip(SAMPLE_MONTHS, amounts))))[0], NET, MAY_14)
+    assert (trend.status, trend.message, trend.points, trend.query) == ("failed", "ValueError", (), None)
+    assert len(capsys.readouterr().err.splitlines()) == 1
+    shown = TileResult(tile=NET, period=APRIL, status="ok", value=1.0, trend=trend)
+    assert trend_failure_count([shown]) == 1
+    dashboard = Dashboard(as_of=MAY_14, last_arrival=APRIL_30, curated_name="as_of=2026-05-14.duckdb",
+                          results=(shown,))
+    assert render_page(dashboard, METRICS, "pydantic_agent")
+
+
+# Review CR-2: through the command, the tile keeps its own number and the build goes on
+@pytest.mark.parametrize("huge", [1e308, Decimal("1e26")])
+def test_a_huge_point_is_counted_as_one_failed_trend_and_changes_no_tile(monkeypatch, project, capsys, huge):
+    code, out, err, calm = run_dashboard(monkeypatch, capsys, project)
+    path = str(built_page(project, MAY_14))
+    assert (code, out, err) == (0, [path], []) and len(calm) == 11
+    real = harness.metric_query.run_metric
+
+    def with_a_huge_point(con, request, *others):
+        answer = real(con, request, *others)
+        if request["metric"] != "net_revenue":
+            return answer
+        at = answer.columns.index("value")
+        first = [huge if index == at else cell for index, cell in enumerate(answer.rows[0])]
+        return replace(answer, rows=[tuple(first), *answer.rows[1:]])
+
+    monkeypatch.setattr(harness.metric_query, "run_metric", with_a_huge_point)
+    code, out, err, tiles = run_dashboard(monkeypatch, capsys, project)
+    assert (code, out) == (0, [path, "1 trend could not be drawn"])
+    assert len(err) == 1 and err[0].startswith("dashboard: trend of tile 'Net revenue' failed: ValueError: ")
+    assert tiles == calm
+
+
+# Review CR-3: the trend keeps the request it sent
+def test_a_drawn_trend_carries_the_very_request_that_ran():
+    run, requests = answering(monthly_result(FOUR_VALUES))
+    trend = tile_trend(run, EMEA, MAY_14)
+    assert trend.status == "drawn" and len(requests) == 1 and trend.request is requests[0]
+    assert trend.request == trend_request(EMEA)
+    # Like the query, it is kept only for a drawn trend.
+    assert tile_trend(answering(monthly_result([(FEB, 5.0)]))[0], NET, MAY_14).request is None
+    assert tile_trend(answering(monthly_result(FOUR_VALUES))[0], NET, JANUARY_20).request is None
+    assert tile_trend(raising(RuntimeError("boom")), NET, MAY_14).request is None

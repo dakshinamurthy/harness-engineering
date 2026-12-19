@@ -26,6 +26,10 @@ FAILED = "failed"
 MAX_MONTHS = 12
 # D-5: a line needs two months with a value.
 MIN_POINTS = 2
+# Review CR-2: a value of this size or more is refused. Far below it nothing breaks; far above it the chart's
+# scale overflows to `nan` places (floats near 1e308) and the value's format raises (a Decimal from 1e26),
+# and the page has no catch of its own. No metric of a business this page serves comes near it.
+TOO_LARGE = 10 ** 15
 
 
 @dataclass(frozen=True)
@@ -48,6 +52,9 @@ class Trend:
     message: str = ""
     # The query behind the points, for the Trend pop-up (D-6); kept only for a drawn trend.
     query: QueryResult | None = None
+    # The metric request that was sent for those points, for the pop-up to print as it ran (review CR-3);
+    # kept only for a drawn trend, as the query is.
+    request: dict | None = None
 
 
 def tile_trend(run, tile: Tile, as_of: date) -> Trend:
@@ -57,14 +64,15 @@ def tile_trend(run, tile: Tile, as_of: date) -> Trend:
         months, still_open = trend_months(as_of), open_month(as_of)
         if len(months) < MIN_POINTS:
             return Trend(TOO_SHORT, open_month=still_open)
-        result = run(_request(tile, months))
+        request = _request(tile, months)
+        result = run(request)
         points = _clean_points(result, months)
         if sum(point.value is not None for point in points) < MIN_POINTS:
             # It has no pop-up, so no query is kept (design, "Data model", step 3).
             return Trend(TOO_SHORT, open_month=still_open)
         # D-3: the first warning is the one about data that has not fully arrived.
         message = result.warnings[0] if result.warnings else ""
-        return Trend(DRAWN, points, still_open, message, result)
+        return Trend(DRAWN, points, still_open, message, result, request)
     except QueryRejected as error:
         if error.__cause__ is not None:
             return Trend(FAILED, message=report_failure("trend of tile", tile, error))
@@ -109,19 +117,19 @@ def _clean_points(result: QueryResult, months: tuple[date, ...]) -> tuple[TrendP
         if type(month) is not date or month not in months or month in values:
             raise ValueError(f"{month!r} is not one month of the range, once")
         if not _is_clean(value):
-            raise ValueError(f"the value for {month} is not a finite number")
+            raise ValueError(f"the value for {month} is not a finite number the page can draw")
         values[month] = value
     return tuple(TrendPoint(month, values.get(month)) for month in months)
 
 
 def _is_clean(value) -> bool:
-    """True for None or a finite number: all the chart module may ever be given (I-12)."""
+    """True for None or a finite number the page can draw: all the chart module may ever be given (I-12)."""
     if value is None:
         return True
     # A bool is an int to isinstance, and is not a value of any metric.
     if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
         return False
-    return math.isfinite(value)
+    return math.isfinite(value) and abs(value) < TOO_LARGE
 
 
 def _month_number(day: date) -> int:

@@ -10,7 +10,6 @@ never rebuilt. `text` lives here because this module is the lowest of the three 
 
 import html
 import json
-from datetime import timedelta
 from decimal import Decimal
 
 from harness.dashboard import Dashboard, TileResult
@@ -78,6 +77,9 @@ def trend_dialog(number: int, result: TileResult, dashboard: Dashboard, body: li
     # A trend built by the dashboard always carries its query; one handed in without it has nothing to copy.
     queries = () if result.trend.query is None else (result.trend.query,)
     disabled = "" if queries else " disabled"
+    # Review CR-3: the request is the one the trend recorded when it ran, so the range rule lives in
+    # dashboard_trends only. Like the query, a trend handed in without one has none to show.
+    request = "" if result.trend.request is None else _as_json(result.trend.request, indent=2)
     # SA-6: exactly one `queries` element and one `status` line, because the script's copy and open code
     # use the first of each in a dialog.
     return "\n".join([
@@ -87,7 +89,7 @@ def trend_dialog(number: int, result: TileResult, dashboard: Dashboard, body: li
         # D-6: the trend's own query, in the Query pop-up's form. Its rows are the points in the table above.
         *_query_block([[] for _ in queries], queries, dashboard.curated_name),
         "<h3>Request</h3>",
-        f'<pre class="request">{text(_trend_request_words(result))}</pre>',
+        f'<pre class="request">{text(request)}</pre>',
         '<p class="status" role="status"></p>',
         f'<p class="actions"><button class="copy" type="button"{disabled}>Copy query</button> '
         '<button class="close" type="button">Close</button></p>',
@@ -163,19 +165,6 @@ def _request_words(result: TileResult) -> str:
             # RA-4 (review CR-4): the days the second query asked for, so the request names both sets of dates.
             request["comparison"] = {"from": period.previous_start.isoformat(),
                                      "to": period.previous_end.isoformat()}
-    return _as_json(request, indent=2)
-
-
-def _trend_request_words(result: TileResult) -> str:
-    """The trend's metric request as it was sent (chart-output D-6, D-7): the months of its points, by month."""
-    months = [point.month for point in result.trend.points]
-    # The last day of the last month: the day before the first day of the month after it.
-    last_day = (months[-1] + timedelta(days=31)).replace(day=1) - timedelta(days=1)
-    request = {"metric": result.tile.metric, "from": months[0].isoformat(), "to": last_day.isoformat(),
-               "every": "month"}
-    if result.tile.where:
-        # As sent: a tile with no filter sends no `where` (chart-output SA-3).
-        request["where"] = result.tile.where
     return _as_json(request, indent=2)
 
 

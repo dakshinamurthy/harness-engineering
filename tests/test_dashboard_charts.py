@@ -9,6 +9,7 @@ import json
 import math
 import re
 from datetime import date
+from decimal import Decimal
 
 import pytest
 
@@ -19,12 +20,13 @@ from harness.dashboard_charts import SMALL, chart
 from harness.dashboard_page import render_page
 from harness.dashboard_periods import Period
 from harness.dashboard_tiles import Tile
-from harness.dashboard_trends import Trend, TrendPoint
+from harness.dashboard_trends import TOO_LARGE, Trend, TrendPoint, tile_trend
 from harness.sql_runner import connect
 from tests import test_dashboard_security as security
 from tests.dashboard_support import (APRIL_30, HOSTILE, MAY_14, METRICS, PROFILE, REPO, UNSET_KEY, built_page,
                                      dashboard_project, direct, direct_row, read_controls, read_page, run_command)
-from tests.dashboard_trend_support import (FEBRUARY_10, JUNE_15, SAMPLE_RANGE, read_trend_dialogs, read_trends,
+from tests.dashboard_trend_support import (FEBRUARY_10, JUNE_15, SAMPLE_MONTHS, SAMPLE_RANGE, answering,
+                                           monthly_result, read_trend_dialogs, read_trends, recording_trends,
                                            with_class)
 from tests.dashboard_trend_support import february_lake, june_lake  # noqa: F401  (fixtures, used by name)
 
@@ -772,3 +774,81 @@ def test_a_month_that_ended_with_no_rows_is_a_gap_with_the_warning(monkeypatch, 
     for tile, other in zip(tiles, cards):
         if tile is not quarter:
             assert tile["status"] == "refused" and "value" not in tile and other["areas"] == [] and other["text"] == ""
+
+
+# Review CR-2: the largest values the trend lets through are drawn and printed
+@pytest.mark.parametrize("largest", [float(TOO_LARGE - 1), TOO_LARGE - 1, Decimal(TOO_LARGE - 1)])
+def test_values_just_inside_the_limit_are_drawn_inside_the_view_box(largest):
+    amounts = [largest, -largest, 1, 2]
+    run, _ = answering(monthly_result(list(zip(SAMPLE_MONTHS, amounts))))
+    trend = tile_trend(run, Tile(key="k", title="Hand built", metric="net_revenue"), MAY_14)
+    assert trend.status == "drawn"
+    html = hand_built(trend)
+    (read,) = only_card(html)["charts"]
+    assert_inside_the_view_box(read)
+    popup = only_popup(html)
+    assert popup["tick"] == [formatted(-largest, "currency"), "0.00", formatted(largest, "currency")]
+    (table,) = popup["tables"]
+    assert [row[1] for row in table["rows"]] == [formatted(amount, "currency") for amount in amounts]
+
+
+# Review CR-3: the pop-up prints the request the trend recorded, and works none out
+def test_the_trend_pop_up_prints_the_request_the_trend_carries():
+    recorded = {"metric": "net_revenue", "from": "2026-01-01", "to": "2026-02-28", "every": "month",
+                "where": {"region": "EMEA"}, "marker": "only the recorded request has this"}
+    popup = only_popup(hand_built(drawn([1.0, 2.0], request=recorded)))
+    assert popup["request"] == [json.dumps(recorded, indent=2)]
+    # A trend handed in without a request has none to show, as one without a query has none to copy.
+    assert only_popup(hand_built(drawn([1.0, 2.0])))["request"] == [""]
+
+
+# Review CR-3: on a built page the words are, character for character, the request that ran
+def test_the_request_words_of_a_built_trend_pop_up_are_the_request_sent(monkeypatch, project):
+    calls = recording_trends(monkeypatch)
+    html = build(monkeypatch, project, MAY_14, EMEA)
+    popups = read_trend_dialogs(html)
+    assert len(calls) == len(popups) == 12
+    sent = [json.dumps(request, indent=2) for _, request, *_ in calls]
+    assert sorted(popup["request"][0] for popup in popups.values()) == sorted(sent)
+    for tile in read_page(html).tiles:
+        title = tile["title"].strip()
+        request = {"metric": metric_of(title).name, **SAMPLE_RANGE}
+        if title == "Net revenue, EMEA":
+            request["where"] = {"region": "EMEA"}
+        assert popups[f"{tile['id']}-trend"]["request"] == [json.dumps(request, indent=2)]
+
+
+# Review CR-4: values so close that their printed levels would be the same words
+def test_a_level_whose_printed_value_repeats_is_printed_once(curated):
+    # The metric layer's own April refund rate, moved to the middle of its printed step so close values share it.
+    april = direct(curated(MAY_14), {"metric": "refund_rate", **SAMPLE_RANGE}, MAY_14).rows[-1][1]
+    middle = round(float(april), 1)
+    values = [middle - 0.02, middle - 0.01, middle + 0.01, middle + 0.02]
+    label = formatted(april, "percent")
+    assert {formatted(value, "percent") for value in values} == {label}
+    result = TileResult(tile=Tile(key="r", title="Refund rate", metric="refund_rate"), period=APRIL, status="ok",
+                        value=values[-1], trend=drawn(values))
+    dashboard = Dashboard(as_of=MAY_14, last_arrival=APRIL_30, curated_name="as_of=2026-05-14.duckdb",
+                          results=(result,))
+    popup = only_popup(render_page(dashboard, METRICS, "pydantic_agent"))
+    assert popup["tick"] == [label]
+    read = full_chart(popup)
+    # The three level lines stay; only the repeated words go.
+    assert len(read["grid"]) == 3 and len({line["y1"] for line in read["grid"]}) == 3
+    assert float(read["ticks"][0]["y"]) - float(read["grid"][0]["y1"]) == 4.0
+
+
+# Review CR-4: two of three the same, and three different
+@pytest.mark.parametrize("values, unit_metric, ticks", [
+    ([10, 11, 10, 11], "completed_orders", [formatted(10, "count"), formatted(11, "count")]),
+    ([3.2, 4.7, 6.1, 5.0], "refund_rate", [formatted(3.2, "percent"), middle_text(3.2, 6.1, "percent"),
+                                           formatted(6.1, "percent")]),
+])
+def test_only_a_repeated_level_is_dropped(values, unit_metric, ticks):
+    result = TileResult(tile=Tile(key="k", title="Hand built", metric=unit_metric), period=APRIL, status="ok",
+                        value=values[-1], trend=drawn(values))
+    dashboard = Dashboard(as_of=MAY_14, last_arrival=APRIL_30, curated_name="as_of=2026-05-14.duckdb",
+                          results=(result,))
+    popup = only_popup(render_page(dashboard, METRICS, "pydantic_agent"))
+    assert popup["tick"] == ticks and len(ticks) == len(set(ticks))
+    assert len(full_chart(popup)["grid"]) == 3

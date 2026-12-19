@@ -278,3 +278,19 @@ def test_the_architecture_map_describes_the_two_new_modules_and_the_trend_pop_up
     names = [row.split("|")[1].strip() for row in rows if row.startswith("| `harness/dashboard")]
     assert names.index("`harness/dashboard_page.py` (with `dashboard_page.css`, `dashboard_page.js`)") > names.index(
         "`harness/dashboard_charts.py` (with `dashboard_charts.js`)") > names.index("`harness/dashboard_trends.py`")
+
+
+# Review CR-1: the three older rows whose files this feature gave a new import
+def test_the_architecture_map_lists_what_the_tiles_the_dashboard_and_the_page_now_import():
+    rows = (REPO / "docs" / "architecture.md").read_text(encoding="utf-8").splitlines()
+    (tiles,) = [row for row in rows if row.startswith("| `harness/dashboard_tiles.py` |")]
+    (dashboard,) = [row for row in rows if row.startswith("| `harness/dashboard.py` |")]
+    (page,) = [row for row in rows if row.startswith("| `harness/dashboard_page.py` (with ")]
+    depends = {row: [name.strip() for name in row.rstrip("|").rsplit("|", 1)[1].split(",")]
+               for row in (tiles, dashboard, page)}
+    # What each module really imports from the project (the three files' own import lines).
+    assert depends[tiles] == ["config", "metrics", "metric_data", "sql_runner"]
+    assert depends[dashboard] == ["config", "lake", "metrics", "metric_query", "metric_data", "sql_runner",
+                                  "dashboard_tiles", "dashboard_periods", "dashboard_trends"]
+    assert depends[page] == ["metrics", "dashboard", "dashboard_dialogs", "dashboard_panel", "dashboard_trends",
+                             "dashboard_charts"]

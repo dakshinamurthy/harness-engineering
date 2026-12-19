@@ -144,12 +144,17 @@ def _axes(points: tuple[TrendPoint, ...], unit: str, frame: Frame) -> list[str]:
     low, high = min(values), max(values)
     levels = [low] if low == high else [low, (float(low) + float(high)) / 2, high]
     left, right = _number(_across(0, 2, frame)), _number(_across(1, 2, frame))
-    marks = []
+    marks, printed = [], []
     for level in levels:
-        down = _down(level, (float(low), float(high)), frame)
-        marks.append(f'<line class="grid" x1="{left}" x2="{right}" y1="{_number(down)}" y2="{_number(down)}"/>'
-                     f'<text class="tick" x="{_number(frame.side + frame.left - TICK_GAP)}" '
-                     f'y="{_number(down + TEXT_DROP)}">{text(format_value(level, unit))}</text>')
+        down, label = _down(level, (float(low), float(high)), frame), format_value(level, unit)
+        marks.append(f'<line class="grid" x1="{left}" x2="{right}" y1="{_number(down)}" y2="{_number(down)}"/>')
+        # Review CR-4: close values can round to the same words; the same value at two heights reads as a
+        # broken scale, so each is printed once, at the lowest level that has it. The level lines all stay.
+        if label in printed:
+            continue
+        printed.append(label)
+        marks.append(f'<text class="tick" x="{_number(frame.side + frame.left - TICK_GAP)}" '
+                     f'y="{_number(down + TEXT_DROP)}">{text(label)}</text>')
     for index, point in enumerate(points):
         marks.append(f'<text class="month" x="{_number(_across(index, len(points), frame))}" '
                      f'y="{_number(frame.height - TEXT_DROP)}">{text(_axis_month(index, point.month))}</text>')

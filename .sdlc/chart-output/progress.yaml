@@ -108,7 +108,12 @@ phases:
       push_approved: false
       approval: { by: user, verbatim: "Approve, no push", waves: "4 waves of one task each, in order" }
   verify:
-    status: pending
+    status: completed
+    completed_at: 2026-12-19
+    run: verify/run-1/report.md
+    commit: c3297e4
+    result: "passed; suite 1744 passed; offline command exit 0 for three dates; browser checks with real input"
+    findings: ["V-1 (minor): the Trend pop-up's axis text is about 6 px tall at 375 px wide; not fixed, the user's call"]
     definition_of_done:
       source: ".sdlc/definition-of-done.yaml phases.verify, chosen by the user on 2026-12-19"
       lines:
@@ -116,7 +121,24 @@ phases:
         - The feature's main command passes an offline run from the command line.
         - A real-model run (by the user) is required only where the feature changes what the model sees or how its answer is judged.
   review:
-    status: pending
+    status: awaiting_user
+    started_at: 2026-12-19
+    reviewed_at: 2026-12-19
+    artifact: review-code.md
+    verdict: request_changes
+    findings: { critical: 0, major: 1, minor: 6, nit: 3 }
+    mutation_check: "18 of 20 caught; the 2 that survived are in dashboard_charts.js, which has no automated behaviour test"
+    open: ["CR-5 (minor): pop-up axis text is small at 375 px; the user's decision", "CR-6 (minor): reading line is not announced to screen readers; the user's decision", "CR-7 (minor): no automated test of the chart script's pointer and key logic; the user's decision", "CR-8 to CR-10 (nit): not fixed"]
+    fix_round:
+      approved: { by: user, verbatim: "Yes", to: "Fix the architecture rows, the extreme-value check, the recorded request and the repeated axis label, and commit the records with it" }
+      fixed: [CR-1, CR-2, CR-3, CR-4]
+      suite: "1761 passed (17 new tests), orchestrator's own full run"
+      arbiter: "inside; no existing assertion changed; no hard stop or invariant touched"
+      notes:
+        - "A trend value of 1e15 or more is now a failed trend (TOO_LARGE in dashboard_trends.py)."
+        - "A hand-built Trend with no request shows an empty Request block; built trends always carry one."
+      not_done: "no second review pass on the fixes; no browser re-check"
+    reviewer: "subagent on a different model (opus)"
     definition_of_done:
       source: ".sdlc/definition-of-done.yaml phases.review, chosen by the user on 2026-12-19"
       lines:
@@ -126,6 +148,8 @@ phases:
 feature_profile:
   ai_driven: false
 unattended:
+  ended_at: "2026-12-19T04:25"
+  ended_because: "reached review; one major finding needs the user"
   started_at: "2026-12-19T00:50"
   until: review
   handoff_check: ready
