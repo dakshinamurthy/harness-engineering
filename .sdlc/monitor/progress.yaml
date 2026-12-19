@@ -112,7 +112,8 @@ phases:
     status: in_progress
     started_at: 2026-12-19
     tasks:
-      T-001: { status: completed, suite: "1794 passed", arbiter: edge }
+      T-001: { status: completed, commit: 76a9181, suite: "1794 passed", arbiter: edge }
+      T-002: { status: completed, suite: "1836 passed", arbiter: edge }
 stacks_in_scope: [backend]
 autonomy_log:
   - id: A-1
@@ -122,3 +123,16 @@ autonomy_log:
     reasons: "inside T-001 apart from one ticked criterion (exit 2 on a bad config) with no test; unticked and moved to T-002"
     carried_to_T-002: ["test exit 2 on a bad harness.toml and metrics.toml", "_share in monitor_rows.py divides by a missing or zero previous whole value: stop with exit 1 (P-10 c, d)", "a NaN on save raises ValueError uncaught", "E2E-201's patch of harness.monitor.load_config guards nothing until T-006 imports it; keep it"]
     suite: "1794 passed (orchestrator's run)"
+  - id: A-2
+    task: T-002
+    ruling: edge
+    goal: G-1
+    reasons: "inside T-002 and the four items carried from A-1; one defect fixed before commit; two rules of the builder's own recorded below"
+    fixed_before_commit: "a 400-digit integer threshold in [monitor] raised OverflowError (math.isfinite); the range is now compared first; two TC-SEC-202 rows added, seen failing first (orchestrator)"
+    builder_rules_recorded:
+      - "P-10 addendum: a slice is skipped, not a stop, when its whole metric had no amount or zero the month before (harness/monitor_rows.py _share); such slices are not counted"
+    carried:
+      - "T-006: the slice value is cleaned and cut to 80 characters when the row is made (monitor_rows _cleaned), but SA-1 and P-10 f decide sending on the raw value; carry the raw value to the question builder without saving it, or gate before cleaning. Two raw values can clean to the same text."
+      - "T-003: owns TC-SEC-205 in full (read-back before replace, no temp file left, earlier file kept)."
+      - "minor: in monitor._find_and_save the curated file is found before [monitor] is read, so a bad table plus no lake gives exit 1, not 2; fix the comment or the order when monitor.py is next touched"
+    suite: "1836 passed (orchestrator's run, after the fix)"

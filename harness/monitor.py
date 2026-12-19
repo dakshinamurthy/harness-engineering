@@ -19,7 +19,7 @@ from harness.lake import LakeError, curated_file, parse_as_of
 from harness.metrics import load_metrics
 from harness.monitor_file import MonitorFileError, save
 from harness.monitor_rows import Found, find_rows
-from harness.monitor_settings import MonitorSettings
+from harness.monitor_settings import load_monitor_settings
 from harness.monitor_shape import Month, Row, Saved
 from harness.sql_runner import QueryRejected
 
@@ -54,7 +54,8 @@ def _find_and_save(version: AgentVersion, args) -> tuple[Path, Found, Period]:
     as_of = parse_as_of(args.as_of) if args.as_of else None
     curated, as_of = curated_file(settings.lake_root, as_of)
     metrics = load_metrics(settings.root / "metrics.toml")
-    monitor_settings = MonitorSettings()
+    # Read before the curated file is opened: a bad [monitor] table is exit 2 with nothing saved (SA-7).
+    monitor_settings = load_monitor_settings(settings.root / "dashboard.toml")
     period = last_complete_month(as_of)
     con = sql_runner.connect(curated)
     try:
@@ -69,7 +70,16 @@ def _find_and_save(version: AgentVersion, args) -> tuple[Path, Found, Period]:
         previous=Month(period.previous_start.isoformat(), period.previous_end.isoformat(), period.previous_label),
         lake=_lake_stamp(curated), settings=monitor_settings.as_record(), agent=version.name,
         candidates=found.candidates, new_values_left_out=found.new_values_left_out, rows=tuple(found.rows))
-    return save(settings.root, as_of, saved), found, period
+    return _save(settings.root, as_of, saved), found, period
+
+
+def _save(root: Path, as_of, saved: Saved) -> Path:
+    try:
+        return save(root, as_of, saved)
+    except ValueError as error:
+        # SA-4: json refuses a number that is not finite (allow_nan=False); the earlier file stays as it was.
+        raise MonitorFileError(f"the rows hold a number the saved file cannot hold ({error}); "
+                               "nothing was saved") from None
 
 
 def _lake_stamp(curated: Path) -> dict:

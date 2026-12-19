@@ -28,9 +28,9 @@ How the data agent harness fits together, as the metric-layer design leaves it (
 | `harness/dashboard_page.py` (with `dashboard_page.css`, `dashboard_page.js`) | Renders the document, the header and the cards as one HTML page with a content security policy, and writes it to `dashboards/` | metrics, dashboard, dashboard_dialogs, dashboard_panel, dashboard_trends, dashboard_charts |
 | `harness/dashboard_dialogs.py` | The Query and Trend pop-ups of each tile (the SQL and parameters as recorded), and the one function that escapes every value entering the page | sql_runner, dashboard |
 | `harness/dashboard_panel.py` | The Configure panel: a Show switch per tile and the prepared `[[tile]]` lines to paste into `dashboard.toml` | metrics, dashboard, dashboard_tiles, dashboard_dialogs |
-| `harness/monitor_settings.py` | The monitor's six settings and their defaults (ADR 0008) | — |
+| `harness/monitor_settings.py` | The monitor's six settings, their defaults and ranges; reads the `[monitor]` table of `dashboard.toml` (ADR 0008) | config, dashboard_tiles, metric_data |
 | `harness/monitor_shape.py` | The monitor's records: a row, its "why" and the saved file, with their JSON form | — |
-| `harness/monitor_rows.py` | Finds what moved last month, whole and by each slice value, through the `run` it is given; weighs, cuts and orders the rows; writes no query (ADR 0005, ADR 0008) | metrics, dashboard_periods, monitor_settings, monitor_shape |
+| `harness/monitor_rows.py` | Finds what moved last month, whole and by each slice value, through the `run` it is given; weighs, cuts and orders the rows; writes no query (ADR 0005, ADR 0008) | metrics, sql_runner, dashboard_periods, monitor_settings, monitor_shape |
 | `harness/monitor_file.py` | Saves the rows for an as-of date to `monitor/` through a temporary file (ADR 0007) | monitor_shape |
 | `harness/monitor.py` | The monitor command: settings without a model profile, the curated file, the rows, the save, the printed lines | app, config, lake, metrics, metric_query, sql_runner, dashboard_periods, monitor_settings, monitor_shape, monitor_rows, monitor_file |
 | `harness/config.py`, `models.py`, `model_retry.py`, `trace.py` | Settings, model adapters, retries, trace log | — |
@@ -43,7 +43,7 @@ How the data agent harness fits together, as the metric-layer design leaves it (
 - `data/warehouse.duckdb` — old warehouse, kept, not read by the agent.
 - `metrics.toml` — metric definitions (ADR 0002).
 - `evals/results/`, `runs/` — scorecards and traces.
-- `dashboard.toml` — optional; the dashboard's extra, changed and switched-off tiles; read only by the dashboard (dashboard_tiles.py).
+- `dashboard.toml` — optional; the dashboard's extra, changed and switched-off tiles, read only by the dashboard (dashboard_tiles.py); and the `[monitor]` table of the monitor's settings, read only by `monitor` (monitor_settings.py).
 - `dashboards/` — one built page per as-of date, `as_of=YYYY-MM-DD.html`; written only by the `dashboard` command (dashboard_page.py); ignored by git.
 - `monitor/` — the monitor's rows, one file per as-of date, `as_of=YYYY-MM-DD.json`; written only by the `monitor` command (monitor_file.py); ignored by git.
 

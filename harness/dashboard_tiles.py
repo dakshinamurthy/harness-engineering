@@ -122,19 +122,27 @@ def _automatic_title(metric_name: str) -> str:
     return metric_name.replace("_", " ").capitalize()
 
 
-def _entries(path: Path) -> list[dict]:
-    """The [[tile]] entries as written. Every other top-level table is left alone (the monitor's, later)."""
+def read_toml(path: Path) -> dict:
+    """dashboard.toml as TOML, read with a size cap; ConfigError as one printable line when it cannot be.
+
+    Public so the monitor reads its `[monitor]` table under the same rules (monitor P-5, SA-7).
+    """
     try:
         with path.open("rb") as file:
             # SA-5: one byte past the cap is enough to know, and no more is ever held.
             content = file.read(MAX_FILE_BYTES + 1)
         if len(content) > MAX_FILE_BYTES:
             raise ConfigError(f"{path.name} at {path} is larger than {MAX_FILE_BYTES // 1024} KB.")
-        entries = tomllib.loads(content.decode("utf-8")).get("tile", [])
+        return tomllib.loads(content.decode("utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
         # One printable line, as for harness.toml: the text goes to the terminal (security review F-4).
         line = f"{path.name} at {path} cannot be read: {error}"
         raise ConfigError("".join(character if character.isprintable() else " " for character in line)) from None
+
+
+def _entries(path: Path) -> list[dict]:
+    """The [[tile]] entries as written. Every other top-level table is left alone (the monitor reads its own)."""
+    entries = read_toml(path).get("tile", [])
     if type(entries) is not list or any(type(entry) is not dict for entry in entries):
         raise ConfigError(f"{path.name} at {path}: tile must be a list of tables, each written as [[tile]].")
     return entries

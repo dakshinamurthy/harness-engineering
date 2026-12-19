@@ -54,7 +54,7 @@ graph LR
 | ID | Title | Blocked by | Wave | Size | Stack | Status |
 |----|-------|-----------|------|------|-------|--------|
 | T-001 | `monitor --no-explain` finds the ten rows that weigh most and saves them, with no model or key | None | 1 | M | backend | done |
-| T-002 | The `[monitor]` settings are read and checked; vanished, new and too-small values and an incomplete month are handled | T-001 | 2 | S | backend | pending |
+| T-002 | The `[monitor]` settings are read and checked; vanished, new and too-small values and an incomplete month are handled | T-001 | 2 | S | backend | done |
 | T-003 | The saved file is read only through shape checks, and is never written in a form its reader refuses | T-002 | 3 | S | backend | pending |
 | T-004 | The dashboard shows the "What moved" card in its five states, without a model | T-003 | 4 | M | backend | pending |
 | T-005 | Moved tiles come first with their mark; a row shows its tile and a tile shows its rows | T-004 | 5 | M | backend | pending |
@@ -183,7 +183,7 @@ Each new row's "may depend on" lists the `harness` modules the file really impor
 - [x] Every saved number equals `direct`'s at 2026-04-15, 2026-04-30 and 2026-05-14 (TC-202). As of 2026-04-15 exactly ten rows are kept, no metric with more than three.
 - [x] The file is written as the page is: the path from a `date` object, a `monitor` folder that is a link or a file refused, `mkstemp` in that folder, `os.replace`, owner-only, `allow_nan=False` (SA-4). It records the curated file's name, size and modified time (D-11).
 - [x] A refused or failed request while finding rows is exit 1 with nothing saved. No curated file is exit 1 naming `init-lake`.
-- [ ] A bad `harness.toml` or `metrics.toml` is exit 2. Coded (`harness/monitor.py:34`) but untested; the test moves to T-002 (arbiter, T-001).
+- [x] A bad `harness.toml` or `metrics.toml` is exit 2. Coded (`harness/monitor.py:34`); tested in T-002 (arbiter, T-001): `tests/test_monitor_settings.py::test_a_bad_harness_or_metrics_file_is_exit_2`.
 - [x] `.gitignore` gains the line `/monitor/` (SA-8).
 - [x] `tests/monitor_support.py` builds the 2026-04-15 lake in its own folder, once per test run; `tests/conftest.py` is not edited (P-11).
 - [x] E-8 is the only edit to an existing test. The whole suite is green; CK-23 and CK-25 hold.
@@ -207,7 +207,7 @@ Each new row's "may depend on" lists the `harness` modules the file really impor
 | Field | Value |
 |:------|:------|
 | **Blocked by** | T-001 |
-| **Status** | pending |
+| **Status** | done |
 | **Size** | S |
 | **Stack** | backend |
 | **Test cases (written first)** | E2E-204, TC-211 to TC-218, TC-SEC-202 |
@@ -222,13 +222,17 @@ Each new row's "may depend on" lists the `harness` modules the file really impor
 **What it delivers:** the six numbers can be set in an optional `[monitor]` table of `dashboard.toml`; a mistyped one stops the command and names its key. A value that fell to nothing is a row at -100%; a new one is counted; a small one is skipped. A month that is not complete in the data stops the command.
 
 **Acceptance criteria:**
-- [ ] `dashboard_tiles.read_toml(path)` is the bounded, one-line-error read that `_entries` already does, made public; `_entries` calls it and the existing tile tests pass unedited (P-5).
-- [ ] Counts must be `type(x) is int`; thresholds `int` or `float`, never `bool`, and finite; each within its range. An unknown key is echoed through `metric_data.show`. Any problem is a `ConfigError` naming the key: exit 2, nothing saved (SA-7).
-- [ ] The dashboard does not read the table: a bad `[monitor]` table cannot stop a page build (TC-212).
-- [ ] The size rule, the vanished row, the new value and the ratio's vanished value behave as P-10 says, proven on the small hand-built lake with expected numbers from `direct`.
-- [ ] A request that comes back with the metric layer's incomplete-period warning stops the command: exit 1, the sentence, nothing saved. A month before the first day of data stops it the same way with the metric layer's refusal (P-10).
-- [ ] A slice value that is not printable text of at most 80 characters is saved cleaned and cut; its row keeps its numbers (P-10).
-- [ ] No edit to an existing test. The whole suite is green; CK-23 and CK-25 hold.
+- [x] `dashboard_tiles.read_toml(path)` is the bounded, one-line-error read that `_entries` already does, made public; `_entries` calls it and the existing tile tests pass unedited (P-5).
+- [x] Counts must be `type(x) is int`; thresholds `int` or `float`, never `bool`, and finite; each within its range. An unknown key is echoed through `metric_data.show`. Any problem is a `ConfigError` naming the key: exit 2, nothing saved (SA-7).
+- [x] The dashboard does not read the table: a bad `[monitor]` table cannot stop a page build (TC-212).
+- [x] The size rule, the vanished row, the new value and the ratio's vanished value behave as P-10 says, proven on the small hand-built lake with expected numbers from `direct`.
+- [x] A request that comes back with the metric layer's incomplete-period warning stops the command: exit 1, the sentence, nothing saved. A month before the first day of data stops it the same way with the metric layer's refusal (P-10).
+- [x] A slice value that is not printable text of at most 80 characters is saved cleaned and cut; its row keeps its numbers (P-10).
+- [x] No edit to an existing test. The whole suite is green; CK-23 and CK-25 hold.
+
+**Files changed:** `harness/monitor_settings.py`, `harness/monitor_rows.py`, `harness/monitor.py`, `harness/dashboard_tiles.py` (`read_toml` only), `docs/architecture.md` (the `dashboard.toml` data-store line; the `monitor_settings` and `monitor_rows` rows' "may depend on"); `tests/monitor_support.py`, `tests/test_monitor_rows.py`, `tests/test_monitor_settings.py` (new).
+
+**Build notes:** the incomplete-period warning is raised in `monitor_rows._months` as `QueryRejected` with the metric layer's sentence, so the command's existing exit-1 path prints it. A month before the first day of data was already refused by `run_metric` (TC-217 passed on T-001's code; it pins the behaviour). Carried from T-001 (arbiter A-1): (1) exit 2 for a bad `harness.toml`/`metrics.toml` is tested; (2) `_share` returns None when the whole metric has no amount or zero the month before, and the slice is skipped (no share, no weight); (3) a non-finite number reaching `save` is turned into `MonitorFileError` in `monitor._save`: exit 1, one line, nothing saved (TC-SEC-205 in T-003 still owns the full case); (4) E2E-201's patch of `harness.monitor.load_config` is kept. The slice value is cleaned and cut when the row is made, so `Row.value_of_slice` holds the cleaned text; T-006's "decided on the value as the data holds it" (P-10 f) needs the raw value carried again at that point. The architecture rows of `monitor_settings` and `monitor_rows` were brought in line with their real imports (both within the plan's "may depend on" table).
 
 **Must not touch:** `harness/dashboard.py`; `dashboard_tiles.py` beyond `read_toml`; `metric_data.py`.
 

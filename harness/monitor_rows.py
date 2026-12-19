@@ -12,6 +12,10 @@ from harness.dashboard_periods import Period
 from harness.metrics import Metric
 from harness.monitor_settings import MonitorSettings
 from harness.monitor_shape import Row
+from harness.sql_runner import QueryRejected
+
+# P-10 f: a slice value is saved as printable text of at most this many characters.
+MAX_VALUE_CHARACTERS = 80
 
 
 @dataclass(frozen=True)
@@ -50,6 +54,9 @@ def _months(run: Callable, metric: Metric, slice_name: str, period: Period) -> M
     if slice_name:
         request["slice_by"] = [slice_name]
     result = run(request)
+    if result.warnings:
+        # P-10 c: a month the data does not yet hold in full would show a fall that is only late arrivals.
+        raise QueryRejected(result.warnings[0])
     values = {}
     for row in result.rows:
         named = dict(zip(result.columns, row))
@@ -73,19 +80,28 @@ def _candidates(months: Months, whole_previous, settings: MonitorSettings) -> tu
             # P-10 a: a ratio's value that fell to nothing is carried by its base metrics' rows.
             continue
         share = _share(months, pair["previous"], whole_previous)
+        if share is None:
+            # The whole metric had no amount the month before (its slices cancel out): no share, so no weight.
+            continue
         row = _row(months, value_of_slice, pair, share)
         if _passes(row, months.metric, settings):
             rows.append(row)
     return rows, new
 
 
-def _share(months: Months, previous: dict, whole_previous) -> float:
-    """1 for a whole metric; else the value's amount the month before over the whole metric's (D-4, D-5)."""
+def _share(months: Months, previous: dict, whole_previous) -> float | None:
+    """1 for a whole metric; else the value's amount the month before over the whole metric's (D-4, D-5).
+
+    None when the whole metric has no amount, or zero, the month before: a share of nothing is undefined.
+    """
     if not months.slice:
         return 1
     # P-9: a ratio is weighed by the amount it is divided by, which its own request already returns.
     part = "denominator" if months.metric.is_ratio else "value"
-    return previous[part] / whole_previous[part]
+    whole = (whole_previous or {}).get(part)
+    if not whole:
+        return None
+    return previous[part] / whole
 
 
 def _row(months: Months, value_of_slice: str, pair: dict, share: float) -> Row:
@@ -96,9 +112,17 @@ def _row(months: Months, value_of_slice: str, pair: dict, share: float) -> Row:
     percent_change = 100 * change / previous
     # D-4: a metric in percent moves by points; any other by its percent change.
     size = abs(change) if metric.unit == "percent" else abs(percent_change)
-    return Row(metric=metric.name, unit=metric.unit, slice=months.slice, value_of_slice=value_of_slice,
+    return Row(metric=metric.name, unit=metric.unit, slice=months.slice, value_of_slice=_cleaned(value_of_slice),
                value=value, previous_value=previous, change=change, percent_change=percent_change,
                share=share, weight=size * share)
+
+
+def _cleaned(value_of_slice):
+    """P-10 f: printable and cut, so the saved file and the printed line hold plain text; the numbers are kept."""
+    if not isinstance(value_of_slice, str):
+        return value_of_slice
+    printable = "".join(character if character.isprintable() else " " for character in value_of_slice)
+    return printable[:MAX_VALUE_CHARACTERS]
 
 
 def _passes(row: Row, metric: Metric, settings: MonitorSettings) -> bool:
