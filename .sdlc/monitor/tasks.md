@@ -57,7 +57,7 @@ graph LR
 | T-002 | The `[monitor]` settings are read and checked; vanished, new and too-small values and an incomplete month are handled | T-001 | 2 | S | backend | done |
 | T-003 | The saved file is read only through shape checks, and is never written in a form its reader refuses | T-002 | 3 | S | backend | done |
 | T-004 | The dashboard shows the "What moved" card in its five states, without a model | T-003 | 4 | M | backend | done |
-| T-005 | Moved tiles come first with their mark; a row shows its tile and a tile shows its rows | T-004 | 5 | M | backend | pending |
+| T-005 | Moved tiles come first with their mark; a row shows its tile and a tile shows its rows | T-004 | 5 | M | backend | done |
 | T-006 | The PydanticAI agent explains the first five rows; a row with no answer keeps its place | T-005 | 6 | M | backend | pending |
 | T-007 | `monitor --golden FILE` records each golden answer; the README and the architecture map describe the feature | T-006 | 7 | M | backend | pending |
 
@@ -330,7 +330,7 @@ Each new row's "may depend on" lists the `harness` modules the file really impor
 | Field | Value |
 |:------|:------|
 | **Blocked by** | T-004 |
-| **Status** | pending |
+| **Status** | done |
 | **Size** | M |
 | **Stack** | backend |
 | **Test cases (written first)** | E2E-207, TC-241 to TC-247, TC-SEC-208 |
@@ -345,13 +345,13 @@ Each new row's "may depend on" lists the `harness` modules the file really impor
 **What it delivers:** tiles whose metric has a row come first, by their metric's heaviest row, each marked "moved" with a button "N rows in What moved". Each row ends with an icon button named "Show tile: <title>". Pressing either highlights the target and moves focus to it.
 
 **Acceptance criteria:**
-- [ ] `dashboard_moved.moved_first(dashboard, moved, metrics)` reorders the results after the build; with no rows it returns them exactly as `rank_results` gave them (D-20).
-- [ ] Numbers follow P-7: a tile that has a number today keeps having one; numbers are counted again in the final order over shown tiles; "largest change" is written only on a first tile that is not moved. `renumber` in `dashboard_page.js` holds the same rule; nothing else in that file changes.
-- [ ] Every tile of a moved metric gets the class `moved-tile`, the mark and the rows button; a row's icon points at the first shown tile of its metric and is not written when there is none (D-19).
-- [ ] The controls are buttons. Row ids are `m1`, `m2`, … from position; `data-tile` and `data-rows` hold only ids the build made. `tabindex="-1"` is written only on an element a control points at (SA-2, P-6).
-- [ ] `dashboard_moved.js` finds elements with `getElementById`, changes `classList`, calls `focus()`, reads the two id attributes and nothing else. It declares no top-level name the other two files declare, and it never holds the text `style.` (the existing block test counts it).
-- [ ] The build joins the three script files with single line breaks into the page's one block and hashes the block as placed (SA-2).
-- [ ] E-1, E-3 and E-4 are the only edits to existing tests. The whole suite is green; CK-23 and CK-25 hold.
+- [x] `dashboard_moved.moved_first(dashboard, moved)` reorders the results after the build; with no rows it returns them exactly as `rank_results` gave them (D-20).
+- [x] Numbers follow P-7: a tile that has a number today keeps having one; numbers are counted again in the final order over shown tiles; "largest change" is written only on a first tile that is not moved. `renumber` in `dashboard_page.js` holds the same rule; nothing else in that file changes.
+- [x] Every tile of a moved metric gets the class `moved-tile`, the mark and the rows button; a row's icon points at the first shown tile of its metric and is not written when there is none (D-19).
+- [x] The controls are buttons. Row ids are `m1`, `m2`, … from position; `data-tile` and `data-rows` hold only ids the build made. `tabindex="-1"` is written only on an element a control points at (SA-2, P-6).
+- [x] `dashboard_moved.js` finds elements with `getElementById`, changes `classList`, calls `focus()`, reads the two id attributes and nothing else. It declares no top-level name the other two files declare, and it never holds the text `style.` (the existing block test counts it).
+- [x] The build joins the three script files with single line breaks into the page's one block and hashes the block as placed (SA-2).
+- [x] E-1, E-3 and E-4 are the only edits to existing tests. The whole suite is green; CK-23 and CK-25 hold.
 
 **Must not touch:** `harness/dashboard.py`; `dashboard_charts.js`; `dashboard_page.js` beyond `renumber`'s condition.
 
@@ -361,6 +361,10 @@ Each new row's "may depend on" lists the `harness` modules the file really impor
 - `harness/dashboard_moved.js` - new
 - `harness/dashboard_page.py` - `_card`, `_head`, `_rank`
 - `harness/dashboard_page.js`, `harness/dashboard_page.css`
+
+**Files changed:** `harness/dashboard_moved.js` (new, 34 lines); `harness/dashboard_moved.py` (`moved_first`, `pointers`, `tile_mark`, `Pointers`, `TileMark`; 150 lines); `harness/dashboard_moved_card.py` (the show-tile icon in `td.pick`, `tabindex="-1"` on `#moved` when a rows button points at it; 193 lines); `harness/dashboard_page.py` (the third script file, a tile's mark through `_card`, P-7 in `_rank`; 268 lines); `harness/dashboard_page.js` (`renumber`'s condition only; 229 lines); `harness/dashboard_page.css` (additions only); `harness/__main__.py` (`_build_dashboard_page` calls `moved_first`; 258 lines); `docs/architecture.md` (the `dashboard_moved.py` row's "may depend on" gains `dashboard`, `dashboard_dialogs`, as TC-237 requires); `tests/test_dashboard_moved_order.py`, `tests/test_dashboard_moved_script.py` (new); `tests/test_dashboard_moved.py` (A-4 carry and the T-004 interim assertions, see below); `tests/test_dashboard_security.py` (E-1), `tests/test_dashboard_page.py` (E-3), `tests/test_dashboard_chart_script.py` (E-4).
+
+**Build notes:** `moved_first(dashboard, moved)` takes two parameters, not three: `metrics` would be unused (the order needs only each moved metric's heaviest saved row, and the numbers follow `rank`). Stale rows also put their tiles first, since the card shows them. `pointers` gives each moved metric its row ids (`m1 m4`) and the id and title of its first shown tile; `tile_mark` gives a moved tile the class `moved-tile`, `<span class="moved-mark">moved</span>` before the rank, the rows button first in the body, and `tabindex="-1"` only when it is the tile an icon points at. The `#moved` card gets `tabindex="-1"` only when some tile has a rows button. The show-tile label is the pointed tile's own title (TC-244), not `_title` of the Metric column, which looks a tile up by key: the two differ only when the key tile is switched off and another tile of the metric is shown. The table's last header already read "Tile". The script clears the last highlight on the next press (the prototype keeps one pick at a time; it clears nothing on Escape). Test-file edits outside E-1, E-3, E-4, all in this feature's own `tests/test_dashboard_moved.py`: the `refused` fixture drops the two `ask` patches, which guarded nothing (A-4); TC-231 expects `tabindex="-1"` on the card in the two states with rows; TC-236 checks `class="card moved"` exactly (the design's rejected class; a tile's `card moved-tile` contains the old prefix), keeps "no `tabindex="-1"`" for a page with no rows button, as the test plan words it, and drops the T-004 "`td.pick` is empty" assertion; TC-SEC-206 allows `data-tile` and `data-rows`, as the test plan names. Not done: the architecture row of `dashboard_page.py` was not given `dashboard_moved.js`, because the existing `tests/test_dashboard_chart_script.py:297` and the T-004 TC-237 match that row's name exactly and neither edit is in E-1 to E-8.
 
 ### T-006: The PydanticAI agent explains the first five rows; a row with no answer keeps its place
 

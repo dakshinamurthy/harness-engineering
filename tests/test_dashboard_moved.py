@@ -27,6 +27,7 @@ from harness.monitor_shape import Why
 from harness.sql_runner import connect
 from tests.dashboard_support import HOSTILE, MAY_14, METRICS, REPO, built_page, read_page, run_command, run_harness
 from tests.monitor_support import APRIL_15, april_15_lake, month_values, monitor_project  # noqa: F401
+from tests import test_dashboard_security as security
 from tests.test_dashboard_security import assert_only_the_templates_markup
 from tests.test_monitor_file import EXPECTED, row, saved
 
@@ -139,10 +140,14 @@ def refusing(called: list, name: str):
 
 @pytest.fixture
 def refused(monkeypatch):
-    """`ask` of both versions, load_config, the model, the session and sockets refuse; returns what was called."""
+    """load_config, the model, the session and sockets refuse; returns what was called.
+
+    No patch of `ask`: the AgentVersion objects hold the original functions, so a patch of the module's name
+    would guard nothing (monitor T-005, A-4). Any `ask` reaches open_session or open_model, which refuse.
+    """
     called = []
-    for target in ("harness.__main__.load_config", "harness.config.load_config", "harness.app.ask",
-                   "pydantic_agent.app.ask", "harness.app.open_session", "pydantic_agent.app.open_model"):
+    for target in ("harness.__main__.load_config", "harness.config.load_config", "harness.app.open_session",
+                   "pydantic_agent.app.open_model"):
         monkeypatch.setattr(target, refusing(called, target))
     monkeypatch.setattr("harness.monitor.load_config", refusing(called, "monitor load_config"), raising=False)
     monkeypatch.setattr(socket, "socket", refusing(called, "socket.socket"))
@@ -255,7 +260,10 @@ def test_tc231_each_state_has_its_words_and_leaves_every_tile_as_it_was(status):
     moved, words = FIVE_STATES[status]
     html = page(moved)
     card = card_of(html)
-    assert card.attributes == {"class": "moved", "id": "moved", "data-status": status, "aria-label": "What moved"}
+    # T-005 (P-6): with rows, a tile's rows button points at the card, so focus can be moved to it.
+    focus = {"tabindex": "-1"} if status in ("rows", "stale") else {}
+    assert card.attributes == {"class": "moved", "id": "moved", "data-status": status, "aria-label": "What moved",
+                               **focus}
     assert card.parts["moved-title"] == ["What moved"]
     whole = " ".join(text_of(html).split())
     for word in words:
@@ -432,11 +440,14 @@ def test_tc235_with_nothing_explained_the_note_says_no_row_was_sent():
 def test_tc236_the_card_sits_between_the_panel_and_the_grid_and_is_no_tile(moved):
     html = page(moved)
     assert html.index('id="configure"') < html.index('<section class="moved"') < html.index('<div class="grid">')
-    assert 'class="card moved' not in html and 'tabindex="-1"' not in html
+    # The design's rejected `class="card moved"`; a moved tile's own "card moved-tile" (T-005) is a tile.
+    assert 'class="card moved"' not in html
+    # P-6: tabindex="-1" only where a control points (T-005); with no rows button on the page there is none.
+    if 'class="rows"' not in html:
+        assert 'tabindex="-1"' not in html
     built = read_page(html)
     assert built.tiles == read_page(page()).tiles
     assert built.texts["built"] == read_page(page()).texts["built"]
-    assert card_of(html).parts.get("pick", [""]) == [""] * len(card_of(html).parts.get("pick", [""]))
 
 
 # TC-237 (design "Architecture changes", P-4)
@@ -476,11 +487,13 @@ def dashboard_moved_record(rows) -> dict:
 
 
 @pytest.mark.parametrize("text", HOSTILE)
-def test_tc_sec206_hostile_text_in_a_saved_file_is_shown_as_text(tmp_path, text):
+def test_tc_sec206_hostile_text_in_a_saved_file_is_shown_as_text(tmp_path, text, monkeypatch):
     plant_file(tmp_path, hostile_record(text))
     moved = read_moved(tmp_path, tmp_path / "missing.duckdb", APRIL_15, METRICS)
     html = page(moved)
     assert moved.state in (dashboard_moved.ROWS, dashboard_moved.STALE)
+    # test-plan TC-SEC-206: the allow-list plus the two pointers of T-005, named here.
+    monkeypatch.setattr(security, "ALLOWED_ATTRIBUTES", security.ALLOWED_ATTRIBUTES | {"data-tile", "data-rows"})
     assert_only_the_templates_markup(html)
     card = card_of(html)
     assert card.rows["m1"]["where"] == [f"country = {text[:80]}"]

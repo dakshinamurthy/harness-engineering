@@ -180,9 +180,23 @@ dialog table.points td + td, dialog table.points th + th { text-align: right; }
 .moved td.where { min-width: 9rem; overflow-wrap: break-word; }
 .moved td.amount { text-align: right; white-space: nowrap; }
 .moved td.moved-change { white-space: nowrap; }
-.moved td.why { min-width: 13rem; overflow-wrap: anywhere; }
+.moved td.why { min-width: 12rem; overflow-wrap: anywhere; }
 .why-text, .why-status { margin: 0; }
 .why-status { color: var(--ui-muted); }
 .why-status strong { color: var(--ui-text); }
 .caveats { margin: 0.25rem 0 0; padding-left: 1.125rem; color: var(--ui-muted); }
 .moved .by { margin: 0.25rem 0 0; color: var(--ui-muted); font-size: 0.8125rem; }
+/* monitor T-005: a moved tile's mark and rows button, a row's show-tile icon, and the highlight a press leaves
+   on its target (D-19, D-21, UF-222). Only the kit's colours already named above are used. */
+.moved-tile .band .moved-mark { margin-left: auto; padding-left: 0.5rem; color: var(--ui-green); font-size: 0.875rem;
+  font-weight: 600; white-space: nowrap; }
+.moved-tile .band .moved-mark + .rank { margin-left: 0; }
+button.rows { margin: 0 0 0.5rem; }
+td.pick { width: 44px; padding-top: 0.25rem; padding-bottom: 0.25rem; }
+button.show-tile { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 32px;
+  padding: 0; color: #000; background: none; border: 0; border-radius: var(--ui-radius); }
+button.show-tile:hover { background: var(--ui-hover); }
+button.show-tile svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
+  stroke-linejoin: round; pointer-events: none; }
+.card.highlight { outline: 3px solid var(--ui-green); outline-offset: 2px; }
+.moved tr.highlight th, .moved tr.highlight td { background: var(--ui-green-tint); }

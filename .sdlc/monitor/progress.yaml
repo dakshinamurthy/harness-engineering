@@ -115,7 +115,8 @@ phases:
       T-001: { status: completed, commit: 76a9181, suite: "1794 passed", arbiter: edge }
       T-002: { status: completed, commit: 30b6592, suite: "1836 passed", arbiter: edge }
       T-003: { status: completed, commit: 51291c7, suite: "1932 passed", arbiter: edge }
-      T-004: { status: completed, suite: "1990 passed", arbiter: inside }
+      T-004: { status: completed, commit: 36757d0, suite: "1990 passed", arbiter: inside }
+      T-005: { status: completed, suite: "2013 passed", arbiter: edge }
 stacks_in_scope: [backend]
 autonomy_log:
   - id: A-1
@@ -166,3 +167,21 @@ autonomy_log:
       - "T-006: confirm a not_explained row carries its reason in why.text, not reason_category"
       - "T-007: re-check the monitor_file architecture row"
     suite: "1990 passed (orchestrator's run)"
+  - id: A-5
+    task: T-005
+    ruling: edge
+    goal: G-3
+    reasons: "inside T-005 apart from planned updates to this feature's own T-004 tests, an edit to the dashboard_moved architecture row TC-237 requires, and a rule the plan is silent on (stale rows move tiles first)"
+    fixed_before_commit:
+      - "the card had tabindex=-1 when a row's metric had no tile, so nothing pointed at it (SA-2, P-6); test added and seen failing first (orchestrator)"
+      - "tasks.md criterion now names moved_first(dashboard, moved)"
+      - "the Why column min-width went to 12rem so the table fits 1024 px with the Tile column (browser check)"
+    browser_check: "moved tiles first and marked; show-tile focuses and highlights its tile; a rows button focuses the card and highlights the metric's rows; Tab reaches each new button with a 3 px focus ring; console clean"
+    for_the_user:
+      - "dashboard_moved.js is named nowhere in the architecture map: two existing tests match the dashboard_page.py row exactly. Name it on the dashboard_moved.py row (as the plan's table wrote it) or allow an E-9 edit?"
+      - "stale rows also move their tiles first (plan silent; spec O-4 open)"
+    carried:
+      - "T-007: the architecture map must name dashboard_moved.js; re-check the monitor_file row"
+      - "T-006: the raw slice value (A-2) and the not_explained reason in why.text (A-4) stay open; the refusing fixture needs real ask guarding once ask is imported"
+      - "optional: assert no tabindex in TC-236's no-rows states unconditionally; a switched-off tile's show-tile focus does nothing"
+    suite: "2013 passed (orchestrator's run, after the fix)"

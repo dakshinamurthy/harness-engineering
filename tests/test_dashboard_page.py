@@ -29,6 +29,8 @@ STYLES_FILE = REPO / "harness" / "dashboard_page.css"
 SCRIPT_FILE = REPO / "harness" / "dashboard_page.js"
 # chart-output E-2 (D-11, SA-1): the second script file, joined after the first in the page's one script block.
 CHART_SCRIPT_FILE = REPO / "harness" / "dashboard_charts.js"
+# monitor E-3 (D-21, SA-2): the third script file, joined after the chart script in the same block.
+MOVED_SCRIPT_FILE = REPO / "harness" / "dashboard_moved.js"
 # BA-10: the pop-up says its rows are rounded; the tile's number and the copied query are not.
 ROUNDED = "Values are rounded to 2 decimal places for display."
 SAMPLE = ('[[tile]]\nmetric = "net_revenue"\ntitle = "Net revenue, EMEA (see https://example.test)"\n'
@@ -324,7 +326,7 @@ def lf(path: Path) -> str:
 def test_the_page_carries_exactly_the_style_file_and_the_script_file(full_page):
     page = read_page(full_page)
     assert page.tags.count("style") == 1 and page.tags.count("script") == 1
-    assert page.styles == [lf(STYLES_FILE)] and page.scripts == [lf(SCRIPT_FILE) + "\n" + lf(CHART_SCRIPT_FILE)]
+    assert page.styles == [lf(STYLES_FILE)] and page.scripts == [lf(SCRIPT_FILE) + "\n" + lf(CHART_SCRIPT_FILE) + "\n" + lf(MOVED_SCRIPT_FILE)]
     assert ("script", {}) in page.head and ("style", {}) in page.head
     styles = page.styles[0]
     for value in ("#F7F8F5", "#DAEADF", "#23624F", "#202923", ":focus-visible"):

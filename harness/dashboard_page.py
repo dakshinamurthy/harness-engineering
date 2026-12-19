@@ -25,7 +25,7 @@ from harness.dashboard_charts import small_line, trend_body
 from harness.dashboard_dialogs import change_words, dialog, format_value, text, trend_dialog
 from harness.dashboard_panel import panel_lines
 from harness.dashboard_trends import DRAWN
-from harness.dashboard_moved import NO_FILE, Moved
+from harness.dashboard_moved import NO_FILE, Moved, TileMark, pointers, tile_mark
 from harness.dashboard_moved_card import card_lines
 from harness.metrics import Metric
 
@@ -33,6 +33,8 @@ STYLES_FILE = Path(__file__).with_name("dashboard_page.css")
 SCRIPT_FILE = Path(__file__).with_name("dashboard_page.js")
 # chart-output D-11: reading a point is a second file, because the first is near the 300-line limit.
 CHART_SCRIPT_FILE = Path(__file__).with_name("dashboard_charts.js")
+# monitor D-21: the highlight and the focus of the What moved controls are a third file, joined last.
+MOVED_SCRIPT_FILE = Path(__file__).with_name("dashboard_moved.js")
 FOLDER_NAME = "dashboards"
 # A state's note: its heading and its tone (R-008, PA-8). A `not_yet` tile's message is the whole note (PA-2).
 NOTES = {INCOMPLETE: ("Incomplete period", "warn"), REFUSED: ("No data for this period", "error"),
@@ -54,7 +56,8 @@ def render_page(dashboard: Dashboard, metrics: dict[str, Metric], version: str, 
     `moved` is the monitor's saved rows as the page sees them; with none given the card says no monitor ran
     (monitor P-2).
     """
-    cards = [_card(number, result, metrics, dashboard.as_of)
+    pointed = pointers(dashboard, moved)
+    cards = [_card(number, result, metrics, dashboard.as_of, tile_mark(number, result, pointed))
              for number, result in enumerate(dashboard.results, start=1)]
     dialogs = [dialog(number, result, dashboard, NOTES.get(result.status, ("", ""))[0])
                for number, result in enumerate(dashboard.results, start=1)]
@@ -71,7 +74,7 @@ def render_page(dashboard: Dashboard, metrics: dict[str, Metric], version: str, 
         _header(dashboard, version),
         *panel_lines(dashboard, metrics),
         # monitor P-6: the What moved card sits between the Configure panel and the grid; it is no tile.
-        *card_lines(moved, dashboard, metrics),
+        *card_lines(moved, dashboard, metrics, pointed),
         '<div class="grid">',
         *cards,
         "</div>",
@@ -130,9 +133,10 @@ def _hash(block: str) -> str:
 
 
 def _head(as_of: date) -> str:
-    # chart-output D-11, SA-1: the two script files are one block, joined by exactly one line break, and the
-    # hash below is taken over the joined text as it is placed.
-    styles, script = _block(STYLES_FILE), _block(SCRIPT_FILE) + "\n" + _block(CHART_SCRIPT_FILE)
+    # chart-output D-11, SA-1, monitor SA-2: the three script files are one block, joined by exactly one line
+    # break each, and the hash below is taken over the joined text as it is placed.
+    styles = _block(STYLES_FILE)
+    script = "\n".join(_block(path) for path in (SCRIPT_FILE, CHART_SCRIPT_FILE, MOVED_SCRIPT_FILE))
     # SA-3: only these two blocks may run or style the page; nothing may be loaded from anywhere.
     policy = (f"default-src 'none'; script-src '{_hash(script)}'; style-src '{_hash(styles)}'; "
               "base-uri 'none'; form-action 'none'")
@@ -163,17 +167,19 @@ def _header(dashboard: Dashboard, version: str) -> str:
             f"built by <code>{text(command)}</code></p>")
 
 
-def _card(number: int, result: TileResult, metrics: dict[str, Metric], as_of: date) -> str:
+# limit: five parameters; monitor D-19 adds the tile's mark, written by dashboard_moved, to the existing four.
+def _card(number: int, result: TileResult, metrics: dict[str, Metric], as_of: date, mark: TileMark) -> str:
     # SA-1: ids come from the tile's position, never from its title or metric.
     card_id = text(f"t{number}")
     # D-4: a switched-off tile is in the page with its numbers, only not shown.
     hidden = "" if result.tile.enabled else " hidden"
     lines = [
-        f'<section class="card" id="{card_id}" data-status="{text(result.status)}" '
-        f'aria-labelledby="{card_id}-title"{hidden}>',
+        f'<section class="card{mark.classes}" id="{card_id}" data-status="{text(result.status)}" '
+        f'aria-labelledby="{card_id}-title"{mark.focus}{hidden}>',
         f'<div class="band"><h2 class="title" id="{card_id}-title">{text(result.tile.title)}</h2>'
-        f"{_info_button(result, metrics)}{_rank(result, metrics)}</div>",
+        f"{_info_button(result, metrics)}{mark.band}{_rank(result, metrics, bool(mark.classes))}</div>",
         '<div class="body">',
+        *mark.body,
     ]
     if result.value is not None:
         metric = metrics[result.tile.metric]
@@ -222,13 +228,14 @@ def _info_button(result: TileResult, metrics: dict[str, Metric]) -> str:
             f'aria-describedby="definition" data-definition="{text(metric.description)}">{INFO_ICON}</button>')
 
 
-def _rank(result: TileResult, metrics: dict[str, Metric]) -> str:
+def _rank(result: TileResult, metrics: dict[str, Metric], moved: bool) -> str:
     if result.rank is None:
         # Plan decision P-4: a switched-off tile has no number at build. One that would be ranked (the rule of
         # dashboard.rank_results) gets an empty place, which the script numbers when its switch is flipped.
         waits = not result.tile.enabled and is_ranked(result, metrics)
         return '<span class="rank"></span>' if waits else ""
-    words = f"#{result.rank} · largest change" if result.rank == 1 else f"#{result.rank}"
+    # monitor P-7: a moved tile is first for its row, not its own change, so it never says "largest change".
+    words = f"#{result.rank} · largest change" if result.rank == 1 and not moved else f"#{result.rank}"
     return f'<span class="rank">{text(words)}</span>'
 
 

@@ -7,10 +7,13 @@ stops the page (goal contract I-7).
 """
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import date
+from itertools import count
 from pathlib import Path
 
+from harness.dashboard import Dashboard, TileResult
+from harness.dashboard_dialogs import text
 from harness.dashboard_periods import Period, last_complete_month
 from harness.monitor_file import NO_FILE as FILE_MISSING, UNREADABLE as FILE_UNREADABLE, read
 from harness.monitor_shape import Expected, Month, Saved
@@ -66,3 +69,82 @@ def _lake_changed(lake: dict, curated: Path) -> bool:
         # The page was built from this file a moment ago; if it cannot be looked at now, it is not the one saved.
         return True
     return (lake["name"], lake["size"], lake["modified_ns"]) != (curated.name, status.st_size, status.st_mtime_ns)
+
+
+@dataclass(frozen=True)
+class Pointers:
+    """What the page's controls point at, every id from a position (D-19, SA-2).
+
+    `rows`: a moved metric -> its row ids, "m1 m4". `tiles`: a moved metric -> (the id, the title) of its first
+    shown tile; a metric with no shown tile is not in it, so its rows get no icon.
+    """
+    rows: dict = field(default_factory=dict)
+    tiles: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class TileMark:
+    """A tile's additions (D-19, P-6): its extra class and tabindex, its mark in the band, its rows button."""
+    classes: str = ""
+    focus: str = ""
+    band: str = ""
+    body: tuple = ()
+
+
+NO_MARK = TileMark()
+
+
+def moved_first(dashboard: Dashboard, moved: Moved) -> Dashboard:
+    """Tiles whose metric has a row first, by that metric's heaviest row; the rest as they were (D-20).
+
+    P-7: a tile that has a number keeps one, and the numbers are counted again in the final order. With no rows
+    the dashboard is returned as it was built.
+    """
+    heaviest = _heaviest(moved)
+    if not heaviest:
+        return dashboard
+    # sorted() keeps the order the build gave tiles of one metric and of equal weights.
+    first = sorted((result for result in dashboard.results if result.tile.metric in heaviest),
+                   key=lambda result: -heaviest[result.tile.metric])
+    rest = [result for result in dashboard.results if result.tile.metric not in heaviest]
+    numbers = count(1)
+    results = tuple(result if result.rank is None else replace(result, rank=next(numbers))
+                    for result in (*first, *rest))
+    return replace(dashboard, results=results)
+
+
+def pointers(dashboard: Dashboard, moved: Moved) -> Pointers:
+    """The row ids of each moved metric and the first shown tile each row's icon points at (D-19)."""
+    rows = {}
+    for number, row in enumerate(_rows(moved), start=1):
+        rows.setdefault(row.metric, []).append(f"m{number}")
+    tiles = {}
+    for number, result in enumerate(dashboard.results, start=1):
+        if result.tile.enabled and result.tile.metric in rows:
+            tiles.setdefault(result.tile.metric, (f"t{number}", result.tile.title))
+    return Pointers({metric: " ".join(ids) for metric, ids in rows.items()}, tiles)
+
+
+def tile_mark(number: int, result: TileResult, pointed: Pointers) -> TileMark:
+    """The class, mark and rows button of a tile whose metric has a row; NO_MARK for any other (D-19, SA-2)."""
+    ids = pointed.rows.get(result.tile.metric)
+    if ids is None:
+        return NO_MARK
+    # P-6: tabindex="-1" only on the tile a row's icon points at, so focus can be moved to it.
+    shown = pointed.tiles.get(result.tile.metric, ("", ""))[0] == f"t{number}"
+    rows = len(ids.split())
+    words = f"{rows} row in What moved" if rows == 1 else f"{rows} rows in What moved"
+    return TileMark(classes=" moved-tile", focus=' tabindex="-1"' if shown else "",
+                    band='<span class="moved-mark">moved</span>',
+                    body=(f'<button class="rows" type="button" data-rows="{text(ids)}">{text(words)}</button>',))
+
+
+def _rows(moved: Moved) -> tuple:
+    return moved.saved.rows if moved.saved is not None else ()
+
+
+def _heaviest(moved: Moved) -> dict:
+    found = {}
+    for row in _rows(moved):
+        found[row.metric] = max(found.get(row.metric, 0.0), row.weight)
+    return found

@@ -13,7 +13,7 @@ from harness.compare_read import clean
 from harness.compare_text import render
 from harness.config import ConfigError, load_config, load_settings
 from harness.dashboard import BuildContext, Dashboard, build_dashboard, problem_count, trend_failure_count
-from harness.dashboard_moved import Moved, printed_line, read_moved
+from harness.dashboard_moved import Moved, moved_first, printed_line, read_moved
 from harness.dashboard_tiles import load_tiles
 from harness.evals import EvalSetupError, run_evals
 from harness.lake import LakeError, build_lake, curated_file, parse_as_of
@@ -181,6 +181,8 @@ def _build_dashboard_page(name: str, args) -> tuple[Path, Dashboard, Moved]:
         con.close()
     # monitor P-2: dashboard.py is not changed; the saved rows are read here and handed to the page.
     moved = read_moved(settings.root, curated, as_of, metrics)
+    # monitor D-20: the tiles of metrics with a row come first; with none the order is the build's own.
+    dashboard = moved_first(dashboard, moved)
     page = dashboard_page.render_page(dashboard, metrics, name, moved)
     return dashboard_page.write_page(settings.root, as_of, page), dashboard, moved
 

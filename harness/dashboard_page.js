@@ -111,7 +111,7 @@ function renumber() {
       continue;
     }
     number += 1;
-    rank.textContent = number === 1 ? "#1" + FIRST_RANK : "#" + number;
+    rank.textContent = number === 1 && !card.classList.contains("moved-tile") ? "#1" + FIRST_RANK : "#" + number;
   }
 }
 

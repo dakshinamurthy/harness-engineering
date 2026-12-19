@@ -9,7 +9,7 @@ No `<a>` and no `href`: the card links nowhere (SA-2).
 
 from harness.dashboard import Dashboard
 from harness.dashboard_dialogs import change_words, format_value, text
-from harness.dashboard_moved import EMPTY, NONE, STALE, UNREADABLE, Moved
+from harness.dashboard_moved import EMPTY, NONE, STALE, UNREADABLE, Moved, Pointers
 
 # D-21: a "why" is cut to this many characters on the page; the saved file keeps the whole text.
 WHY_SHOWN = 600
@@ -17,19 +17,28 @@ CUT_MARK = "…"
 BY_THE_AGENT = "Written by the agent"
 HEADINGS = ("Metric", "Where")
 AFTER_MONTHS = ("Change", "Why", "Tile")
+# The Lucide "eye" icon (https://lucide.dev), ISC licence, Copyright (c) Lucide Contributors. Drawn in the page
+# itself, like the info icon; its line is set in dashboard_page.css (SA-2).
+EYE_ICON = ('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">'
+            '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1'
+            '-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>')
 
 
-def card_lines(moved: Moved, dashboard: Dashboard, metrics: dict) -> list[str]:
-    """The card's lines, placed between the Configure panel and the grid (P-6)."""
+def card_lines(moved: Moved, dashboard: Dashboard, metrics: dict, pointed: Pointers) -> list[str]:
+    """The card's lines, placed between the Configure panel and the grid (P-6); `pointed` names each row's tile."""
     # P-6: the command is always the PydanticAI one, whichever command line built the page (MA-1).
     as_of = dashboard.as_of.isoformat()
     command = f"python -m pydantic_agent monitor --as-of {as_of}"
-    lines = [f'<section class="moved" id="moved" data-status="{text(moved.state)}" aria-label="What moved">',
+    # P-6: tabindex="-1" only when a tile's rows button points at the card, so focus can be moved to it.
+    # A rows button exists only on a tile whose metric has a row, so a row with no tile points at nothing.
+    pointed_at = any(result.tile.metric in pointed.rows for result in dashboard.results)
+    focus = ' tabindex="-1"' if pointed_at else ""
+    lines = [f'<section class="moved" id="moved" data-status="{text(moved.state)}" aria-label="What moved"{focus}>',
              '<h2 class="moved-title">What moved</h2>']
     lines += _state_lines(moved, as_of, command)
     if moved.saved is not None:
         if moved.saved.rows:
-            lines += _table_lines(moved, dashboard, metrics)
+            lines += _table_lines(moved, dashboard, metrics, pointed)
         lines += _note_lines(moved, command)
     lines.append("</section>")
     return lines
@@ -54,13 +63,14 @@ def _state_lines(moved: Moved, as_of: str, command: str) -> list[str]:
     return lines
 
 
-def _table_lines(moved: Moved, dashboard: Dashboard, metrics: dict) -> list[str]:
+def _table_lines(moved: Moved, dashboard: Dashboard, metrics: dict, pointed: Pointers) -> list[str]:
     heads = (*HEADINGS, moved.period.previous_label, moved.period.label, *AFTER_MONTHS)
     lines = ['<div class="moved-table"><table>', "<thead><tr>"]
     lines += [f"<th>{text(head)}</th>" for head in heads]
     lines += ["</tr></thead>", "<tbody>"]
     for number, row in enumerate(moved.saved.rows, start=1):
         lines += _row_lines(number, row, _title(row.metric, dashboard), metrics[row.metric])
+        lines += [f'<td class="pick">{_icon(pointed.tiles.get(row.metric))}</td>', "</tr>"]
     lines += ["</tbody>", "</table></div>"]
     return lines
 
@@ -80,9 +90,17 @@ def _row_lines(number: int, row, title: str, metric) -> list[str]:
             f'<td class="amount">{text(_amount(row.previous_value, metric.unit))}</td>',
             f'<td class="amount">{text(_amount(row.value, metric.unit))}</td>',
             f'<td class="moved-change">{_badge(row.previous_value, row.value, metric)}</td>',
-            f'<td class="why">{"".join(_why_parts(row.why))}</td>',
-            # T-005 puts the show-tile icon here.
-            '<td class="pick"></td>', "</tr>"]
+            f'<td class="why">{"".join(_why_parts(row.why))}</td>']
+
+
+def _icon(tile) -> str:
+    """D-19: the button that shows the row's tile, or nothing when its metric has no shown tile."""
+    if tile is None:
+        return ""
+    tile_id, title = tile
+    # SA-2: a button, no link; its name is the tile's own title, as the tile shows it.
+    return (f'<button class="show-tile" type="button" aria-label="{text(f"Show tile: {title}")}" '
+            f'data-tile="{text(tile_id)}">{EYE_ICON}</button>')
 
 
 def _where(row, metric) -> str:
