@@ -20,10 +20,16 @@ MAX_VALUE_CHARACTERS = 80
 
 @dataclass(frozen=True)
 class Found:
-    """The kept rows, heaviest first, and the counts the saved file records (D-6, P-8)."""
+    """The kept rows, heaviest first, and the counts the saved file records (D-6, P-8).
+
+    `raw_values` holds each row's slice value as the data holds it, in the rows' order ("" for a whole metric).
+    It is never saved: whether a value may be sent to the agent is decided on it, not on the cleaned text
+    (P-10 f, SA-1; arbiter A-2), since two raw values can clean to the same text.
+    """
     rows: list
     candidates: int
     new_values_left_out: int
+    raw_values: list
 
 
 @dataclass(frozen=True)
@@ -36,7 +42,7 @@ class Months:
 
 def find_rows(run: Callable, metrics: dict[str, Metric], period: Period, settings: MonitorSettings) -> Found:
     """One request per metric and per allowed slice (D-2), then the rule, the order and the caps (D-4 to D-7)."""
-    candidates, new_values = [], 0
+    candidates, new_values = [], 0  # each candidate is (row, its slice value as the data holds it)
     for metric in metrics.values():
         whole = _months(run, metric, "", period)
         whole_previous = whole.values.get("", {}).get("previous")
@@ -44,7 +50,8 @@ def find_rows(run: Callable, metrics: dict[str, Metric], period: Period, setting
             found, new = _candidates(months, whole_previous, settings)
             candidates += found
             new_values += new
-    return Found(_kept(candidates, settings), len(candidates), new_values)
+    kept = _kept(candidates, settings)
+    return Found([row for row, _ in kept], len(candidates), new_values, [raw for _, raw in kept])
 
 
 def _months(run: Callable, metric: Metric, slice_name: str, period: Period) -> Months:
@@ -66,7 +73,8 @@ def _months(run: Callable, metric: Metric, slice_name: str, period: Period) -> M
 
 
 def _candidates(months: Months, whole_previous, settings: MonitorSettings) -> tuple[list, int]:
-    """The rows of one request that pass the size rule and the threshold, and how many values were new."""
+    """The rows of one request that pass the size rule and the threshold, each with its raw slice value, and how
+    many values were new."""
     rows, new = [], 0
     for value_of_slice, pair in months.values.items():
         previous = pair.get("previous", {}).get("value")
@@ -85,7 +93,7 @@ def _candidates(months: Months, whole_previous, settings: MonitorSettings) -> tu
             continue
         row = _row(months, value_of_slice, pair, share)
         if _passes(row, months.metric, settings):
-            rows.append(row)
+            rows.append((row, value_of_slice))
     return rows, new
 
 
@@ -135,13 +143,13 @@ def _passes(row: Row, metric: Metric, settings: MonitorSettings) -> bool:
 
 
 def _kept(candidates: list, settings: MonitorSettings) -> list:
-    """Heaviest first; at most `rows_per_metric` per metric and `max_rows` in all (D-7)."""
+    """Heaviest first; at most `rows_per_metric` per metric and `max_rows` in all (D-7). Pairs of (row, raw value)."""
     kept, per_metric = [], {}
     # sorted() keeps equal weights in metrics.toml order, so the cut is the same on every run.
-    for row in sorted(candidates, key=lambda candidate: -candidate.weight):
+    for row, raw in sorted(candidates, key=lambda candidate: -candidate[0].weight):
         if len(kept) == settings.max_rows:
             break
         if per_metric.get(row.metric, 0) < settings.rows_per_metric:
             per_metric[row.metric] = per_metric.get(row.metric, 0) + 1
-            kept.append(row)
+            kept.append((row, raw))
     return kept

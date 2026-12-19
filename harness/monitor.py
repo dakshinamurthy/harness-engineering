@@ -2,35 +2,50 @@
 
 Design: .sdlc/monitor/technical-design.md D-1, D-9, D-13, "Command contract"; plan P-1, P-14. Like `dashboard`,
 it is dispatched before `load_config` and reads settings only, so `--no-explain` needs no model profile and
-no key. Explaining rows through the agent is monitor T-006; until then every row is saved not explained.
+no key. A version that explains rows (D-12) is asked about the first rows only after they are found and saved
+once; the model profile is loaded only then (P-1, F-15).
 """
 
 import sys
-from datetime import datetime
+from dataclasses import dataclass, replace
+from datetime import date, datetime
 from pathlib import Path
 
 import duckdb
 
 from harness import metric_query, sql_runner
 from harness.app import AgentVersion
-from harness.config import ConfigError, load_settings
-from harness.dashboard_periods import Period, last_complete_month
+from harness.config import Config, ConfigError, load_config, load_settings
+from harness.dashboard_periods import last_complete_month
 from harness.lake import LakeError, curated_file, parse_as_of
 from harness.metrics import load_metrics
 from harness.monitor_file import MonitorFileError, save
-from harness.monitor_rows import Found, find_rows
+from harness.monitor_rows import find_rows
 from harness.monitor_settings import load_monitor_settings
-from harness.monitor_shape import Expected, Month, Row, Saved
+from harness.monitor_shape import MODEL_TEXT, Expected, Month, Row, Saved
+from harness.monitor_why import explain, most_model_calls, plan
 from harness.sql_runner import QueryRejected
 
 NO_ROWS = "Nothing moved by the threshold"
+# D-12, UF-203: the first version finds and saves the rows but explains none.
+FROM_HARNESS = "Rows are not explained from python -m harness. Run: python -m pydantic_agent monitor --as-of {as_of}"
+
+
+@dataclass(frozen=True)
+class Run:
+    """One monitor run once its rows are found: what both saves need, and how many rows to explain."""
+    root: Path
+    saved: Saved
+    expected: Expected
+    raw_values: list
+    explain_rows: int
 
 
 def run_monitor(version: AgentVersion, args) -> int:
     """Find, save and print the rows; the exit code of the command contract."""
     name = version.name
     try:
-        path, found, period = _find_and_save(version, args)
+        path, rows = _monitor(version, args)
     except ConfigError as error:
         print(f"{name}: error: {error}", file=sys.stderr)
         return 2
@@ -42,19 +57,44 @@ def run_monitor(version: AgentVersion, args) -> int:
         # A file that will not open or cannot be written is one line with its kind, as for dashboard.
         print(f"{name}: error: {type(error).__name__}: {error}".replace("\n", " "), file=sys.stderr)
         return 1
-    _print_rows(found, period)
+    _print_rows(rows)
     print(path)
     return 0
 
 
-def _find_and_save(version: AgentVersion, args) -> tuple[Path, Found, Period]:
+def _monitor(version: AgentVersion, args) -> tuple[Path, tuple]:
+    """Find the rows, save them, and when this version explains rows, ask about the first and save again."""
+    run = _find(version, args)
+    saved = run.saved
+    if args.no_explain or not version.explains_rows:
+        if not args.no_explain:
+            print(FROM_HARNESS.format(as_of=saved.as_of))
+        return _save(run.root, saved, run.expected), saved.rows
+    months = (saved.previous.label, saved.period.label)
+    asking = plan(list(saved.rows), run.raw_values, months, run.explain_rows)
+    saved = replace(saved, rows=_with_whys(saved.rows, asking.unsent))
+    if not asking.sends:
+        return _save(run.root, saved, run.expected), saved.rows
+    # P-1, F-15: the profile only now, and before the first save, so an unset key saves nothing (exit 2).
+    config = _profile(args)
+    saved = replace(saved, model={"name": config.model.name, "model": config.model.model})
+    _save(run.root, saved, run.expected)
+    print(f"Asking the agent about {len(asking.sends)} rows with {config.model.name} ({config.model.model}); "
+          f"at most {most_model_calls(len(asking.sends), config.limits)} model calls.")
+    whys = explain(version, config, asking.sends, date.fromisoformat(saved.as_of))
+    saved = replace(saved, rows=_with_whys(saved.rows, whys))
+    return _save(run.root, saved, run.expected), saved.rows
+
+
+def _find(version: AgentVersion, args) -> Run:
     # Settings only (D-13, P-1): no model profile is resolved and no key is read to find the rows.
     settings = load_settings(args.config)
     # Parsed before any path is built, so only a date object reaches a file name (SA-4).
     as_of = parse_as_of(args.as_of) if args.as_of else None
+    # P-1's order: the curated file is found before metrics.toml and [monitor] are read, so with no lake a bad
+    # table is the missing lake's exit 1; a bad table with a lake is exit 2 before any request (SA-7, arbiter A-2).
     curated, as_of = curated_file(settings.lake_root, as_of)
     metrics = load_metrics(settings.root / "metrics.toml")
-    # Read before the curated file is opened: a bad [monitor] table is exit 2 with nothing saved (SA-7).
     monitor_settings = load_monitor_settings(settings.root / "dashboard.toml")
     period = last_complete_month(as_of)
     con = sql_runner.connect(curated)
@@ -74,7 +114,29 @@ def _find_and_save(version: AgentVersion, args) -> tuple[Path, Found, Period]:
         period=expected.period, previous=expected.previous, lake=_lake_stamp(curated),
         settings=monitor_settings.as_record(), agent=version.name,
         candidates=found.candidates, new_values_left_out=found.new_values_left_out, rows=tuple(found.rows))
-    return _save(settings.root, saved, expected), found, period
+    return Run(settings.root, saved, expected, found.raw_values, monitor_settings.explain_rows)
+
+
+def _profile(args) -> Config:
+    try:
+        config = load_config(args.config, args.model, args.model_id)
+    except ConfigError:
+        raise
+    except ValueError as error:
+        # P-1: load_config raises a plain ValueError for an unknown profile; it is one line and exit 2 too.
+        raise ConfigError(str(error)) from None
+    # The saved file holds the profile's name and model only in this form (P-14 b); refuse here, before any
+    # save, with a reason the user can act on, rather than a read-back failure that does not name it.
+    if not (MODEL_TEXT.fullmatch(config.model.name) and MODEL_TEXT.fullmatch(config.model.model)):
+        raise ConfigError("the profile's name and model must each be 1 to 80 letters, digits or . _ : / -; "
+                          "rename it in harness.toml or pass --model-id")
+    return config
+
+
+def _with_whys(rows: tuple, whys: dict) -> tuple:
+    """The rows in their places, each with its new "why" by row number; the rest as they were (N-3)."""
+    return tuple(replace(row, why=whys[number]) if number in whys else row
+                 for number, row in enumerate(rows, start=1))
 
 
 def _save(root: Path, saved: Saved, expected: Expected) -> Path:
@@ -92,10 +154,10 @@ def _lake_stamp(curated: Path) -> dict:
     return {"name": curated.name, "size": status.st_size, "modified_ns": status.st_mtime_ns}
 
 
-def _print_rows(found: Found, period: Period) -> None:
-    if not found.rows:
+def _print_rows(rows: tuple) -> None:
+    if not rows:
         print(NO_ROWS)
-    for number, row in enumerate(found.rows, start=1):
+    for number, row in enumerate(rows, start=1):
         # P-14 f: "N. <metric> · <where> · <month before> → <month> · <change> · <state>".
         months = f"{_amount(row.previous_value, row.unit)} → {_amount(row.value, row.unit)}"
         print(f"{number}. {row.metric} · {_where(row)} · {months} · {_change(row)} · "

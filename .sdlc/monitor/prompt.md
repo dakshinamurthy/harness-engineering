@@ -42,7 +42,7 @@ The last sentence is sent only when the question holds a quoted slice value (sec
 | `{{metric_title}}` | The metric's name from `metrics.toml`, underscores as spaces; never a tile's own title (SA-1) | net revenue |
 | `{{where_phrase}}` | Empty for a whole metric; otherwise the slice and its value, quoted as data | ` for country "DE"` |
 | `{{direction}}` | "rise" or "fall" | fall |
-| `{{previous_value}}`, `{{value}}` | The row's two values, formatted by the metric's unit | 345,398.92, 76,369.29 |
+| `{{previous_value}}`, `{{value}}` | The row's two values, formatted by the metric's unit: currency with two decimals and thousands separators, percent with two decimals and `%`, a count whole with thousands separators (P-14 a) | 345,398.92, 76,369.29 |
 | `{{previous_period}}`, `{{period}}` | The two months | February 2026, March 2026 |
 
 ## Untrusted-Content Wrapping

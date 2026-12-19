@@ -116,7 +116,8 @@ phases:
       T-002: { status: completed, commit: 30b6592, suite: "1836 passed", arbiter: edge }
       T-003: { status: completed, commit: 51291c7, suite: "1932 passed", arbiter: edge }
       T-004: { status: completed, commit: 36757d0, suite: "1990 passed", arbiter: inside }
-      T-005: { status: completed, suite: "2013 passed", arbiter: edge }
+      T-005: { status: completed, commit: 3617092, suite: "2013 passed", arbiter: edge }
+      T-006: { status: completed, suite: "2064 passed", arbiter: edge }
 stacks_in_scope: [backend]
 autonomy_log:
   - id: A-1
@@ -185,3 +186,17 @@ autonomy_log:
       - "T-006: the raw slice value (A-2) and the not_explained reason in why.text (A-4) stay open; the refusing fixture needs real ask guarding once ask is imported"
       - "optional: assert no tabindex in TC-236's no-rows states unconditionally; a switched-off tile's show-tile focus does nothing"
     suite: "2013 passed (orchestrator's run, after the fix)"
+  - id: A-6
+    task: T-006
+    ruling: edge
+    goal: G-2
+    reasons: "inside T-006 and carried items a to d; pydantic_agent changed by the one explains_rows line only; edge for the failed-row reason quoting the rejected figure and for the builder's own wording"
+    fixed_before_commit: "a profile name or model the saved file cannot hold gave exit 1 with a message that did not name it; now exit 2 naming harness.toml and --model-id, nothing saved; test added and seen failing first (orchestrator)"
+    for_the_user:
+      - "a failed row's reason is the answer checks' own sentence, which can name the rejected figure or quote up to 80 characters of a bad headline; the rejected answer is never saved or shown; a fixed phrase instead would change D-16"
+      - "the vanished row's reason reads: its value fell to nothing this month, so it was not sent"
+      - "a config or lake error on row N stops the command and loses the whys already finished in that run (only the first save stands, UF-207); save them first?"
+    carried:
+      - "T-007: the golden runner uses the same question builder, the cap of 20, the D-18 line and clean on printed text; update the architecture Boundaries sentence"
+      - "review: plan() gives 'its slice value is not plain text' for a non-finite or missing previous value (unreachable); partial save on error; model text in failed reasons; SA-3 wording on lake.modified_ns (A-3) still open"
+    suite: "2064 passed (orchestrator's run, after the fix)"

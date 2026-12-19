@@ -149,7 +149,7 @@ def refused(monkeypatch):
     for target in ("harness.__main__.load_config", "harness.config.load_config", "harness.app.open_session",
                    "pydantic_agent.app.open_model"):
         monkeypatch.setattr(target, refusing(called, target))
-    monkeypatch.setattr("harness.monitor.load_config", refusing(called, "monitor load_config"), raising=False)
+    monkeypatch.setattr("harness.monitor.load_config", refusing(called, "monitor load_config"))
     monkeypatch.setattr(socket, "socket", refusing(called, "socket.socket"))
     return called
 

@@ -58,7 +58,7 @@ graph LR
 | T-003 | The saved file is read only through shape checks, and is never written in a form its reader refuses | T-002 | 3 | S | backend | done |
 | T-004 | The dashboard shows the "What moved" card in its five states, without a model | T-003 | 4 | M | backend | done |
 | T-005 | Moved tiles come first with their mark; a row shows its tile and a tile shows its rows | T-004 | 5 | M | backend | done |
-| T-006 | The PydanticAI agent explains the first five rows; a row with no answer keeps its place | T-005 | 6 | M | backend | pending |
+| T-006 | The PydanticAI agent explains the first five rows; a row with no answer keeps its place | T-005 | 6 | M | backend | done |
 | T-007 | `monitor --golden FILE` records each golden answer; the README and the architecture map describe the feature | T-006 | 7 | M | backend | pending |
 
 ## Files, sizes and where code must go
@@ -371,7 +371,7 @@ Each new row's "may depend on" lists the `harness` modules the file really impor
 | Field | Value |
 |:------|:------|
 | **Blocked by** | T-005 |
-| **Status** | pending |
+| **Status** | done |
 | **Size** | M |
 | **Stack** | backend |
 | **Test cases (written first)** | E2E-208, E2E-209, TC-251 to TC-256, TC-SEC-209, TC-SEC-210, TC-SEC-211, TC-SEC-AI-201 to TC-SEC-AI-204 |
@@ -386,15 +386,15 @@ Each new row's "may depend on" lists the `harness` modules the file really impor
 **What it delivers:** `python -m pydantic_agent monitor --as-of DATE` asks the agent one question for each of the first five rows and saves each answer the gate accepted as that row's "why". A decline, a failed run and an unexpected error each leave the row in place with a plain status. From `python -m harness` no row is explained, and the command says why.
 
 **Acceptance criteria:**
-- [ ] `AgentVersion` gains `explains_rows: bool = False`; `PYDANTIC_AGENT` sets it; that is the only change under `pydantic_agent/` (D-12, MA-2). Nothing in `harness/` imports `pydantic_agent`.
-- [ ] The order of P-1 holds: rows are found first; the model profile is loaded only if a row will be sent, and before the first save; an unset key or an unknown profile is exit 2 with nothing saved; the file is saved once before the first run and once after the last (D-13, D-17, F-15).
-- [ ] One question builder, used for every row: the template of `prompt.md` with the headline sentence; a slice value only if it is a `str` that `re.fullmatch` accepts, once, in double quotes, with the data sentence; the metric's title from `metrics.toml`; numbers formatted by the harness (SA-1, D-14, D-15).
-- [ ] A row that cannot be sent is saved `not_explained` with its reason and starts no run: a value that is not plain text, and a vanished row (P-10).
-- [ ] `ask` is called at most `explain_rows` times, with `echo=False` and the label `monitor-N`. The line before the first run names the count, the profile, the model and the most model calls possible (N-4, SA-6, SA-10).
-- [ ] Only a run that ended `answered` gives `explained`. Text is cleaned and capped on save: 2,000 characters, five caveats of 300 (D-16, SA-11). The saved trace is `runs/` and the file name (SA-10).
-- [ ] The catch is `except Exception` around `ask` only, after `ConfigError` and `LakeError` are let through. The file gets the type name; the error stream gets one cleaned line without the key; the second unexpected error stops the asking and the count is printed (SA-5).
-- [ ] An answer with an unsupported figure is rejected by the unchanged gate and never saved (TC-251). CK-23 is empty but for the one line.
-- [ ] No edit to an existing test. The whole suite is green; CK-25 holds.
+- [x] `AgentVersion` gains `explains_rows: bool = False`; `PYDANTIC_AGENT` sets it; that is the only change under `pydantic_agent/` (D-12, MA-2). Nothing in `harness/` imports `pydantic_agent`.
+- [x] The order of P-1 holds: rows are found first; the model profile is loaded only if a row will be sent, and before the first save; an unset key or an unknown profile is exit 2 with nothing saved; the file is saved once before the first run and once after the last (D-13, D-17, F-15).
+- [x] One question builder, used for every row: the template of `prompt.md` with the headline sentence; a slice value only if it is a `str` that `re.fullmatch` accepts, once, in double quotes, with the data sentence; the metric's title from `metrics.toml`; numbers formatted by the harness (SA-1, D-14, D-15).
+- [x] A row that cannot be sent is saved `not_explained` with its reason and starts no run: a value that is not plain text, and a vanished row (P-10).
+- [x] `ask` is called at most `explain_rows` times, with `echo=False` and the label `monitor-N`. The line before the first run names the count, the profile, the model and the most model calls possible (N-4, SA-6, SA-10).
+- [x] Only a run that ended `answered` gives `explained`. Text is cleaned and capped on save: 2,000 characters, five caveats of 300 (D-16, SA-11). The saved trace is `runs/` and the file name (SA-10).
+- [x] The catch is `except Exception` around `ask` only, after `ConfigError` and `LakeError` are let through. The file gets the type name; the error stream gets one cleaned line without the key; the second unexpected error stops the asking and the count is printed (SA-5).
+- [x] An answer with an unsupported figure is rejected by the unchanged gate and never saved (TC-251). CK-23 is empty but for the one line.
+- [x] No edit to an existing test. The whole suite is green; CK-25 holds.
 
 **Must not touch:** `harness/loop.py`, `tools.py`, `answer_gate.py`, `answer_figures.py`, `checks.py`, `evals.py`, the system prompt, any tool text; `pydantic_agent/` beyond the one line.
 
@@ -402,6 +402,11 @@ Each new row's "may depend on" lists the `harness` modules the file really impor
 - `harness/monitor_why.py` - `question(parts)`, `why_of(result, trace)`, `explain(version, config, rows)`
 - `harness/monitor.py` - the profile, the two saves, the printed lines
 - `harness/app.py`, `pydantic_agent/app.py`
+
+**Files changed:** `harness/monitor_why.py` (new, 159 lines), `harness/monitor.py` (178), `harness/monitor_rows.py` (155; carried item A-2), `harness/app.py` (82), `pydantic_agent/app.py` (one line), `docs/architecture.md` (the `monitor_why.py` row; `monitor_why` added to the `monitor.py` row's "may depend on"), `.sdlc/monitor/prompt.md` (the value row, P-14 a), `tests/monitor_support.py`, `tests/test_monitor_why.py` (new), `tests/test_monitor_explain.py` (new), `tests/test_monitor_cli.py` and `tests/test_dashboard_moved.py` (carried item A-5: `raising=False` dropped from the `harness.monitor.load_config` patch).
+
+**Build notes:** `monitor_why` holds `Parts`, `question(parts)` (None when a row may not be sent), `parts_of`, `plan(rows, raw_values, months, count)`, `why_of(result, trace)`, `most_model_calls` (rows × `max_steps` × (`max_model_retries` + 1)) and `explain(version, config, sends, as_of)`; `monitor._monitor` holds the order: find, plan, profile (only if a row will be sent), first save with the model, the D-18 line, the runs, the second save. From `python -m harness` (no `--no-explain`) the one D-12 line is printed before the rows. An unknown profile's plain `ValueError` is turned into `ConfigError` in `monitor._profile` (exit 2). Each run's label is `monitor-N`, N the row's number. A caught error's row reads `unexpected error (TypeName)`; the error line is `<agent>: row N: unexpected error (TypeName): <message>` with the key removed, cleaned and cut to 300; the stop line goes to stdout. A vanished row's reason is the builder's wording: "its value fell to nothing this month, so it was not sent" (P-10 b gives none). Carried items: (a, A-2) `Found` gains `raw_values`, each row's slice value as the data holds it, in the rows' order and never saved; `plan` decides sending on it (`type is str` and `re.fullmatch`), so a non-string, empty, line-broken or cut value is not sent; (b, A-4) a `not_explained` row carries its reason in `why.text`, `reason_category` stays empty; the card shows "Not explained yet: its slice value is not plain text" (TC-SEC-AI-201 reads it from the page); (c, A-5) `harness.monitor` now imports `load_config`, so both refusing fixtures patch it without `raising=False`; `ask` itself is still reached only through `open_session`/`open_model`, which they refuse; (d, A-2 minor) the order of P-1 is kept (curated file, then `metrics.toml`, then `[monitor]`) and the comment now says so. `monitor_shape.py` is unchanged (275). TC-251's check is on the rejected answer's text: the failed row's reason is the gate's own sentence, which names the figure it could not find.
+
 
 ### T-007: `monitor --golden FILE` records each golden answer; the README and the architecture map describe the feature
 
