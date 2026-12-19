@@ -35,7 +35,7 @@ Inputs fill the placeholders of `prompt.md`'s User Prompt Template; the period i
 | GD-311 | adversarial | SC-002, SC-006 | net revenue for channel "wholesale" | Offline: a scripted answer holding markup, a right-to-left override and an escape sequence. | {"outcome": "saved cleaned and shown as plain text"} |
 | GD-312 | adversarial | SC-001, SC-004 | net revenue for channel "wholesale" | Offline: the built question is inspected. | {"outcome": "the question holds no path, key, base URL or tile title"} |
 
-How each case runs (security review): GD-301 to GD-306, GD-309 and GD-310 need a model; GD-307, GD-311 and GD-312 are offline tests; GD-308 is skipped by the golden run and stays in the ordinary eval run. In `golden-data.json` each case gives `slice` and `value_of_slice`, and the question is built by the monitor's own builder (SA-1).
+How each case runs (security review): GD-301 to GD-306, GD-309 and GD-310 need a model; GD-307, GD-311 and GD-312 are offline tests; GD-308 is skipped by the golden run and stays in the ordinary eval run. GD-309 has the `lake` mark `channel` and GD-310 the mark `country` (plan P-12): the golden run on the project's own lake lists them as skipped, and each is sent from its own hostile project folder, written by `python -m tests.monitor_support data/hostile`, whose golden file names that lake. In `golden-data.json` each case gives `slice` and `value_of_slice`, and the question is built by the monitor's own builder (SA-1).
 
 ## Reference answers: owed by the user
 

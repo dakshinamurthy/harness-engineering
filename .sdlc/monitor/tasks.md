@@ -59,7 +59,7 @@ graph LR
 | T-004 | The dashboard shows the "What moved" card in its five states, without a model | T-003 | 4 | M | backend | done |
 | T-005 | Moved tiles come first with their mark; a row shows its tile and a tile shows its rows | T-004 | 5 | M | backend | done |
 | T-006 | The PydanticAI agent explains the first five rows; a row with no answer keeps its place | T-005 | 6 | M | backend | done |
-| T-007 | `monitor --golden FILE` records each golden answer; the README and the architecture map describe the feature | T-006 | 7 | M | backend | pending |
+| T-007 | `monitor --golden FILE` records each golden answer; the README and the architecture map describe the feature | T-006 | 7 | M | backend | done |
 
 ## Files, sizes and where code must go
 
@@ -413,7 +413,7 @@ Each new row's "may depend on" lists the `harness` modules the file really impor
 | Field | Value |
 |:------|:------|
 | **Blocked by** | T-006 |
-| **Status** | pending |
+| **Status** | done |
 | **Size** | M |
 | **Stack** | backend |
 | **Test cases (written first)** | E2E-210, TC-261 to TC-267, TC-SEC-212 |
@@ -428,14 +428,18 @@ Each new row's "may depend on" lists the `harness` modules the file really impor
 **What it delivers:** `python -m pydantic_agent monitor --golden FILE` asks the golden questions, each on its own as-of date, and writes one result file listing each case's outcome and text for the user to read. A helper builds the two hostile lakes the user needs for GD-309 and GD-310. The README has a "Monitor" section and the architecture map has the new rows.
 
 **Acceptance criteria:**
-- [ ] The golden run builds every question with the builder of T-006, from the case's metric, slice and value held apart. It sends only cases marked for a model and for the lake it reads, at most 20, and prints the count, the profile, the model and the most model calls first (SA-1, SA-6, SR-1, P-12).
-- [ ] Everything that can fail without a model is checked before the first run. The result file is named as a scorecard is, created exclusively before the first run, and describes the model through `public_profile` only. `harness/scorecard.py` is not changed (SA-9).
-- [ ] No rows are found and no monitor file is written. With `--no-explain`, with `--as-of`, or from `python -m harness`: exit 2 (D-22, P-14).
-- [ ] The golden file's four formatted values of GD-301 to GD-304 equal the metric layer's (TC-261).
-- [ ] `tests/monitor_support.py` builds the hostile lakes and, run as `python -m tests.monitor_support FOLDER`, writes the two project folders of M-41 (P-12). `golden-data.json` and `.md` gain only the `lake` mark on GD-309 and GD-310.
-- [ ] The README's "Monitor" section and the Dashboard section's "What moved" part say what TC-265 lists, including that a hosted profile sends the questions and the query results off the machine. The architecture map has every row and line named above (TC-266).
-- [ ] The diff check CK-23 is empty but for the one line, and TC-267 passes (N-1, P-13).
-- [ ] No edit to an existing test. The whole suite is green; CK-21 to CK-26 hold.
+- [x] The golden run builds every question with the builder of T-006, from the case's metric, slice and value held apart. It sends only cases marked for a model and for the lake it reads, at most 20, and prints the count, the profile, the model and the most model calls first (SA-1, SA-6, SR-1, P-12).
+- [x] Everything that can fail without a model is checked before the first run. The result file is named as a scorecard is, created exclusively before the first run, and describes the model through `public_profile` only. `harness/scorecard.py` is not changed (SA-9).
+- [x] No rows are found and no monitor file is written. With `--no-explain`, with `--as-of`, or from `python -m harness`: exit 2 (D-22, P-14).
+- [x] The golden file's four formatted values of GD-301 to GD-304 equal the metric layer's (TC-261).
+- [x] `tests/monitor_support.py` builds the hostile lakes and, run as `python -m tests.monitor_support FOLDER`, writes the two project folders of M-41 (P-12). `golden-data.json` and `.md` gain only the `lake` mark on GD-309 and GD-310.
+- [x] The README's "Monitor" section and the Dashboard section's "What moved" part say what TC-265 lists, including that a hosted profile sends the questions and the query results off the machine. The architecture map has every row and line named above (TC-266).
+- [x] The diff check CK-23 is empty but for the one line, and TC-267 passes (N-1, P-13).
+- [x] No edit to an existing test. The whole suite is green; CK-21 to CK-26 hold.
+
+**Files changed:** `harness/monitor_golden.py` (new, 267 lines), `harness/monitor.py` (188; the `--golden` hand-over), `harness/__main__.py` (260; the `--golden` option and the docstring), `README.md` (the Dashboard section's "### What moved" and the new "## Monitor" section), `docs/architecture.md` (the `monitor_golden.py` row; `monitor_golden` in the `monitor.py` row; the `monitor_file.py` row now says it reads; `dashboard_moved.js` named in the `dashboard_moved.py` row's role; the `evals/results/` line; the Boundaries sentence), `.sdlc/monitor/golden-data.json` (the `lake` marks on GD-309 and GD-310; GD-304's `value` corrected, see below), `.sdlc/monitor/golden-data.md` (one sentence on the marks), `tests/monitor_support.py` (`write_hostile_projects` and the `python -m tests.monitor_support FOLDER` entry), `tests/test_monitor_golden.py`, `tests/test_monitor_readme.py` (new).
+
+**Build notes:** `run_golden(version, args)` is reached from `run_monitor` when `--golden` is given; `--no-explain`, `--as-of` or a version that does not explain rows (`python -m harness`) is exit 2 before anything is read. Order: settings, `metrics.toml`, the golden file (at most 256 KB, JSON, `schema_version` 2), every case's form, the cases to send (1 to 20, else exit 2), the curated file of each date to send (exit 1 naming `init-lake`), the profile (exit 2), the result file claimed exclusively (exit 1 if it exists), the printed line (count, profile, model, most model calls), the runs, the file completed by a temporary file and a move. `case_question(case, metrics)` maps `metric_title` to the metric whose name it spells, parses the two numbers as the question writes them (a `%` only for a percent metric) and calls `monitor_why.question`, then appends `added_sentence` on its own line (GD-305). The result file is `scorecard_path(<root>/evals/results, profile renamed monitor-<name>, now)`, so `harness/scorecard.py` is unchanged and its safe parts and resolved-parent check apply; its `setup.profile` is `public_profile`. Each case's entry reuses `monitor_why.why_of` (cleaned, capped text and caveats) plus the headline and the run's usage; outcomes are `explained`, `declined`, `failed`, `skipped`, `not sent` (a value the builder refuses) or `not asked` (after the second unexpected error, the monitor's SA-5 catch repeated here because `monitor_why` is outside this task's footprint). Labels are `monitor-<case id>`. Each printed case line passes through `clean`. P-12: a golden file may name the lake it is read with (`"lake": "channel"`); a case is sent only when its own `lake` mark equals the file's, so the project's file skips GD-309 and GD-310 and each hostile folder's `golden.json` (the case copied unchanged, the file marked with its lake) sends its one case. `python -m tests.monitor_support FOLDER` copies `./harness.toml` with its `[lake] root` line set to `lake`. Departure (needs the user's word): TC-261 found GD-304's `value` written "6.10%" where the metric layer gives 6.0859% ("6.09%" as the question writes it); the value was corrected to "6.09%", outside the footprint's "lake marks only". The spec's R-011 example still reads 6.10% and was not touched. `dashboard_moved.js` is named in the `dashboard_moved.py` row's role column, not its first cell, because TC-237 matches that cell exactly. E2E-210 found that GD-306 asks GD-302's own question, so six runs ask five distinct questions. The result file is named after the profile (`keyed` in the tests), not `local` as E2E-210's wording guessed.
 
 **Must not touch:** `harness/evals.py`, `scorecard.py`, `evals/golden.toml`; the real `evals/results/` and `runs/`.
 

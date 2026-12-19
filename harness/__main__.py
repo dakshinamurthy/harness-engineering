@@ -1,4 +1,4 @@
-"""Command line: python -m harness init-data | init-lake [--as-of DATE] | ask "question" [--as-of DATE] | eval [--repeat N] [--as-of DATE] | compare <old> <new> | dashboard [--as-of DATE] | monitor [--as-of DATE] [--no-explain]"""
+"""Command line: python -m harness init-data | init-lake [--as-of DATE] | ask "question" [--as-of DATE] | eval [--repeat N] [--as-of DATE] | compare <old> <new> | dashboard [--as-of DATE] | monitor [--as-of DATE] [--no-explain] [--golden FILE]"""
 
 import argparse
 import sys
@@ -59,6 +59,8 @@ def _parser(name: str) -> argparse.ArgumentParser:
     monitor_parser.add_argument("--as-of", default="", metavar="DATE",
                                 help="Compare from the curated file of this day (YYYY-MM-DD). Default: the newest.")
     monitor_parser.add_argument("--no-explain", action="store_true", help="Save the rows without asking the agent.")
+    monitor_parser.add_argument("--golden", type=Path, default=None, metavar="FILE",
+                                help="Ask the golden questions in FILE and record each answer in evals/results/.")
     return parser
 
 

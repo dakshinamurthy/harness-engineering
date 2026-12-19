@@ -20,6 +20,7 @@ from harness.dashboard_periods import last_complete_month
 from harness.lake import LakeError, curated_file, parse_as_of
 from harness.metrics import load_metrics
 from harness.monitor_file import MonitorFileError, save
+from harness.monitor_golden import run_golden
 from harness.monitor_rows import find_rows
 from harness.monitor_settings import load_monitor_settings
 from harness.monitor_shape import MODEL_TEXT, Expected, Month, Row, Saved
@@ -43,6 +44,9 @@ class Run:
 
 def run_monitor(version: AgentVersion, args) -> int:
     """Find, save and print the rows; the exit code of the command contract."""
+    if args.golden:
+        # D-22: the golden run finds no rows and writes no monitor file.
+        return run_golden(version, args)
     name = version.name
     try:
         path, rows = _monitor(version, args)

@@ -109,7 +109,8 @@ phases:
       - { verbatim: "Keep order and five (Recommended)", covers: "the five heaviest rows are explained; the golden run covers the Germany and wholesale stories" }
       - { verbatim: "Approve, with commit approval (Recommended)", covers: "goal contract in force; standing approval SA-1 granted" }
   build:
-    status: in_progress
+    status: completed
+    completed_at: 2026-12-19
     started_at: 2026-12-19
     tasks:
       T-001: { status: completed, commit: 76a9181, suite: "1794 passed", arbiter: edge }
@@ -117,7 +118,8 @@ phases:
       T-003: { status: completed, commit: 51291c7, suite: "1932 passed", arbiter: edge }
       T-004: { status: completed, commit: 36757d0, suite: "1990 passed", arbiter: inside }
       T-005: { status: completed, commit: 3617092, suite: "2013 passed", arbiter: edge }
-      T-006: { status: completed, suite: "2064 passed", arbiter: edge }
+      T-006: { status: completed, commit: 909611d, suite: "2064 passed", arbiter: edge }
+      T-007: { status: completed, suite: "2114 passed", arbiter: edge }
 stacks_in_scope: [backend]
 autonomy_log:
   - id: A-1
@@ -200,3 +202,17 @@ autonomy_log:
       - "T-007: the golden runner uses the same question builder, the cap of 20, the D-18 line and clean on printed text; update the architecture Boundaries sentence"
       - "review: plan() gives 'its slice value is not plain text' for a non-finite or missing previous value (unreachable); partial save on error; model text in failed reasons; SA-3 wording on lake.modified_ns (A-3) still open"
     suite: "2064 passed (orchestrator's run, after the fix)"
+  - id: A-7
+    task: T-007
+    ruling: edge
+    goal: G-4
+    reasons: "inside T-007 and the carried items; edge for one correction to a golden input outside the footprint"
+    fixed_before_commit: "a golden file with one case id twice was accepted, so two cases would share a trace label and a result entry; now exit 2 with nothing run; test added and seen failing first (orchestrator)"
+    for_the_user:
+      - "GD-304's value in golden-data.json is now 6.09% (the metric layer gives 6.0859%; the question writes two decimals). The spec's R-011 example still says 6.10%: amend it?"
+      - "a golden file may name its lake at the top level; GD-309 and GD-310 are skipped in the project file and sent only from the hostile folders"
+      - "python -m tests.monitor_support data/hostile copies the whole harness.toml into data/hostile/* (git-ignored)"
+      - "the golden result file's profile is public_profile, which includes base_url with credentials stripped, as a scorecard does"
+      - "a config or lake error mid-golden-run leaves the result file incomplete and the finished answers unrecorded (traces stay under runs/), as in A-6"
+    for_review: ["the repeated stop loop in monitor_golden and monitor_why", "the monitor_file row's wording", "the Boundaries sentence", "A-3 and A-6 open items"]
+    suite: "2114 passed (orchestrator's run, after the fix)"

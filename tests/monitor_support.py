@@ -5,6 +5,8 @@ never from monitor code. `tests/conftest.py` is not edited (plan P-11): the 2026
 Importing `tests.dashboard_support` imports `tests.pydantic_support`, which keeps a real model from being called.
 """
 
+import json
+import re
 from datetime import date
 from pathlib import Path
 
@@ -269,3 +271,42 @@ def hostile_lake(root: Path, kind: str) -> Path:
     renamed.replace(source)
     curated.unlink()
     return write_curated(root / "clean", curated, APRIL_15)
+
+
+# --- Monitor T-007: the two project folders the user runs GD-309 and GD-310 in (P-12, M-41) ---
+
+GOLDEN_FILE = PROJECT_METRICS.parent / ".sdlc" / "monitor" / "golden-data.json"
+HOSTILE_CASES = {"channel": "GD-309", "country": "GD-310"}
+
+
+def write_hostile_projects(folder: Path, source_config: Path) -> list:
+    """Under `folder`, one project per hostile kind: its own lake, a copy of `source_config` reading that lake, a
+    copy of metrics.toml, and `golden.json` holding the one case marked for that lake. Returns the folders."""
+    config_text = source_config.read_text(encoding="utf-8")
+    lake_line = re.compile(r'^root\s*=\s*"[^"\n]*"', re.MULTILINE)
+    if len(lake_line.findall(config_text)) != 1:
+        raise ValueError(f"{source_config} must have exactly one root = \"...\" line, under [lake]")
+    golden = json.loads(GOLDEN_FILE.read_text(encoding="utf-8"))
+    written = []
+    for kind, case_id in HOSTILE_CASES.items():
+        project = folder / kind
+        hostile_lake(project / "lake", kind)
+        (project / "harness.toml").write_text(lake_line.sub('root = "lake"', config_text), encoding="utf-8")
+        (project / "metrics.toml").write_text(PROJECT_METRICS.read_text(encoding="utf-8"), encoding="utf-8")
+        cases = [case for case in golden["cases"] if case["id"] == case_id]
+        # The file names the lake its cases are read with, so the golden run sends this case and only here.
+        data = {"schema_version": golden["schema_version"], "feature": golden["feature"], "lake": kind, "cases": cases}
+        (project / "golden.json").write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
+        written.append(project)
+    return written
+
+
+if __name__ == "__main__":
+    # P-12: .venv/bin/python -m tests.monitor_support data/hostile, from the project folder. No model is called.
+    import sys
+
+    if len(sys.argv) != 2:
+        sys.exit("usage: python -m tests.monitor_support FOLDER")
+    for written_folder in write_hostile_projects(Path(sys.argv[1]), Path("harness.toml")):
+        print(f"Wrote {written_folder}: run --config {written_folder / 'harness.toml'} monitor --golden "
+              f"{written_folder / 'golden.json'}")
